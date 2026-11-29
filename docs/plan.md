@@ -119,8 +119,8 @@ implements it and its test fixture; later stories may extend it only through the
   - `pass1` and `target`.
 - **Fixture:** `nanopipe fixture --profile tiny` trains a 512-target-vocabulary rustbpe tokenizer on built-in text, writes tiny parquet shards, and saves a random-init GPT checkpoint for every
   checkpoint-producing stage's input using nanochat's checkpoint manager. Any stage can then be developed and tested without running the earlier stages.
-- **Stage files:** `stages/NN-<name>.bsh`, Bash#, with the Python in a `~~~py as py` fence. The shell part parses
-  the profile and checks inputs; the fence does the work.
+- **Stage files:** `stages/NN-<name>.bsh`, Bash#, with the Python in a `~~~py as py` fence. A sourced shell helper parses
+  the profile; shared Python checks inputs and writes artifacts, and the fence invokes it.
   - Python shared by several stages lives in the `nanopipe/` package (models, checkpoint I/O, metrics writer)
     instead of being copied between fences.
   - nanochat is fetched at the pinned commit by `nanopipe source` into ignored `third_party/nanochat` and imported, not copied, unless a stage changes it. Its upstream commit has no build backend, so uv cannot install it as a package.
