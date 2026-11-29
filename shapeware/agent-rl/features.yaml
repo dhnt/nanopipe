@@ -1,0 +1,14 @@
+- id: predecessor-order
+  intent: Require 09-rlvr/DONE before starting 10-agent-rl.
+  effort: 1
+  status: verified
+  acceptance:
+    - "nanopipe run agent-rl --profile tiny (marker absent) => exit 2 and no completion marker"
+- id: tiny-training
+  critical: true
+  intent: Run multi-turn shell tasks with the tiny local backend, update the policy, and publish episodes and task-level pass rates.
+  effort: 5
+  status: verified
+  acceptance:
+    - "nanopipe run agent-rl --profile tiny (prepared input) => exit 0"
+    - "python3 check_outputs.py examples/layout.json => complete"

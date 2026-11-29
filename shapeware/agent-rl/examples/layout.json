@@ -1,0 +1,44 @@
+{
+  "stage": "10-agent-rl",
+  "predecessor": "09-rlvr",
+  "files": [
+    "DONE",
+    "agent_rl.log",
+    "ckpt/meta_000000.json",
+    "ckpt/model_000000.pt",
+    "episodes.jsonl",
+    "log.txt",
+    "metrics.json"
+  ],
+  "envelope": [
+    "device",
+    "finished",
+    "input",
+    "metrics",
+    "peak_mem_bytes",
+    "profile",
+    "seed",
+    "stage",
+    "started",
+    "torch",
+    "wall_s"
+  ],
+  "metrics": [
+    "config",
+    "eval_episodes",
+    "limits",
+    "open_ended_tasks",
+    "pass_rate_after",
+    "pass_rate_before",
+    "pass_rate_delta",
+    "per_task_after",
+    "per_task_before",
+    "reward_model",
+    "sandbox",
+    "store_available",
+    "tasks_total",
+    "tasks_unavailable",
+    "tasks_used",
+    "train"
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "stage": "08-dpo",
+  "predecessor": "07-rm",
+  "files": [
+    "DONE",
+    "ckpt/meta_000000.json",
+    "ckpt/model_000000.pt",
+    "log.txt",
+    "metrics.json"
+  ],
+  "envelope": [
+    "device",
+    "finished",
+    "input",
+    "metrics",
+    "peak_mem_bytes",
+    "profile",
+    "seed",
+    "stage",
+    "started",
+    "torch",
+    "wall_s"
+  ],
+  "metrics": [
+    "batch_size",
+    "beta",
+    "degenerate_pairs",
+    "domain_pass_rates",
+    "eval_rm_accuracy",
+    "loss_final",
+    "loss_initial",
+    "loss_mean",
+    "lr",
+    "max_new",
+    "max_pairs",
+    "n_eval",
+    "n_eval_prompts",
+    "n_pairs",
+    "n_train",
+    "pair_sources",
+    "rm_win_rate_vs_sft",
+    "steps",
+    "train_accuracy",
+    "verifier_win_rate_vs_sft",
+    "win_rate_vs_sft"
+  ]
+}

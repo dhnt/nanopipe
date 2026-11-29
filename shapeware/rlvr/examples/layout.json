@@ -1,0 +1,42 @@
+{
+  "stage": "09-rlvr",
+  "predecessor": "08-dpo",
+  "files": [
+    "DONE",
+    "ckpt/meta_000000.json",
+    "ckpt/model_000000.pt",
+    "log.txt",
+    "metrics.json",
+    "reward_curve.json"
+  ],
+  "envelope": [
+    "device",
+    "finished",
+    "input",
+    "metrics",
+    "peak_mem_bytes",
+    "profile",
+    "seed",
+    "stage",
+    "started",
+    "torch",
+    "wall_s"
+  ],
+  "metrics": [
+    "bashsharp_pass_after",
+    "bashsharp_pass_before",
+    "bashsharp_pass_delta",
+    "code_pass_after",
+    "code_pass_before",
+    "code_pass_delta",
+    "constrained_policy",
+    "gsm8k_pass_after",
+    "gsm8k_pass_before",
+    "gsm8k_pass_delta",
+    "loss",
+    "rejected_groups",
+    "reward_end",
+    "reward_start",
+    "updates"
+  ]
+}

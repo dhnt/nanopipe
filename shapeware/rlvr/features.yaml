@@ -1,0 +1,13 @@
+- id: predecessor-order
+  intent: Require 08-dpo/DONE before starting 09-rlvr.
+  effort: 1
+  status: verified
+  acceptance:
+    - "nanopipe run rlvr --profile tiny (marker absent) => exit 2 and no completion marker"
+- id: tiny-training
+  intent: Update the DPO policy using verifiable rewards and publish its reward curve and domain pass-rate measurements.
+  effort: 5
+  status: verified
+  acceptance:
+    - "nanopipe run rlvr --profile tiny (prepared input) => exit 0"
+    - "python3 check_outputs.py examples/layout.json => complete"
