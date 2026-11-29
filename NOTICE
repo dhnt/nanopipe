@@ -37,3 +37,8 @@ model services whose terms forbid training other models are used.
 Each file that carries third-party code names its origin repository, commit and licence.
 Stage 03 adapts Muon's Newton-Schulz update from the pinned nanochat MIT source;
 its pinned nanochat model and checkpoint code are imported without vendoring.
+
+Stage 01 adapts the permutation generation and band minima from datatrove's
+MinhashDedupSignature. Its Apache-2.0 licence is in data/data/LICENSE.datatrove.
+The three reviewed Bash# quickstart excerpts retain the upstream BSD notice
+in data/data/LICENSE.bashy. Paths and revisions are listed in THIRD_PARTY.md.

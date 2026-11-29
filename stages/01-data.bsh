@@ -1,5 +1,5 @@
 #!/usr/bin/env -S bashy --bashsharp
-# Stage 01-data; implementation follows in its story.
+# Stage 01-data.
 ~~~py as py
 def run(profile: str, seed: str, home_path: str) -> int:
     import os

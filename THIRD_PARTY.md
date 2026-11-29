@@ -117,3 +117,15 @@ No dataset or teacher the later stories need is left uncleared; every
 replacement above is final for v1. Licence re-checks happen at download
 time in S2/S3 (record the digest in the data manifest); any licence
 change there re-opens that row before use.
+
+## Stage 01 incorporated material
+
+- The MinHash implementation in `src/nanopipe/data/minhash.py` adapts the
+  permutation parameters and signature reduction from
+  `src/datatrove/pipeline/dedup/minhash.py` at the datatrove revision in §1.
+  It processes bounded blocks and verifies candidates by shingle Jaccard similarity.
+- The three training texts under `data/data/` come from the bashy revision in
+  §1. They contain the two `examples/quickstart/hello{,_island}.bsh` examples
+  and the “Run the demo” excerpt from `examples/quickstart/README.md`.
+  The reviewed excerpts contain no machine identifiers or credentials.
+- Stage 02 calls the pinned nanochat wrapper and the rustbpe package in the lockfile.

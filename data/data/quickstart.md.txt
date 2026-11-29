@@ -1,0 +1,27 @@
+# Origin: qiangli/bashy @ 5715541607b6cbed79375451c761097dabbdd926 (BSD-3-Clause)
+## Run the demo
+
+```sh
+bashy --bashsharp judge.bsh
+```
+
+`judge.bsh` is one `agentic` function under three deterministic contracts:
+
+| call | what happens | exit |
+|---|---|---|
+| `summarize ok` | require passes → body runs → ensure passes | **0** |
+| `summarize ""` | `@require` fails; the body never runs | **3** |
+| `summarize lie` | body runs and exits 0; `@ensure` disagrees | **3** |
+| `summarize write` | body tries to write under `@guard(effects: "read")` | **1** (denied) |
+| `summarize fail` | body returns 1 | **1** |
+| `summarize yield` | body returns 6 — *input required* — no ensure runs | **6** (a yield) |
+
+Exit 6 is the interesting one: the interpreter never calls a model. An
+`agentic` body that needs something it does not have *yields* to whoever is
+running the script — your shell, or the coding agent that ran `bashy -c` —
+so the agent can ask, and retry. The same `@ensure` then guards a typed Go
+function in the same file (`twice`).
+
+`judge.expected` is the pinned transcript; `./check.sh` diffs every example
+in this directory against its transcript on the `bashy` on your `PATH`
+(pass a path to test another binary).

@@ -1,5 +1,5 @@
 #!/usr/bin/env -S bashy --bashsharp
-# Stage 02-tokenizer; implementation follows in its story.
+# Stage 02-tokenizer.
 ~~~py as py
 def run(profile: str, seed: str, home_path: str) -> int:
     import os

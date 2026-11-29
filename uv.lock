@@ -623,6 +623,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "filelock" },
+    { name = "huggingface-hub" },
     { name = "kernels" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
@@ -651,6 +652,7 @@ upstream = [
 [package.metadata]
 requires-dist = [
     { name = "filelock", specifier = ">=3.19.0" },
+    { name = "huggingface-hub", specifier = ">=1.32.0" },
     { name = "kernels", specifier = ">=0.11.7" },
     { name = "nanochat", marker = "extra == 'upstream'", git = "https://github.com/karpathy/nanochat.git?rev=92d63d4e8bb4df75c3b71618f31ddde2378b2bcd" },
     { name = "numpy", specifier = ">=1.26.0" },

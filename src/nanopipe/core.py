@@ -106,7 +106,8 @@ def stage_run(name: str, profile: str, seed: int, input_path: Path, device: str)
             "peak_mem_bytes": torch.cuda.max_memory_allocated() if device == "cuda" else 0,
             "metrics": metrics,
         }
-        (directory / "log.txt").write_text(f"{name} contract stub completed\n")
+        summary = "contract stub completed" if metrics.get("stub") else "completed"
+        (directory / "log.txt").write_text(f"{name} {summary}\n")
         (directory / "metrics.json").write_text(json.dumps(record, indent=2) + "\n")
         (directory / "DONE").write_text("ok\n")
     except BaseException:
@@ -177,10 +178,18 @@ def run_stage(name: str, profile: str, seed: int | None = None) -> int:
         values = profile_values(profile)
         seed = int(values["SEED"]) if seed is None else int(seed)
         input_path = _input_path(name, profile)
-        if name == "tokenizer":
-            if not (input_path / "manifest.json").is_file():
-                raise UsageError(f"{name}: missing input manifest: {input_path / 'manifest.json'}")
-        elif name == "pretrain":
+        if name in ("data", "tokenizer"):
+            from filelock import FileLock
+            if name == "data":
+                from .stages.data import run_stage as handler
+            else:
+                from .stages.tokenizer import run_stage as handler
+            with FileLock(str(data_dir(profile).parent / f".{profile}.lock")):
+                with stage_run(name, profile, seed, input_path, "cpu") as metrics:
+                    handler(profile=profile, seed=seed, device="cpu", input_path=input_path,
+                            values=values, metrics=metrics)
+                return 0
+        if name == "pretrain":
             if not (input_path / "tokenizer.pkl").is_file() or not (data_dir(profile) / "manifest.json").is_file():
                 raise UsageError(f"{name}: missing tokenizer or data input")
         elif BY_NAME[name]["input_stage"] and not (input_path / "DONE").is_file():
