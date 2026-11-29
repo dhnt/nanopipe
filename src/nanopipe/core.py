@@ -216,10 +216,17 @@ def run_stage(name: str, profile: str, seed: int | None = None) -> int:
                 # A real initialization; training is implemented in S4.
                 model, _, meta = load_checkpoint("pretrain", profile, device)
                 save_checkpoint(name, profile, model, meta)
+                metrics["stub"] = 1
+            elif name == "midtrain":
+                from nanopipe.stages.midtrain import run as run_midtrain
+                metrics.update(run_midtrain(profile, seed))
+            elif name == "longctx":
+                from nanopipe.stages.longctx import run as run_longctx
+                metrics.update(run_longctx(profile, seed))
             elif BY_NAME[name]["number"] >= 4:
+                # Passthrough stub for a stage that has no implementation yet.
                 model, _, meta = load_checkpoint(BY_NAME[name]["input_stage"], profile, device)
                 save_checkpoint(name, profile, model, meta)
-            if handler is None:
                 metrics["stub"] = 1
         return 0
     except (UsageError, ValueError, RuntimeError, FileNotFoundError, ImportError, OSError) as exc:

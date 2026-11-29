@@ -1,5 +1,6 @@
 """CPU contract checks for the stage fixture and Bash# entry points."""
 import json
+import math
 import os
 import subprocess
 from pathlib import Path
