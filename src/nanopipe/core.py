@@ -252,5 +252,8 @@ def run_stage(name: str, profile: str, seed: int | None = None) -> int:
                 metrics["stub"] = 1
         return 0
     except (UsageError, ValueError, RuntimeError, FileNotFoundError, ImportError, OSError) as exc:
+        if os.environ.get("NANOPIPE_DEBUG"):
+            import traceback
+            traceback.print_exc()
         print(f"nanopipe: {exc}", file=sys.stderr)
         return 2
