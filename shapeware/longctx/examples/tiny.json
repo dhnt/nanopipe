@@ -1,0 +1,5 @@
+{
+  "stage": "longctx",
+  "directory": "05-longctx",
+  "required_input": "runs/tiny/04-midtrain/DONE"
+}

@@ -1,0 +1,18 @@
+- id: missing
+  effort: 2
+  status: verified
+  intent: Verify missing behaviour through the public launcher (CONTRACT.md F-01).
+  acceptance:
+    - "sft-probe missing --example examples/tiny.json --json => exit 2; structure in F-01"
+- id: order
+  effort: 2
+  status: verified
+  intent: Verify order behaviour through the public launcher (CONTRACT.md F-02).
+  acceptance:
+    - "sft-probe order --example examples/tiny.json --json => exit 2; structure in F-02"
+- id: success
+  effort: 2
+  status: verified
+  intent: Verify success behaviour through the public launcher (CONTRACT.md F-03).
+  acceptance:
+    - "sft-probe success --example examples/tiny.json --json => exit 0; structure in F-03"

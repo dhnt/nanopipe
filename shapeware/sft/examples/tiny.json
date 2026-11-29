@@ -1,0 +1,5 @@
+{
+  "stage": "sft",
+  "directory": "06-sft",
+  "required_input": "runs/tiny/05-longctx/DONE"
+}

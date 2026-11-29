@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Observe the public launcher and its files; contains no training implementation."""
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+parser = argparse.ArgumentParser()
+parser.add_argument('case', choices=['missing', 'order', 'success', 'unsafe'])
+parser.add_argument('--example', required=True)
+parser.add_argument('--tasks')
+parser.add_argument('--json', action='store_true', required=True)
+args = parser.parse_args()
+config = json.loads(Path(args.example).read_text())
+root = Path(os.environ.get('IMPL', HERE.parents[1])).resolve()
+stage = config['stage']
+env = {k: v for k, v in os.environ.items() if not k.startswith('TRAJ_')}
+env.update(PYTHONPATH=str(root / 'src'), PYTHONDONTWRITEBYTECODE='1',
+           OMP_NUM_THREADS='1', MKL_NUM_THREADS='1', CUDA_VISIBLE_DEVICES='',
+           TRAJ_TEACHER='fake', TRAJ_SANDBOX='local', TRAJ_DOMAINS='bash,bashsharp')
+# Keep conform's PATH shim first; the tested launcher must remain interceptable.
+env['PATH'] = env['PATH'] + os.pathsep + str(root)
+if args.tasks:
+    env['TRAJ_TASKS'] = str(Path(args.tasks).resolve())
+
+def invoke(*argv):
+    return subprocess.run(['nanopipe', *argv], cwd=root, env=env,
+                          capture_output=True, text=True, timeout=60)
+
+with tempfile.TemporaryDirectory(prefix='nanopipe-contract-') as tmp:
+    env['NANOPIPE_HOME'] = tmp
+    home = Path(tmp)
+    output = home / 'runs/tiny' / config['directory']
+    if args.case != 'missing':
+        fixture = invoke('fixture', '--profile', 'tiny')
+        if fixture.returncode:
+            sys.stderr.write(fixture.stderr)
+            raise SystemExit(fixture.returncode)
+        # Fixture placeholders are never accepted as evidence of a stage run.
+        if output.exists():
+            shutil.rmtree(output)
+    if args.case == 'order':
+        (home / config['required_input']).unlink()
+    if args.case == 'unsafe':
+        env['TRAJ_TEACHER'] = 'qwen3-coder-30b-a3b-instruct'
+    result = invoke('run', stage, '--profile', 'tiny', '--seed', '42')
+    summary = {'exit_code': result.returncode, 'done': (output / 'DONE').is_file()}
+    if result.returncode:
+        summary['stderr_prefix'] = result.stderr.startswith('nanopipe:')
+        summary['stdout_empty'] = not result.stdout.strip()
+    elif args.case == 'success':
+        record = json.loads((output / 'metrics.json').read_text())
+        summary.update(envelope_keys=sorted(record), metric_keys=sorted(record['metrics']),
+                       stage=record['stage'], profile=record['profile'], device=record['device'],
+                       files=sorted(str(p.relative_to(output)) for p in output.rglob('*') if p.is_file()),
+                       done_text=(output / 'DONE').read_text().strip())
+        # Read every JSON side file and checkpoint metadata, so malformed files fail.
+        for p in output.rglob('*.json'):
+            json.loads(p.read_text())
+        summary['nonempty_files'] = all(p.stat().st_size > 0 for p in output.rglob('*') if p.is_file())
+        if stage == 'trajectories':
+            rows = {name: [json.loads(line) for line in (output / name).read_text().splitlines()]
+                    for name in ('trajectories.jsonl', 'sft.jsonl', 'pairs.jsonl')}
+            summary['row_keys'] = {name: sorted(set.intersection(*(set(r) for r in data))) if data else []
+                                   for name, data in rows.items()}
+            summary['domains'] = sorted({r['domain'] for r in rows['trajectories.jsonl']})
+            summary['splits'] = sorted({r['split'] for r in rows['trajectories.jsonl']})
+            summary['pair_sources'] = sorted({r['label_source'] for r in rows['pairs.jsonl']})
+        else:
+            meta = json.loads((output / 'ckpt/meta_000000.json').read_text())
+            summary['metadata_keys'] = sorted(meta)
+    print(json.dumps(summary, sort_keys=True))
+    raise SystemExit(result.returncode)

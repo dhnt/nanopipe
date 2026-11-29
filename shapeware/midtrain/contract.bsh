@@ -1,0 +1,2 @@
+# CPU fixture and local process execution; no network needed for certification.
+@effects("read,write,exec")

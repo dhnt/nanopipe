@@ -1,0 +1,5 @@
+{
+  "stage": "trajectories",
+  "directory": "05a-trajectories",
+  "required_input": "tokenizer/tiny/tokenizer.pkl"
+}

@@ -1,0 +1,5 @@
+{
+  "stage": "midtrain",
+  "directory": "04-midtrain",
+  "required_input": "runs/tiny/03-pretrain/DONE"
+}
