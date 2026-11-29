@@ -92,6 +92,7 @@ individually listed above. HellaSwag is excluded from our CORE subset
 |---|---|---|---|---|---|
 | Qwen3-Coder-30B-A3B-Instruct | https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct | `b2cff646eb4bb1d68355c01b18ae02e7cf42d120` (ungated) | Apache-2.0 | local serving; outputs may train our models (no output-use restriction in the licence) | model-card credit |
 | gpt-oss-20b | https://huggingface.co/openai/gpt-oss-20b | `6cee5e81ee83` (ungated) | Apache-2.0 | same as above | model-card credit |
+| Qwen2.5-Coder-1.5B-Instruct (smoke profile only, Q4 GGUF) | https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct (GGUF: Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF) | `2e1fd397ee46` (GGUF `f86cb2c1fa58`, ungated, checked 2026-11-29) | Apache-2.0 | local serving via llama.cpp's CPU build for the smoke run; outputs may train our models | model-card credit |
 
 Note: the base `Qwen/Qwen3-Coder-30B-A3B` repo required auth over
 anonymous Hub API on 2026-11-29; the `-Instruct` variant (what S6
