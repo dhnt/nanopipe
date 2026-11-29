@@ -32,11 +32,3 @@ Part 2, the paid run: only after the dependencies above and the conductor's go. 
 Open item for the owner: The Stack v2 needs a Hugging Face token with the dataset terms accepted (plus the object-store reads, which the AWS credentials cover). Without it, pass 1 takes its code rows from the R0-cleared permissive repositories (smaller and less diverse).
 
 Common rules: commit trailers Sprint: #750, Story: #<seq>, Story-ID: <id>, Agent: <your agent name>; public repo: no account ids, bucket names, host names, addresses, home paths, personal names or credentials (they come from the environment or the vault at run time).
-
-## Owner decision (2026-11-29 ~09:45 PST): code data from the cleared repositories; no Hugging Face token
-
-Pass 1 uses DATA_CODE_SOURCE=cleared-repos: the R0-cleared permissive repositories at their pinned commits, roughly 10-30M code tokens. The Stack v2 path stays in the code for a later run with a token.
-Part 1 adds:
-- Extend the cleared-repos source from nanochat alone to the R0-cleared code repositories (nanochat, nanoGPT, modded-nanogpt, trl, datatrove, verl, llama.cpp, bashy), each at the commit pinned in THIRD_PARTY.md, with per-file provenance (repository, revision, path, licence).
-- Cap code repetition at about 4 passes over the code pool (DATA_CODE_MAX_EPOCHS, default 4); give the rest of the token budget to web and math, never repeat the same files dozens of times.
-- The pass-1 report states that code-benchmark results are limited by this choice; they remain valid as before/after deltas inside the pipeline.
