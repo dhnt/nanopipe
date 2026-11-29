@@ -1,9 +1,14 @@
 KILLED cli P-01/output
 KILLED cli P-01/exit
+KILLED cli P-02/key/selection
+KILLED cli P-02/key/mode
+KILLED cli P-02/key/value
 KILLED cli P-02/key/stages
+KILLED cli P-02/key/description
 KILLED cli P-02/key/file
 KILLED cli P-02/key/impl
 KILLED cli P-02/key/input
+KILLED cli P-02/key/kind
 KILLED cli P-02/key/name
 KILLED cli P-02/key/number
 KILLED cli P-02/key/order
@@ -50,14 +55,22 @@ KILLED cli P-24/output
 KILLED cli P-24/exit
 KILLED cli P-25/exit
 KILLED cli P-26/key/profile
+KILLED cli P-26/key/home
 KILLED cli P-26/key/stages
-KILLED cli P-26/key/number
 KILLED cli P-26/key/name
+KILLED cli P-26/key/number
 KILLED cli P-26/key/done
+KILLED cli P-26/key/state
+KILLED cli P-26/key/run_dir
+KILLED cli P-26/key/started
+KILLED cli P-26/key/finished
+KILLED cli P-26/key/wall_s
+KILLED cli P-26/key/device
+KILLED cli P-26/key/input
 KILLED cli P-26/exit
 KILLED cli P-27/key/result
 KILLED cli P-27/key/tasks
 KILLED cli P-27/key/name
 KILLED cli P-27/key/requires
 KILLED cli P-27/exit
-strength 62/62
+strength 75/75
