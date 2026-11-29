@@ -4,15 +4,15 @@ description: Run and inspect the nanopipe training pipeline, a chain of thirteen
 compatibility: Runs with bashy (pure-Go Bash 5.3 + Bash#), uv and Python 3.11; without bashy the steps are guidance only.
 metadata:
   type: shapeware
-  shapeware: "0.1"
-  version: "0.1.0"
+  shapeware: "0.2"
+  version: "0.2.0"
   implementation: "nanopipe (the repository that contains this folder)"
   reference-commit: "6b2405b2a6b9bf1bf130dd8091427a24e4c44ae0"
   requires: "has=bashy"
 ---
 # pipeline
 
-Type: shapeware (v0.1)
+Type: shapeware (v0.2)
 
 This folder specifies the `pipeline` surface of nanopipe: the `nanopipe` command line and the dag chain. Its implementation is outside this folder: the repository that contains this folder, or, when this folder stands alone, a clone of nanopipe at commit `6b2405b2a6b9bf1bf130dd8091427a24e4c44ae0`. The `source` step finds it; never look for it yourself.
 
@@ -42,11 +42,11 @@ This skill is an app: it ships its feature specs, checks and known issues. Text 
 
 ## Behaviour (what the surface does)
 The behaviour spec is [CONTRACT.md](CONTRACT.md): rules plus numbered assertions. [features.yaml](features.yaml) holds the features and their acceptance lines, and [examples/](examples/) holds a worked script. Any implementation that passes them is a nanopipe `pipeline` surface. In short:
-- `nanopipe stages [--json]` lists the thirteen stages in order; `--json` gives the stage table with each stage's input stage, outputs and requirements.
-- `nanopipe status [--profile P] [--json]` says, per stage, whether its run directory holds `DONE`.
+- `nanopipe stages [--profile P] [--json]` lists the effective selected chain in order, including trajectories when selected; `--json` shows resolved inputs and implementation choices.
+- `nanopipe status [--profile P] [--json]` says, per selected stage, whether its run directory holds `DONE`.
 - `nanopipe fixture --profile tiny` creates tiny data, a tokenizer and a starting checkpoint for every stage, so any one stage can be run alone. Only the `tiny` profile is allowed.
 - `nanopipe run STAGE --profile P [--seed S]` runs one stage through its Bash# stage file. A successful run leaves `metrics.json` (eleven fixed keys), `log.txt`, the checkpoint pair and `DONE`, written last.
-- A stage refuses to run (exit 2, one `nanopipe:` line on standard error) when its input is missing, and runs once the stage before it has succeeded. The dag file repeats that order as `requires` lists, so `bashy dag <stage>` runs what the stage needs first.
+- A stage refuses to run (exit 2, one `nanopipe:` line on standard error) when its input is missing, and runs once its selected input has succeeded. The dag `chain` target runs the effective selection.
 - `nanopipe source` fetches the pinned nanochat source the stages import.
 
 The contract checks structure, not model quality: metric values, times and paths are open values.
@@ -56,8 +56,8 @@ Everything below describes operating **this reference build**. It is not a requi
 ## Operating the reference
 - From the repository root: `uv sync --extra test`, `./nanopipe source`, then `./nanopipe <command>`. The `build` step does the same and writes a launcher into `.shapeware/bin`.
 - Always set `NANOPIPE_HOME` to an absolute path (KI-3).
-- The dag chain is `dag.md` in the repository root and must be run from there: `bashy dag --list`, `bashy dag <stage>`, with `PROFILE=<name>` to pick a profile (default `tiny`).
-- A real chain on the tiny profile: `sh examples/seed-tiny.sh`, then run the stages in order (`data`, `tokenizer`, `pretrain`, `midtrain`, `longctx`, `trajectories`, `sft`, `rm`, `dpo`, `rlvr`, `agent-rl`, `distill`, `release`, and `eval` at any point after `pretrain`). The repository's `tests/test_chain.py` does exactly this.
+- The dag chain is `dag.md` in the repository root and must be run from there: `bashy dag --list`, `bashy dag chain`, with `PROFILE=<name>` to pick a profile (default `tiny`).
+- A real chain on the tiny profile: `PIPELINE=minimal ./nanopipe chain --profile tiny` (or choose `chat`, `aligned`, `reasoning`, `full`). The repository's `tests/test_chain.py` exercises every rung.
 - Timings on the certification venue: one contract run about 10 seconds; the whole tiny chain about 50 seconds, of which `eval` is about 22.
 
 ## Venue
@@ -74,6 +74,10 @@ Certified on macOS (Darwin, arm64), CPU only, with bashy 5.3.0 dev build 345f01d
 8. **`sft` and the trajectories.** The dag's `sft` target requires only `longctx`; it does not require `trajectories`. Is that intended for every profile?
 9. **Where `.shapeware/` is ignored.** The runbook asks for `.shapeware/` in the root `.gitignore` and a line in the files agents read first. Those files are outside this story's ownership, so `shapeware/.gitignore` carries the ignore rule and nothing was added to the README.
 10. **`shapeware/apps` has 15 lines, not 14**: the pipeline surface plus fourteen stage surfaces (the thirteen numbered stages and the side stage `trajectories`, which L1c lifts).
+
+## Decisions
+
+- Spec v2, owner approved 2026-11-29: P-01, P-02, P-04, P-12, P-13, P-15, P-26 and P-27 revised for stage selection, trajectories in the effective chain, tiny data on an empty home and the dag `chain` target.
 
 ## Known issues
 - KI-1 [closed 2026-11-29] feature:order-rules `run tokenizer` without a data manifest now gives `nanopipe: tokenizer: missing data input`; tiny `run data` creates its own seed input.

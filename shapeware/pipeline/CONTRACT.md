@@ -21,8 +21,8 @@ Behavioural specification for the `pipeline` surface of nanopipe: the `nanopipe`
 ## Definitions (input)
 
 - **Home.** `NANOPIPE_HOME` is the root of everything a run writes: `data/<profile>/` (parquet shards and `manifest.json`), `tokenizer/<profile>/tokenizer.pkl`, and `runs/<profile>/<NN>-<stage>/` for each stage. Give it as an absolute path (see the known issue on the default).
-- **Stage table.** The pipeline has exactly thirteen numbered stages, in this order: 00 `eval`, 01 `data`, 02 `tokenizer`, 03 `pretrain`, 04 `midtrain`, 05 `longctx`, 06 `sft`, 07 `rm`, 08 `dpo`, 09 `rlvr`, 10 `agent-rl`, 11 `distill`, 12 `release`. Each entry has `number`, `name`, `input_stage` (the stage whose run directory it reads, or null), `outputs` and `Requires`. P-02 is the whole table.
-- **Stage name.** `run STAGE` accepts a name that is in the stage table, or a name for which the implementation has exactly one stage file `stages/<NN>-<STAGE>.bsh`. The second clause admits the side stage `trajectories` (file `05a-trajectories.bsh`), which is not in the table. Any other name is refused with `nanopipe: unknown stage: NAME`. Boundary pair: `nope` is refused (P-07); `pretrain` is accepted (P-18).
+- **Stage table.** The effective chain is selected from the registry by `PIPELINE` (default `full`) or an ordered `STAGES` override. The default full chain has thirteen stages, including side stage `05a trajectories`; `eval` may be added to any rung. Each entry reports its registered file, implementation, name, number, order and resolved input. P-02 is the whole default table.
+- **Stage name.** `run STAGE` accepts a registered stage name. Any other name is refused with `nanopipe: unknown stage: NAME`. Boundary pair: `nope` is refused (P-07); `pretrain` is accepted (P-18).
 - **Profile file.** `KEY=value` lines; blank lines and lines starting with `#` are ignored. The keys `DEPTH`, `SEQ_LEN`, `TOKENS`, `STEPS`, `BATCH_SIZE`, `SEED` and `DEVICE` are required, and `DEVICE` is one of `auto`, `cpu`, `cuda`. The reference's `tiny` profile has `SEED=42` and `DEVICE=cpu`.
 - **Run directory.** A successful run of stage NN-name leaves `runs/<profile>/<NN>-<name>/` holding `metrics.json`, `log.txt` and `DONE`, plus `ckpt/` with `model_000000.pt` and `meta_000000.json` for the checkpoint stages (03 to 12). `DONE` holds the line `ok` and is written last; a run that fails or is refused leaves no `DONE` of its own.
 - **metrics.json.** One JSON object with exactly these eleven keys: `stage`, `profile`, `seed`, `input`, `started`, `finished`, `wall_s`, `device`, `torch`, `peak_mem_bytes`, `metrics`. `metrics` is an object of stage-specific values, specified by each stage's surface.
@@ -33,10 +33,10 @@ Behavioural specification for the `pipeline` surface of nanopipe: the `nanopipe`
 
 - **Checkpoint stages.** A stage whose `input_stage` is set refuses to run unless that stage's run directory holds `DONE`: `nanopipe: <stage>: missing input DONE: <path>`, exit 2. Boundary pair: `midtrain` is refused while `03-pretrain/DONE` is missing (P-11) and runs once `pretrain` has succeeded (P-25).
 - **pretrain** has no input stage; it needs `tokenizer/<profile>/tokenizer.pkl` and `data/<profile>/manifest.json` and otherwise refuses with `nanopipe: pretrain: missing tokenizer or data input` (P-10).
-- **tokenizer** needs the data manifest and **data**, on the `tiny` profile, needs the fixture's seed data; without it each exits 2 (P-09, P-12; see the known issue on the message).
-- **eval** takes any checkpoint and is outside the chain.
-- **A refusal changes no status**: after P-05 to P-12 every stage is still pending (P-13).
-- **The dag chain.** `dag.md` in the implementation root has one target per stage plus `source`, and its `requires` lists repeat the order: `tokenizer` requires `data`; `pretrain` requires `data`, `tokenizer` and `source`; every later checkpoint stage requires the stage before it; `trajectories` requires `tokenizer` and `source` (P-27). `bashy dag TARGET`, run from the implementation root, runs the target's requirements first, in order, each as `nanopipe run <stage> --profile "${PROFILE:-tiny}"` (P-17).
+- **tokenizer** needs the data manifest; **data** on `tiny` creates its seed input on an empty home (P-09, P-12).
+- **eval** takes the last checkpoint when selected.
+- **A refusal changes no status**: after P-05 to P-12 only the successful `data` run is DONE (P-13).
+- **The dag chain.** `dag.md` in the implementation root has a `chain` target that runs the effective selection, plus `source` and one target per stage. The individual targets retain their declared requirements (P-27); `bashy dag tokenizer` runs data first (P-17).
 
 ## Not asserted here
 
@@ -44,15 +44,15 @@ Behavioural specification for the `pipeline` surface of nanopipe: the `nanopipe`
 - `nanopipe source` fetching over the network (P-03 only checks an already fetched pin).
 
 ### P-01
-List the thirteen stages as text, one `NN name` line each, in pipeline order.
+List the thirteen stages of the default full selection as text, including side stage 05a, one `NN name` line each, in pipeline order.
 ```console
 $ nanopipe stages
-00 eval
 01 data
 02 tokenizer
 03 pretrain
 04 midtrain
 05 longctx
+05a trajectories
 06 sft
 07 rm
 08 dpo
@@ -64,10 +64,10 @@ $ nanopipe stages
 exit: 0
 
 ### P-02
-The stage table as one closed JSON object: number, name, input stage, outputs and requirements of every stage.
+The effective full chain as one closed JSON object: registered file, implementation, name, number, order and resolved input for every selected stage.
 ```console
 $ nanopipe stages --json
-{"stages":[{"number":0,"name":"eval","input_stage":null,"outputs":["metrics.json"],"Requires":[]},{"number":1,"name":"data","input_stage":null,"outputs":["data/<profile>/manifest.json"],"Requires":[]},{"number":2,"name":"tokenizer","input_stage":"data","outputs":["tokenizer/<profile>/tokenizer.pkl"],"Requires":["data"]},{"number":3,"name":"pretrain","input_stage":null,"outputs":["ckpt/model_000000.pt","ckpt/meta_000000.json"],"Requires":["data","tokenizer"]},{"number":4,"name":"midtrain","input_stage":"pretrain","outputs":["ckpt/model_000000.pt","ckpt/meta_000000.json"],"Requires":["pretrain"]},{"number":5,"name":"longctx","input_stage":"midtrain","outputs":["ckpt/model_000000.pt","ckpt/meta_000000.json"],"Requires":["midtrain"]},{"number":6,"name":"sft","input_stage":"longctx","outputs":["ckpt/model_000000.pt","ckpt/meta_000000.json"],"Requires":["longctx"]},{"number":7,"name":"rm","input_stage":"sft","outputs":["ckpt/model_000000.pt","ckpt/meta_000000.json"],"Requires":["sft"]},{"number":8,"name":"dpo","input_stage":"rm","outputs":["ckpt/model_000000.pt","ckpt/meta_000000.json"],"Requires":["rm"]},{"number":9,"name":"rlvr","input_stage":"dpo","outputs":["ckpt/model_000000.pt","ckpt/meta_000000.json"],"Requires":["dpo"]},{"number":10,"name":"agent-rl","input_stage":"rlvr","outputs":["ckpt/model_000000.pt","ckpt/meta_000000.json"],"Requires":["rlvr"]},{"number":11,"name":"distill","input_stage":"agent-rl","outputs":["ckpt/model_000000.pt","ckpt/meta_000000.json"],"Requires":["agent-rl"]},{"number":12,"name":"release","input_stage":"distill","outputs":["ckpt/model_000000.pt","ckpt/meta_000000.json"],"Requires":["distill"]}]}
+{"stages":[{"file":"01-data.bsh","impl":"default","input":null,"name":"data","number":"01","order":1},{"file":"02-tokenizer.bsh","impl":"default","input":"data","name":"tokenizer","number":"02","order":2},{"file":"03-pretrain.bsh","impl":"default","input":"tokenizer","name":"pretrain","number":"03","order":3},{"file":"04-midtrain.bsh","impl":"default","input":"pretrain","name":"midtrain","number":"04","order":4},{"file":"05-longctx.bsh","impl":"default","input":"midtrain","name":"longctx","number":"05","order":5},{"file":"05a-trajectories.bsh","impl":"default","input":null,"name":"trajectories","number":"05a","order":6},{"file":"06-sft.bsh","impl":"default","input":"longctx","name":"sft","number":"06","order":7},{"file":"07-rm.bsh","impl":"default","input":"sft","name":"rm","number":"07","order":8},{"file":"08-dpo.bsh","impl":"default","input":"rm","name":"dpo","number":"08","order":9},{"file":"09-rlvr.bsh","impl":"default","input":"dpo","name":"rlvr","number":"09","order":10},{"file":"10-agent-rl.bsh","impl":"default","input":"rlvr","name":"agent-rl","number":"10","order":11},{"file":"11-distill.bsh","impl":"default","input":"agent-rl","name":"distill","number":"11","order":12},{"file":"12-release.bsh","impl":"default","input":"distill","name":"release","number":"12","order":13}]}
 ```
 exit: 0
 
@@ -79,15 +79,15 @@ $ nanopipe source
 exit: 0
 
 ### P-04
-On an empty home, `status` defaults to the `tiny` profile and reports every stage pending.
+On an empty home, `status` defaults to the `tiny` profile and reports every selected stage pending.
 ```console
 $ nanopipe status
-00 eval: pending
 01 data: pending
 02 tokenizer: pending
 03 pretrain: pending
 04 midtrain: pending
 05 longctx: pending
+05a trajectories: pending
 06 sft: pending
 07 rm: pending
 08 dpo: pending
@@ -155,23 +155,22 @@ nanopipe: midtrain: missing input DONE: .../runs/tiny/03-pretrain/DONE
 exit: 2
 
 ### P-12
-On the tiny profile `data` needs the fixture's seed data and exits 2 on an empty home (message text open: KI-1, KI-2).
+On the tiny profile `data` succeeds on an empty home by creating its seed input.
 ```console
 $ nanopipe run data --profile tiny
-nanopipe: ...
 ```
-exit: 2
+exit: 0
 
 ### P-13
-After the refusals P-05 to P-12 no stage is done.
+After P-05 to P-12 only the successful tiny data stage is done.
 ```console
 $ nanopipe status --profile tiny
-00 eval: pending
-01 data: pending
+01 data: DONE
 02 tokenizer: pending
 03 pretrain: pending
 04 midtrain: pending
 05 longctx: pending
+05a trajectories: pending
 06 sft: pending
 07 rm: pending
 08 dpo: pending
@@ -190,15 +189,15 @@ $ nanopipe fixture --profile tiny
 exit: 0
 
 ### P-15
-After the fixture every stage reports `DONE`, because the fixture gives each stage an input to start from.
+After the fixture every selected stage reports `DONE`, including side stage trajectories.
 ```console
 $ nanopipe status
-00 eval: DONE
 01 data: DONE
 02 tokenizer: DONE
 03 pretrain: DONE
 04 midtrain: DONE
 05 longctx: DONE
+05a trajectories: DONE
 06 sft: DONE
 07 rm: DONE
 08 dpo: DONE
@@ -293,18 +292,18 @@ $ nanopipe run midtrain --profile tiny
 exit: 0
 
 ### P-26
-`status --json` is one closed object: the profile and, per stage, number, name and whether its run directory holds `DONE`. Stages 01 to 04 are done; `eval` and everything after `midtrain` are not.
+`status --json` is one closed object: the profile and, per selected stage, number, name and whether its run directory holds `DONE`. Stages 01 to 04 are done; everything after `midtrain` is pending.
 ```console
 $ nanopipe status --profile tiny --json
-{"profile":"tiny","stages":[{"number":0,"name":"eval","done":false},{"number":1,"name":"data","done":true},{"number":2,"name":"tokenizer","done":true},{"number":3,"name":"pretrain","done":true},{"number":4,"name":"midtrain","done":true},{"number":5,"name":"longctx","done":false},{"number":6,"name":"sft","done":false},{"number":7,"name":"rm","done":false},{"number":8,"name":"dpo","done":false},{"number":9,"name":"rlvr","done":false},{"number":10,"name":"agent-rl","done":false},{"number":11,"name":"distill","done":false},{"number":12,"name":"release","done":false}]}
+{"profile":"tiny","stages":[{"number":"01","name":"data","done":true},{"number":"02","name":"tokenizer","done":true},{"number":"03","name":"pretrain","done":true},{"number":"04","name":"midtrain","done":true},{"number":"05","name":"longctx","done":false},{"number":"05a","name":"trajectories","done":false},{"number":"06","name":"sft","done":false},{"number":"07","name":"rm","done":false},{"number":"08","name":"dpo","done":false},{"number":"09","name":"rlvr","done":false},{"number":"10","name":"agent-rl","done":false},{"number":"11","name":"distill","done":false},{"number":"12","name":"release","done":false}]}
 ```
 exit: 0
 
 ### P-27
-The dag chain lists `source` and one target per stage in pipeline order, with the requirement lists of the order rules.
+The dag lists `chain`, `source` and one target per stage in pipeline order. `chain` runs the effective selection; individual targets retain their requirement lists.
 ```console
 $ bashy awd "$IMPL" -- bashy dag --list --json
-{"result":{"tasks":[{"name":"source","...":"..."},{"name":"eval","...":"..."},{"name":"data","...":"..."},{"name":"tokenizer","requires":["data"],"...":"..."},{"name":"pretrain","requires":["data","tokenizer","source"],"...":"..."},{"name":"midtrain","requires":["pretrain"],"...":"..."},{"name":"longctx","requires":["midtrain"],"...":"..."},{"name":"trajectories","requires":["tokenizer","source"],"...":"..."},{"name":"sft","requires":["longctx"],"...":"..."},{"name":"rm","requires":["sft"],"...":"..."},{"name":"dpo","requires":["rm"],"...":"..."},{"name":"rlvr","requires":["dpo"],"...":"..."},{"name":"agent-rl","requires":["rlvr"],"...":"..."},{"name":"distill","requires":["agent-rl"],"...":"..."},{"name":"release","requires":["distill"],"...":"..."}],"...":"..."},"...":"..."}
+{"result":{"tasks":[{"name":"chain","...":"..."},{"name":"source","...":"..."},{"name":"eval","...":"..."},{"name":"data","...":"..."},{"name":"tokenizer","requires":["data"],"...":"..."},{"name":"pretrain","requires":["data","tokenizer","source"],"...":"..."},{"name":"midtrain","requires":["pretrain"],"...":"..."},{"name":"longctx","requires":["midtrain"],"...":"..."},{"name":"trajectories","requires":["tokenizer","source"],"...":"..."},{"name":"sft","requires":["longctx"],"...":"..."},{"name":"rm","requires":["sft"],"...":"..."},{"name":"dpo","requires":["rm"],"...":"..."},{"name":"rlvr","requires":["dpo"],"...":"..."},{"name":"agent-rl","requires":["rlvr"],"...":"..."},{"name":"distill","requires":["agent-rl"],"...":"..."},{"name":"release","requires":["distill"],"...":"..."}],"...":"..."},"...":"..."}
 ```
 exit: 0
 

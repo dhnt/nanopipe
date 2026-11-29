@@ -1,11 +1,12 @@
 KILLED cli P-01/output
 KILLED cli P-01/exit
 KILLED cli P-02/key/stages
-KILLED cli P-02/key/number
+KILLED cli P-02/key/file
+KILLED cli P-02/key/impl
+KILLED cli P-02/key/input
 KILLED cli P-02/key/name
-KILLED cli P-02/key/input_stage
-KILLED cli P-02/key/outputs
-KILLED cli P-02/key/Requires
+KILLED cli P-02/key/number
+KILLED cli P-02/key/order
 KILLED cli P-02/exit
 KILLED cli P-03/exit
 KILLED cli P-04/output
@@ -24,7 +25,6 @@ KILLED cli P-10/output
 KILLED cli P-10/exit
 KILLED cli P-11/output
 KILLED cli P-11/exit
-KILLED cli P-12/output
 KILLED cli P-12/exit
 KILLED cli P-13/output
 KILLED cli P-13/exit

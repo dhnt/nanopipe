@@ -1,16 +1,20 @@
-# Evidence (Sprint 750, L1a)
+# Pipeline evidence (Sprint 750, SH1a)
 
-Gate run on 2026-11-29 on the certification venue (macOS, arm64, CPU only, tiny
-profile) through this folder's dag targets, against the reference at commit
-`6b2405b2a6b9bf1bf130dd8091427a24e4c44ae0`. Judge: `bashy conform` (bashy
-5.3.0 dev build 345f01d, conform 0.1.1). Contract: P-01 to P-27.
+The owner approved spec v2 on 2026-11-29. The contract now covers P-01 through
+P-35. The eight revised assertions are listed in `../SKILL.md` under Decisions.
+The sealed `pipeline-cert.json` binds contract SHA-256
+`fa96aab36bb648abbf9e8bbb380aa4718d292baf6ad830c725afbe82df695fc4`.
 
-| Target | Result | Wall |
-|---|---|---|
-| `check` | `conform spec check` clean | <1 s |
-| `test` | P-01 to P-27 PASS | 10 s |
-| `cert` | PASS, 3 runs, none noisy (`pipeline-cert.json`, contract sha256 `d4c890fe…` = this CONTRACT.md) | 38 s |
-| `mutate` | strength 62/62 (`pipeline-mutate.log`) | 617 s |
+| Gate | Result |
+|---|---|
+| `bashy conform spec check` | clean |
+| `judge.sh test` | 35/35 pass |
+| `judge.sh cert` | PASS, 3 reference runs, no noisy assertions |
+| `judge.sh mutate` | 62/62 generated mutants killed |
+| `uv run --no-sync python -m pytest -q -m 'not slow'` | 111 passed, 2 skipped, 1 deselected |
+| `uv run --no-sync python -m pytest -q tests/test_chain.py` | 20 passed |
 
-Not run: the standalone proof (a copy of this folder outside the checkout),
-because the repository has no URL to clone from yet, and a rebuild from the spec.
+The conform gates ran with `BASHY_HINTS=off` on the tiny CPU profile.
+`conform mutate` generated mutants for P-01 through P-27. P-28 through P-35
+use environment prefixes and produced no mutants in this conform version;
+their behavior is covered by certification and `tests/test_chain.py`.

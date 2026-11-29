@@ -1,19 +1,19 @@
-# pipeline feature list (shapeware v0.1). Ids are stable across versions.
+# pipeline feature list (shapeware v0.2). Ids are stable across versions.
 # effort is relative size in Fibonacci points (1, 2, 3, 5, 8, 13 = split it).
 - id: stage-table
   effort: 2
   status: verified
-  intent: List the thirteen pipeline stages in order, as text and as one closed JSON object with each stage's number, name, input stage, outputs and requirements.
+  intent: List the effective selection in order, as text and as one closed JSON object with each stage's number, name, resolved input, registered file and implementation.
   acceptance:
-    - P-01 lists the thirteen stages as `NN name` lines.
-    - P-02 gives the whole stage table as a closed JSON object.
+    - P-01 lists the default full selection, including trajectories, as `NN name` lines.
+    - P-02 gives the effective full chain as a closed JSON object.
 - id: status
   effort: 2
   status: verified
-  intent: Report, per stage and profile, whether the stage's run directory holds DONE, as text and as one closed JSON object.
+  intent: Report, per selected stage and profile, whether the stage's run directory holds DONE, as text and as one closed JSON object.
   acceptance:
-    - P-04 reports every stage pending on an empty home, with the profile defaulting to tiny.
-    - P-15 reports every stage DONE after the fixture.
+    - P-04 reports every selected stage pending on an empty home, with the profile defaulting to tiny.
+    - P-15 reports every selected stage DONE after the fixture.
     - P-26 gives the closed status object after a partial chain (stages 01 to 04 done).
 - id: usage-errors
   effort: 1
@@ -44,17 +44,17 @@
   status: verified
   intent: Refuse a stage whose input is missing (exit 2, nothing marked done) and accept it once the stage before it has succeeded.
   acceptance:
-    - P-09, P-10 and P-12 refuse tokenizer, pretrain and data on an empty home.
+    - P-09 and P-10 refuse tokenizer and pretrain on an empty home; P-12 runs tiny data there.
     - P-11 refuses midtrain without the pretrain DONE, and P-25 runs it after pretrain succeeded.
     - P-24 refuses longctx while midtrain has not run.
-    - P-13 shows no stage done after the refusals.
+    - P-13 shows only data done after the refusals and the successful data run.
 - id: dag-chain
   effort: 3
   status: verified
-  intent: Chain the stages in a dag file so that a target runs its requirements first, in order.
+  intent: Chain the effective selection through a dag target while preserving individual stage targets and their requirements.
   acceptance:
     - P-17 runs the `tokenizer` target, which runs `data` and then `tokenizer`.
-    - P-27 lists `source` and one target per stage with their requirement lists.
+    - P-27 lists `chain`, `source` and one target per stage with their requirement lists.
 - id: source-pin
   effort: 2
   status: verified
