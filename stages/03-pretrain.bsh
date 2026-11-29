@@ -12,7 +12,7 @@ def run(profile: str, seed: str, home_path: str, env_file: str = "") -> int:
         os.remove(env_file)
         for item in data.split(b"\0"):
             key, sep, value = item.decode("utf-8", "replace").partition("=")
-            if sep and key:
+            if sep and key and value:
                 os.environ.setdefault(key, value)
     import os
     import sys

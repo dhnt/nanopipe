@@ -52,7 +52,7 @@ def profile_values(name: str) -> dict[str, str]:
     # An environment variable overrides the profile for any key the profile names, and for any
     # stage-prefixed key (so a run can set, say, RM_JUDGE_MODEL without editing the profile).
     for key, value in os.environ.items():
-        if key in values or key.startswith(OVERRIDE_PREFIXES):
+        if value and (key in values or key.startswith(OVERRIDE_PREFIXES)):
             values[key] = value
     for key in ("DEPTH", "SEQ_LEN", "TOKENS", "STEPS", "BATCH_SIZE", "SEED", "DEVICE"):
         if key not in values:

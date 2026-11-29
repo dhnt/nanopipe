@@ -1,4 +1,11 @@
 # Shared argument parser for Bash# stage entry points.
+# Bash# py fences start Python with a minimal environment (bashy issue 751/44c5f51f: an
+# allowlist of PATH, PYTHONPATH, VIRTUAL_ENV and CONDA_PREFIX; on Windows not even PATH). Hand the
+# caller's exported environment to the fence in a private temp file; the fence applies it and
+# deletes the file. Taken first, before this file sets any shell variable: bashy's env also lists
+# unexported variables (bashy issue 751), so a later snapshot would carry 'seed=' and the like.
+fence_env=$(mktemp) || { echo "nanopipe: cannot create a temp file" >&2; return 2; }
+env -0 > "$fence_env" || { echo "nanopipe: cannot snapshot the environment" >&2; return 2; }
 profile=""
 seed=""
 while [ "$#" -gt 0 ]; do
@@ -10,9 +17,3 @@ while [ "$#" -gt 0 ]; do
 done
 [ -n "$profile" ] || { echo "nanopipe: --profile is required" >&2; return 2; }
 home_path=${NANOPIPE_HOME:-./.nanopipe}
-# Bash# py fences start Python with a minimal environment (bashy issue 751/44c5f51f: an
-# allowlist of PATH, PYTHONPATH, VIRTUAL_ENV and CONDA_PREFIX; on Windows not even PATH). Hand the
-# caller's exported environment to the fence in a private temp file; the fence applies it and
-# deletes the file.
-fence_env=$(mktemp) || { echo "nanopipe: cannot create a temp file" >&2; return 2; }
-env -0 > "$fence_env" || { echo "nanopipe: cannot snapshot the environment" >&2; return 2; }
