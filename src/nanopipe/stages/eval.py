@@ -123,5 +123,5 @@ def run(profile: str, seed: int | None = None, run_dir: str | None = None, quiet
             print(json.dumps(json.loads((directory / "metrics.json").read_text())))
         return 0
     except (core.UsageError, ValueError, RuntimeError, FileNotFoundError, ImportError, OSError) as exc:
-        print(f"nanopipe: {exc}", file=sys.stderr)
+        __import__("nanopipe.core", fromlist=["report_error"]).report_error(exc)
         return 2

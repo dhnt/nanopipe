@@ -240,7 +240,7 @@ def run_dpo(profile: str, seed: int | None = None) -> int:
     try:
         values = profile_values(profile)
     except UsageError as exc:
-        print(f"nanopipe: {exc}", file=sys.stderr)
+        __import__("nanopipe.core", fromlist=["report_error"]).report_error(exc)
         return 2
     seed_value = int(values["SEED"]) if seed is None else int(seed)
     rm_dir = stage_dir("rm", profile)

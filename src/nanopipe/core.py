@@ -17,6 +17,14 @@ STAGES = json.loads((ROOT / "stages/stages.yaml").read_text())["stages"]
 BY_NAME = {stage["name"]: stage for stage in STAGES}
 
 
+def report_error(exc: BaseException) -> None:
+    """One error line for the user; the full traceback too when NANOPIPE_DEBUG is set."""
+    if os.environ.get("NANOPIPE_DEBUG"):
+        import traceback
+        traceback.print_exception(exc)
+    print(f"nanopipe: {exc}", file=sys.stderr)
+
+
 class UsageError(Exception):
     pass
 
@@ -252,8 +260,5 @@ def run_stage(name: str, profile: str, seed: int | None = None) -> int:
                 metrics["stub"] = 1
         return 0
     except (UsageError, ValueError, RuntimeError, FileNotFoundError, ImportError, OSError) as exc:
-        if os.environ.get("NANOPIPE_DEBUG"):
-            import traceback
-            traceback.print_exc()
-        print(f"nanopipe: {exc}", file=sys.stderr)
+        report_error(exc)
         return 2

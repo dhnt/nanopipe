@@ -100,7 +100,7 @@ def main(argv=None):
             return eval_run(args.profile, run_dir=args.run_dir, quiet=not args.json)
         raise UsageError(f"{args.command}: not implemented")
     except (UsageError, RuntimeError) as exc:
-        print(f"nanopipe: {exc}", file=sys.stderr)
+        __import__("nanopipe.core", fromlist=["report_error"]).report_error(exc)
         return 2
 
 

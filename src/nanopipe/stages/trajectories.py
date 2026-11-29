@@ -187,5 +187,5 @@ def run(profile: str, seed: int | None = None, overrides: dict[str, str] | None 
         generate(profile, seed, overrides)
         return 0
     except (UsageError, TaskError, TeacherError, SandboxError, ValueError, RuntimeError, OSError, ImportError) as exc:
-        print(f"nanopipe: {exc}", file=sys.stderr)
+        __import__("nanopipe.core", fromlist=["report_error"]).report_error(exc)
         return 2

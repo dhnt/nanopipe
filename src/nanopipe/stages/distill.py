@@ -166,7 +166,7 @@ def run_distill(profile: str, seed: int | None = None) -> int:
             })
         return 0
     except Exception as exc:  # stage contract: errors to stderr, exit 2
-        print(f"nanopipe: {exc}", file=sys.stderr)
+        __import__("nanopipe.core", fromlist=["report_error"]).report_error(exc)
         return 2
 
 

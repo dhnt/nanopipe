@@ -222,7 +222,7 @@ def run_release(profile: str, seed: int | None = None) -> int:
             })
         return 0
     except Exception as exc:
-        print(f"nanopipe: {exc}", file=sys.stderr)
+        __import__("nanopipe.core", fromlist=["report_error"]).report_error(exc)
         return 2
 
 

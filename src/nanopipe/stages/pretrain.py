@@ -185,7 +185,7 @@ def run(profile: str, seed: int | None = None) -> int:
         train(profile, seed)
         return 0
     except (UsageError, ValueError, RuntimeError, FileNotFoundError, ImportError, OSError) as exc:
-        print(f"nanopipe: {exc}", file=sys.stderr)
+        __import__("nanopipe.core", fromlist=["report_error"]).report_error(exc)
         return 2
 
 

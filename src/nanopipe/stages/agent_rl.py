@@ -105,7 +105,7 @@ def run(profile: str, seed: str | int | None, home_path: str) -> int:
             metrics.update(_body(profile, seed, device, values, run_dir))
         return 0
     except (core.UsageError, ValueError, RuntimeError, FileNotFoundError, ImportError, OSError) as exc:
-        print(f"nanopipe: {exc}", file=sys.stderr)
+        __import__("nanopipe.core", fromlist=["report_error"]).report_error(exc)
         return 2
 
 

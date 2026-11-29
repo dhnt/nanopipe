@@ -294,5 +294,5 @@ def run_sft(profile: str, seed: int | None = None) -> int:
         _train(profile, int(values["SEED"]) if seed is None else int(seed))
         return 0
     except (UsageError, AssertionError, ValueError, RuntimeError, FileNotFoundError, ImportError, OSError) as exc:
-        print(f"nanopipe: {exc}", file=sys.stderr)
+        __import__("nanopipe.core", fromlist=["report_error"]).report_error(exc)
         return 2
