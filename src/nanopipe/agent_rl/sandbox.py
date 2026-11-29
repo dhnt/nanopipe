@@ -21,6 +21,7 @@ import signal
 import subprocess
 import tempfile
 import time
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -187,7 +188,25 @@ class OciSandbox(Sandbox):
         if not config.image:
             raise ValueError("oci sandbox needs an image (AGENT_RL_IMAGE)")
         self._seed_mounts: list[tuple[Path, str]] = []
+        # On Windows the host folders reach the container through the VM's NTFS passthrough, where
+        # chmod is refused; per-episode named volumes live in the VM's own filesystem instead.
+        self._volumes: tuple[str, str] | None = None
+        if os.name == "nt" or os.environ.get("AGENT_RL_OCI_VOLUMES") == "1":
+            tag = uuid.uuid4().hex[:12]
+            self._volumes = (f"nanopipe-work-{tag}", f"nanopipe-home-{tag}")
+            for name in self._volumes:
+                subprocess.run(["bashy", "oci", "volume", "create", name], env=self.env(),
+                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                               check=True, timeout=60)
         super().__init__(config)
+
+    def close(self) -> None:
+        if self._volumes:
+            subprocess.run(["bashy", "oci", "volume", "rm", "-f", *self._volumes], env=self.env(),
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           timeout=60)
+            self._volumes = None
+        super().close()
 
     def _mirror(self, source: Path, target: Path) -> None:
         # Bound read-only into the container at the same relative location under HOME.
@@ -206,7 +225,8 @@ class OciSandbox(Sandbox):
         argv = ["bashy", "oci", "run", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp",
                 "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
                 "--pids-limit", str(self.config.pids_limit), "--memory", self.config.memory, "--cpus", self.config.cpus,
-                "-v", f"{self.work}:{CONTAINER_WORK}", "-v", f"{self.home}:{CONTAINER_HOME}", "-w", CONTAINER_WORK,
+                "-v", f"{self._volumes[0] if self._volumes else self.work}:{CONTAINER_WORK}",
+                "-v", f"{self._volumes[1] if self._volumes else self.home}:{CONTAINER_HOME}", "-w", CONTAINER_WORK,
                 "-e", f"HOME={CONTAINER_HOME}", "-e", f"PATH={CONTAINER_PATH}"]
         for key, value in SANDBOX_ENV.items():
             argv += ["-e", f"{key}={value}"]
