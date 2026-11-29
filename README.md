@@ -1,40 +1,40 @@
 # nanopipe
 
-A small LLM training pipeline with the same stages as current frontier models (DeepSeek, Kimi, GLM, Qwen,
-OLMo and others), at [nanochat](https://github.com/karpathy/nanochat) scale. It is meant to run end to end on
-**one machine with 128 GB of memory and an AMD GPU** (for example a Ryzen AI Max+ 395, Strix Halo).
+A small, staged language model pipeline built around [nanochat](https://github.com/karpathy/nanochat).
+The 13-stage interface and CPU fixture are in place. Stage files currently write contract artifacts;
+training and evaluation implementations are tracked in [`docs/todo/`](docs/todo/).
 
-**Status: planning.** There is no code yet. The plan is in [`docs/plan.md`](docs/plan.md), and the work is tracked
-as stories in [`docs/todo/`](docs/todo/).
+## Quick start
 
-## The stages
+Install bashy and [uv](https://github.com/astral-sh/uv), then run:
 
-| # | Stage | What it does |
-|---|---|---|
-| 00 | eval | General benchmarks plus held-out domain tasks (bash, Bash#, todo/sprint workflows) |
-| 01 | data | Mix web, code and math data; MinHash dedup; n-gram decontamination |
-| 02 | tokenizer | Own BPE tokenizer, 32–64k vocabulary |
-| 03 | pretrain | Dense transformer, Muon + AdamW, warmup-stable-decay schedule |
-| 04 | mid-train | Annealing on up-weighted code, bash, Bash# and tool-call data |
-| 05 | long context | 2k → 8k → 16k curriculum |
-| 06 | SFT | Instruction, reasoning and tool-use trajectories from a local open-weight teacher |
-| 07 | reward model | Bradley–Terry reward model trained on AI-feedback and verifier-ranked pairs |
-| 08 | DPO | Preference tuning on strong-vs-weak pairs |
-| 09 | RLVR | GRPO with DAPO-style fixes; rewards from tests and checkers |
-| 10 | agentic RL | Multi-turn tasks in a network-less container sandbox |
-| 11 | distill / merge | Consolidate the RL checkpoints |
-| 12 | safety + release | Refusal data, GGUF export, served locally |
+```bash
+uv sync --extra test
+uv run pytest -m "not slow"
+./nanopipe stages --json
+NANOPIPE_HOME=./.nanopipe ./nanopipe fixture --profile tiny
+./nanopipe run pretrain --profile tiny
+./nanopipe status --profile tiny --json
+```
 
-Each stage is a [Bash#](https://github.com/qiangli/bashy) file. The Python inside each one comes, in fenced
-blocks, from nanochat and other permissively licensed projects (see [`NOTICE`](NOTICE)). A literate `dag.md`
-chains the stages, so `bashy dag --list` shows the whole pipeline and any stage can be re-run.
+`bashy dag --list` shows the complete ordered pipeline. A stage can also be run as
+`bashy --bashsharp stages/03-pretrain.bsh --profile tiny`. Its Python fence calls
+the shared package; each stage refuses a missing input with exit 2. `fixture`
+creates tiny data, tokenizer files, and checkpoint inputs for isolated stage work.
+The fixture and stubs are for interface tests, not model training.
+The pinned nanochat source is recorded in the optional `upstream` dependency group;
+its pinned commit does not currently build as a wheel with uv, so `uv sync`
+installs the CPU contract environment without it.
 
-## Requires
+Set `NANOPIPE_HOME` to choose the output root (default `./.nanopipe`). Runs write
+`runs/<profile>/<NN>-<stage>/{ckpt,metrics.json,log.txt,DONE}`. `DONE` is
+written last after a successful stage. `profiles/tiny.env` uses CPU; `smoke`,
+`pass1`, and `target` request CUDA, which also covers ROCm in PyTorch. The
+shared stage table is [`stages/stages.yaml`](stages/stages.yaml); the full
+interface is in [`docs/plan.md`](docs/plan.md#5a-interfaces-every-stage-shares-set-by-s1-frozen-before-s2s12-start).
 
-- [bashy](https://github.com/qiangli/bashy) (bash + Bash# + `bashy dag`, `bashy sprint`, `bashy conform`)
-- [uv](https://github.com/astral-sh/uv)
-- PyTorch built for ROCm for your GPU
+Long GPU runs belong only on the approved GPU host after the host safety gate.
 
 ## Licence
 
-MIT. Third-party code and data are listed in [`NOTICE`](NOTICE).
+MIT. See [`NOTICE`](NOTICE) and `THIRD_PARTY.md` for source licences.

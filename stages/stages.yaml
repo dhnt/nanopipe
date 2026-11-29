@@ -1,0 +1,17 @@
+{
+  "stages": [
+    {"number": 0, "name": "eval", "input_stage": null, "outputs": ["metrics.json"], "Requires": []},
+    {"number": 1, "name": "data", "input_stage": null, "outputs": ["data/<profile>/manifest.json"], "Requires": ["eval"]},
+    {"number": 2, "name": "tokenizer", "input_stage": null, "outputs": ["tokenizer/<profile>/tokenizer.json"], "Requires": ["data"]},
+    {"number": 3, "name": "pretrain", "input_stage": "tokenizer", "outputs": ["ckpt/model.pt"], "Requires": ["tokenizer"]},
+    {"number": 4, "name": "midtrain", "input_stage": "pretrain", "outputs": ["ckpt/model.pt"], "Requires": ["pretrain"]},
+    {"number": 5, "name": "longctx", "input_stage": "midtrain", "outputs": ["ckpt/model.pt"], "Requires": ["midtrain"]},
+    {"number": 6, "name": "sft", "input_stage": "longctx", "outputs": ["ckpt/model.pt"], "Requires": ["longctx"]},
+    {"number": 7, "name": "rm", "input_stage": "sft", "outputs": ["ckpt/model.pt"], "Requires": ["sft"]},
+    {"number": 8, "name": "dpo", "input_stage": "rm", "outputs": ["ckpt/model.pt"], "Requires": ["rm"]},
+    {"number": 9, "name": "rlvr", "input_stage": "dpo", "outputs": ["ckpt/model.pt"], "Requires": ["dpo"]},
+    {"number": 10, "name": "agent-rl", "input_stage": "rlvr", "outputs": ["ckpt/model.pt"], "Requires": ["rlvr"]},
+    {"number": 11, "name": "distill", "input_stage": "agent-rl", "outputs": ["ckpt/model.pt"], "Requires": ["agent-rl"]},
+    {"number": 12, "name": "release", "input_stage": "distill", "outputs": ["ckpt/model.pt"], "Requires": ["distill"]}
+  ]
+}
