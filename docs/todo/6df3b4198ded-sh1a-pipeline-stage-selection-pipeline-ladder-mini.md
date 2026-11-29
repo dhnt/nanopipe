@@ -3,13 +3,12 @@ id: 6df3b4198ded
 kind: feature
 title: 'SH1a: Pipeline: stage selection (PIPELINE ladder minimal..full, STAGES, INIT_FROM) + CLI fixes'
 seq: 24
-status: assigned
+status: todo
 priority: p1
 labels:
     - nanopipe
     - shapeware
 created: 2026-11-29T15:18:12.64912Z
-weave: 21
 assignee: codex-gpt6-sol
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
@@ -44,6 +43,12 @@ D. Composition is data + Bash#, not hard-coded (owner, 2026-11-29): nothing abou
 - Orchestration in Bash#: one script (e.g. `stages/pipeline.bsh`) reads those files, applies PIPELINE / STAGES / INIT_FROM / <STAGE>_IMPL, resolves each selected stage's input, refuses impossible selections, and runs the stage files in order. `nanopipe stages`, `nanopipe chain` (or `run` over a selection) and the dag call this script; the GPU-host runner gets the list from it.
 - Python stays inside each stage's own work (its ~~~py fence and src/nanopipe/stages/<stage>.py) plus small shared helpers (checkpoint I/O, metrics). core.py loses its hard-coded per-stage branches (pretrain/midtrain/longctx special cases); a stage that needs special input handling declares it in the registry.
 - Acceptance adds: grep shows no stage name list or ladder in Python outside tests; adding the dummy stage in the test touches only YAML and a stage file.
+E. All glue in Bash# (owner, 2026-11-29): glue, bridges and adapters are written in Bash#; Python (or any other language) appears only wrapped inside Bash# fences.
+- The `nanopipe` command line becomes a Bash# script (the repo-root launcher), not src/nanopipe/cli.py: stages, run, chain, status, fixture, source, eval, chat, serve, stop dispatch from Bash#; where Python work is needed it is a fence or a stage file.
+- Stage dispatch, profile loading and environment overrides, input resolution and DONE/refusal checks live in Bash# (stages/pipeline.bsh + stages/common.bsh); Python keeps only per-stage work and small helpers (checkpoint I/O, metrics writing) that the Bash# layer calls.
+- The GPU-host runner (tools/gpu-host/smoke-run.ps1, smoke-setup.ps1) is replaced by Bash# scripts run with bashy.exe on the host (keep the safety rules: GPU event gate per stage, per-stage and total time caps, teacher on CPU, sandbox only on the gate machine with the marker-volume proof, no retry after a GPU event).
+- Out of scope here (story SH1e, after SH1a and SH1b): the adapters inside stages (sandbox runner, teacher client, container/process wrappers in eval, rlvr, agent-rl, trajectories).
+- Acceptance adds: src/nanopipe/cli.py removed (or reduced to helpers the Bash# CLI calls); tests drive the Bash# CLI; the tiny chain and every rung still pass.
 B. CLI fixes from the pipeline spec's known issues: KI-1 (run data/tokenizer without a manifest prints a raw system error -> a clear refusal), KI-2 (tiny data on an empty home), KI-3 (one rule for relative or unset NANOPIPE_HOME across commands), KI-4 + feature side-stage-status (05a in stages and status). Close each KI in SKILL.md when fixed.
 Part of SH1 (9c029a5d, phase 2, shaping round 1). The owner accepted all 15 specs as written (docs/owner-review-l1.md, gate 1 passed). This is a SHAPING pass on an existing app:
 1. Spec first: add or adjust features in the surface's features.yaml and new numbered assertions in CONTRACT.md for the behaviour you add; `bashy conform spec check` stays clean. Never edit or delete an existing assertion; a needed change to one is reported to the conductor.
