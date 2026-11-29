@@ -26,14 +26,15 @@ for ($i = 0; $i -lt 60; $i++) { Start-Sleep 2; try { if ((Invoke-WebRequest -Use
 L "teacher pid=$($srv.Id) healthy=$ok"
 
 # --- sandbox: the gate machine only ---
-$env:CONTAINER_CONNECTION = "gate"
+$env:CONTAINER_CONNECTION = "gate-root"   # rootful on the separate gate machine: cgroup limits (memory, pids) work there
 & bashy oci machine start gate 2>&1 | Select-Object -Last 3 | ForEach-Object { L "machine: $_" }
 # Proof of target: the default machine runs the live service's container; the gate machine has none.
 $names = (& bashy oci ps -a --format '{{.Names}}' 2>&1) -join ','
-$dflt = (& bashy oci --connection podman-machine-default ps -a --format '{{.Names}}' 2>&1) -join ','
-L "oci containers via gate: [$names]; via default: [$dflt]"
+$dflt = (& bashy oci --connection podman-machine-default-root ps -a --format '{{.Names}}' 2>&1) -join ','
+$dfltu = (& bashy oci --connection podman-machine-default ps -a --format '{{.Names}}' 2>&1) -join ','
+L "oci containers via gate-root: [$names]; via default-root: [$dflt]; via default: [$dfltu]"
 $sandbox = "oci"
-if ($names -eq $dflt -or $LASTEXITCODE -ne 0) { L "WARNING: cannot prove oci targets the gate machine; sandboxed stages disabled"; $sandbox = "none" }
+if ($names -eq $dfltu -or $names -eq $dflt -or $LASTEXITCODE -ne 0) { L "WARNING: cannot prove oci targets the gate machine; sandboxed stages disabled"; $sandbox = "none" }
 else {
   & bashy oci build -t localhost/nanopipe-sandbox:latest -f "$base\sandbox\Containerfile" "$base\sandbox" 2>&1 | Select-Object -Last 4 | ForEach-Object { L "build: $_" }
   & bashy oci run --rm --network none localhost/nanopipe-sandbox:latest bashy --version 2>&1 | Select-Object -Last 1 | ForEach-Object { L "image: $_" }
