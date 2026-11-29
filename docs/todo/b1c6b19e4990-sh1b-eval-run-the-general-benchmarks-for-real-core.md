@@ -3,17 +3,18 @@ id: b1c6b19e4990
 kind: feature
 title: 'SH1b: Eval: run the general benchmarks for real (CORE, GSM8K, HumanEval, MBPP)'
 seq: 25
-status: assigned
+status: done
 priority: p1
 labels:
     - nanopipe
     - shapeware
 created: 2026-11-29T15:18:12.92763Z
-weave: 20
 assignee: codex-gpt6-astra
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
 sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
+closed: 2026-11-29T16:10:17.644649Z
+closed_by: claude-opus5.5
 ---
 
 Surfaces: shapeware/eval (spec and contract), src/nanopipe/stages/eval.py, src/nanopipe/eval/*.
