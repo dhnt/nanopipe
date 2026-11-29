@@ -167,3 +167,4 @@ def extend_context(model, seq_len: int, rope_base: float):
     model.register_buffer("cos", cos, persistent=False)
     model.register_buffer("sin", sin, persistent=False)
     return model
+"""Per-stage entry points (one module per stage, named after the stage)."""

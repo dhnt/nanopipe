@@ -48,6 +48,12 @@ rule-based verifiers (`gsm8k_rewards.py`, `countdown_rewards.py`,
 `src/ifeval_claude_answers.json` (Claude-generated); that data file is
 never fenced or used here (see §4).
 
+### Derived files in `src/nanopipe/` (same rule as fences)
+
+| File | Origin | Licence | What was taken |
+|---|---|---|---|
+| `src/nanopipe/agent_rl/train.py` | karpathy/nanochat `scripts/chat_rl.py` @ `92d63d4e8bb4df75c3b71618f31ddde2378b2bcd` | MIT | mean-baseline advantages, token-level policy-gradient loss, rollout padding, linear LR ramp-down; extended with multi-turn episodes, dynamic sampling and reward-model shaping |
+
 ## 2. Datasets (all cleared or replaced)
 
 Licence tags and revisions below are what the Hub API reported on

@@ -46,3 +46,6 @@ in data/data/LICENSE.bashy. Paths and revisions are listed in THIRD_PARTY.md.
 Stage 06 fences nanochat's chat_sft conversation rendering and assistant-only
 loss-mask design at the nanochat commit above; the adaptation is identified in
 stages/06-sft.bsh and implemented in src/nanopipe/stages/sft.py.
+
+Files derived from third-party code (origin header at the top of each file):
+  src/nanopipe/agent_rl/train.py   karpathy/nanochat scripts/chat_rl.py @ 92d63d4e (MIT): advantages, token-level loss, padding
