@@ -19,9 +19,7 @@ CHAIN = ["data", "tokenizer", "pretrain", "midtrain", "longctx", "trajectories",
 @pytest.mark.skipif(shutil.which("bashy") is None, reason="bashy is required to run stage files")
 def test_tiny_chain_runs_every_stage_for_real(tmp_path):
     env = dict(os.environ, NANOPIPE_HOME=str(tmp_path), PROFILE="tiny")
-    nanopipe = [str(ROOT / ".venv" / "bin" / "python"), str(ROOT / "nanopipe")]
-    if not Path(nanopipe[0]).exists():
-        nanopipe[0] = "python"
+    nanopipe = [str(ROOT / "nanopipe")]  # the repo launcher (a shell script)
     subprocess.run(nanopipe + ["fixture", "--profile", "tiny"], cwd=ROOT, env=env, check=True,
                    capture_output=True)
     shutil.rmtree(tmp_path / "runs")  # keep only the fixture's seed data; stages must make the rest
