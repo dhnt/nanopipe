@@ -307,3 +307,71 @@ $ bashy awd "$IMPL" -- bashy dag --list --json
 {"result":{"tasks":[{"name":"source","...":"..."},{"name":"eval","...":"..."},{"name":"data","...":"..."},{"name":"tokenizer","requires":["data"],"...":"..."},{"name":"pretrain","requires":["data","tokenizer","source"],"...":"..."},{"name":"midtrain","requires":["pretrain"],"...":"..."},{"name":"longctx","requires":["midtrain"],"...":"..."},{"name":"trajectories","requires":["tokenizer","source"],"...":"..."},{"name":"sft","requires":["longctx"],"...":"..."},{"name":"rm","requires":["sft"],"...":"..."},{"name":"dpo","requires":["rm"],"...":"..."},{"name":"rlvr","requires":["dpo"],"...":"..."},{"name":"agent-rl","requires":["rlvr"],"...":"..."},{"name":"distill","requires":["agent-rl"],"...":"..."},{"name":"release","requires":["distill"],"...":"..."}],"...":"..."},"...":"..."}
 ```
 exit: 0
+
+### P-28
+The minimal rung selects data, tokenizer and pretrain in pipeline order.
+```console
+$ PIPELINE=minimal nanopipe stages --profile tiny
+01 data
+02 tokenizer
+03 pretrain
+```
+exit: 0
+
+### P-29
+An unknown stage in an override is refused before execution.
+```console
+$ STAGES=data,nope nanopipe stages --profile tiny
+nanopipe: unknown stage: nope
+```
+exit: 2
+
+### P-30
+An override out of pipeline order is refused.
+```console
+$ STAGES=tokenizer,data nanopipe stages --profile tiny
+nanopipe: stages are out of pipeline order
+```
+exit: 2
+
+### P-31
+Status includes only the effective selection.
+```console
+$ PIPELINE=minimal nanopipe status --profile tiny
+01 data: DONE
+02 tokenizer: DONE
+03 pretrain: DONE
+```
+exit: 0
+
+### P-32
+The chat rung resolves SFT to the nearest earlier checkpoint.
+```console
+$ PIPELINE=chat nanopipe stages --profile tiny --json
+{"stages":[{"name":"data","...":"..."},{"name":"tokenizer","...":"..."},{"name":"pretrain","...":"..."},{"name":"sft","input":"pretrain","...":"..."}]}
+```
+exit: 0
+
+### P-33
+An isolated checkpoint stage needs an earlier checkpoint or INIT_FROM.
+```console
+$ STAGES=sft nanopipe stages --profile tiny
+nanopipe: sft: no earlier checkpoint and no INIT_FROM
+```
+exit: 2
+
+### P-34
+The default implementation is visible in the effective table.
+```console
+$ PIPELINE=minimal nanopipe stages --profile tiny --json
+{"stages":[{"name":"data","impl":"default","...":"..."},{"name":"tokenizer","impl":"default","...":"..."},{"name":"pretrain","impl":"default","...":"..."}]}
+```
+exit: 0
+
+### P-35
+An unregistered implementation is refused.
+```console
+$ PIPELINE=minimal PRETRAIN_IMPL=missing nanopipe stages --profile tiny
+nanopipe: pretrain: unknown implementation: missing
+```
+exit: 2

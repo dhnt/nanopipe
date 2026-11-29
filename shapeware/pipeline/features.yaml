@@ -74,3 +74,25 @@
   intent: Show the side stage trajectories (05a) in `stages` and `status`, which today list only the thirteen numbered stages although `run trajectories` works.
   acceptance:
     - nanopipe status --profile tiny => a line for 05a trajectories with DONE or pending
+- id: pipeline-selection
+  effort: 8
+  status: tbd
+  intent: Select a declared ladder rung or an ordered STAGES override independently of profile size, and show and run only that effective chain.
+  acceptance:
+    - P-28 verifies the minimal chain and its resolved checkpoint input.
+    - P-29 refuses an unknown stage; P-30 refuses a list out of order.
+    - P-31 verifies selected-only status.
+- id: checkpoint-resume
+  effort: 5
+  status: tbd
+  intent: Resolve each checkpoint from the nearest selected earlier checkpoint, or INIT_FROM when the first selected stage starts from an existing compatible run.
+  acceptance:
+    - P-32 shows sft reading pretrain in the chat rung.
+    - P-33 refuses a checkpoint stage with no predecessor or INIT_FROM.
+- id: declarative-stage-registry
+  effort: 8
+  status: tbd
+  intent: Read stage order, files, inputs, outputs, ladder rungs and implementation choices from data files; Bash# owns orchestration and the CLI.
+  acceptance:
+    - P-34 shows the default implementation in the effective stage table.
+    - P-35 refuses an implementation that is not registered for its stage.

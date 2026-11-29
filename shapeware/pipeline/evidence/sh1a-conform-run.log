@@ -1,0 +1,35 @@
+FAIL P-01 expected "00 eval\n01 data\n02 tokenizer\n03 pretrain\n04 midtrain\n05 longctx\n06 sft\n07 rm\n08 dpo\n09 rlvr\n10 agent-rl\n11 distill\n12 release", got "01 data\n02 tokenizer\n03 pretrain\n04 midtrain\n05 longctx\n05a trajectories\n06 sft\n07 rm\n08 dpo\n09 rlvr\n10 agent-rl\n11 distill\n12 release"
+FAIL P-02 $.stages[0]: missing required field "Requires"
+PASS P-03 ok (exit matched; plain text open)
+FAIL P-04 expected "00 eval: pending\n01 data: pending\n02 tokenizer: pending\n03 pretrain: pending\n04 midtrain: pending\n05 longctx: pending\n06 sft: pending\n07 rm: pending\n08 dpo: pending\n09 rlvr: pending\n10 agent-rl: pending\n11 distill: pending\n12 release: pending", got "01 data: pending\n02 tokenizer: pending\n03 pretrain: pending\n04 midtrain: pending\n05 longctx: pending\n05a trajectories: pending\n06 sft: pending\n07 rm: pending\n08 dpo: pending\n09 rlvr: pending\n10 agent-rl: pending\n11 distill: pending\n12 release: pending"
+PASS P-05 ok
+PASS P-06 ok
+PASS P-07 ok
+PASS P-08 ok
+PASS P-09 ok
+PASS P-10 ok
+PASS P-11 ok
+FAIL P-12 exit 0 != expected 2 (out: )
+FAIL P-13 expected "00 eval: pending\n01 data: pending\n02 tokenizer: pending\n03 pretrain: pending\n04 midtrain: pending\n05 longctx: pending\n06 sft: pending\n07 rm: pending\n08 dpo: pending\n09 rlvr: pending\n10 agent-rl: pending\n11 distill: pending\n12 release: pending", got "01 data: DONE\n02 tokenizer: pending\n03 pretrain: pending\n04 midtrain: pending\n05 longctx: pending\n05a trajectories: pending\n06 sft: pending\n07 rm: pending\n08 dpo: pending\n09 rlvr: pending\n10 agent-rl: pending\n11 distill: pending\n12 release: pending"
+PASS P-14 ok (exit matched; plain text open)
+FAIL P-15 expected "00 eval: DONE\n01 data: DONE\n02 tokenizer: DONE\n03 pretrain: DONE\n04 midtrain: DONE\n05 longctx: DONE\n06 sft: DONE\n07 rm: DONE\n08 dpo: DONE\n09 rlvr: DONE\n10 agent-rl: DONE\n11 distill: DONE\n12 release: DONE", got "01 data: DONE\n02 tokenizer: DONE\n03 pretrain: DONE\n04 midtrain: DONE\n05 longctx: DONE\n05a trajectories: DONE\n06 sft: DONE\n07 rm: DONE\n08 dpo: DONE\n09 rlvr: DONE\n10 agent-rl: DONE\n11 distill: DONE\n12 release: DONE"
+PASS P-16 ok
+PASS P-17 ok
+PASS P-18 ok (exit matched; plain text open)
+PASS P-19 ok
+PASS P-20 ok
+PASS P-21 ok
+PASS P-22 ok
+PASS P-23 ok
+PASS P-24 ok
+PASS P-25 ok (exit matched; plain text open)
+FAIL P-26 $.stages[0].done: expected false, got true
+FAIL P-27 $.result.tasks: expected 15 items, got 16
+PASS P-28 ok
+PASS P-29 ok
+PASS P-30 ok
+PASS P-31 ok
+PASS P-32 ok
+PASS P-33 ok
+PASS P-34 ok
+PASS P-35 ok

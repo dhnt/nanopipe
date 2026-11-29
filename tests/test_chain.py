@@ -14,6 +14,129 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 CHAIN = ["data", "tokenizer", "pretrain", "midtrain", "longctx", "trajectories", "sft", "rm",
          "dpo", "rlvr", "agent-rl", "distill", "release"]
+REGISTRY = json.loads((ROOT / "stages/stages.yaml").read_text())["stages"]
+RUNGS = json.loads((ROOT / "stages/pipelines.yaml").read_text())["pipelines"]
+
+
+def cli(tmp_path, *args, **overrides):
+    env = dict(os.environ, NANOPIPE_HOME=str(tmp_path), BASHY_HINTS="off", **overrides)
+    return subprocess.run([str(ROOT / "nanopipe"), *args], cwd=ROOT, env=env,
+                          capture_output=True, text=True)
+
+
+@pytest.mark.parametrize("rung", list(RUNGS))
+def test_every_rung_from_empty_home(tmp_path, rung):
+    result = cli(tmp_path, "chain", "--profile", "tiny", PIPELINE=rung)
+    assert result.returncode == 0, result.stderr[-2000:]
+    selected = RUNGS[rung]
+    assert {p.name.split("-", 1)[1] for p in (tmp_path / "runs/tiny").iterdir()} == set(selected)
+    for stage in selected:
+        item = next(s for s in REGISTRY if s["name"] == stage)
+        directory = tmp_path / "runs/tiny" / f'{item["number"]}-{stage}'
+        assert (directory / "DONE").is_file(), stage
+        assert json.loads((directory / "metrics.json").read_text())["metrics"]["impl"] == "default"
+    if rung == "chat":
+        metrics = json.loads((tmp_path / "runs/tiny/06-sft/metrics.json").read_text())
+        assert metrics["metrics"]["examples_trajectories"] == 0
+        assert metrics["metrics"]["trajectories_reason"] == "trajectories stage not selected"
+
+
+def test_selection_and_refusals(tmp_path):
+    chain = cli(tmp_path, "stages", "--json", PIPELINE="chat")
+    assert chain.returncode == 0, chain.stderr
+    rows = json.loads(chain.stdout)["stages"]
+    assert [row["name"] for row in rows] == RUNGS["chat"]
+    assert rows[-1]["input"] == "pretrain"
+    with_eval = cli(tmp_path, "stages", "--json", STAGES="data,tokenizer,pretrain,sft,eval")
+    assert with_eval.returncode == 0
+    assert json.loads(with_eval.stdout)["stages"][-1]["input"] == "sft"
+    cases = [
+        ({"STAGES": "data,nope"}, "unknown stage"),
+        ({"STAGES": "tokenizer,data"}, "out of pipeline order"),
+        ({"STAGES": "sft"}, "no earlier checkpoint"),
+        ({"STAGES": "tokenizer"}, "missing data input"),
+        ({"PIPELINE": "nope"}, "unknown pipeline"),
+        ({"PIPELINE": "minimal", "PRETRAIN_IMPL": "missing"}, "unknown implementation"),
+    ]
+    for env, reason in cases:
+        result = cli(tmp_path, "stages", **env)
+        assert result.returncode == 2 and reason in result.stderr and not result.stdout
+
+
+def test_init_rejects_tokenizer_and_model_mismatch(tmp_path):
+    source_home = tmp_path / "source"
+    assert cli(source_home, "fixture", "--profile", "tiny").returncode == 0
+    current_home = tmp_path / "current"
+    shutil.copytree(source_home, current_home)
+    source = source_home / "runs/tiny/03-pretrain"
+    token = current_home / "tokenizer/tiny/tokenizer.pkl"
+    token.write_bytes(token.read_bytes() + b"mismatch")
+    result = cli(current_home, "run", "sft", "--profile", "tiny", STAGES="sft", INIT_FROM=str(source))
+    assert result.returncode == 2 and "tokenizer does not match" in result.stderr
+    shutil.copy2(source_home / "tokenizer/tiny/tokenizer.pkl", token)
+    metadata = source / "ckpt/meta_000000.json"
+    body = json.loads(metadata.read_text())
+    body["model_config"]["n_layer"] += 1
+    metadata.write_text(json.dumps(body))
+    result = cli(current_home, "run", "sft", "--profile", "tiny", STAGES="sft", INIT_FROM=str(source))
+    assert result.returncode == 2 and "model config does not match" in result.stderr
+
+
+@pytest.mark.parametrize("home_value", [None, "relative-home"])
+def test_home_is_resolved_from_callers_directory(tmp_path, home_value):
+    env = dict(os.environ, PIPELINE="minimal", BASHY_HINTS="off")
+    env.pop("NANOPIPE_HOME", None)
+    if home_value:
+        env["NANOPIPE_HOME"] = home_value
+    launcher = str(ROOT / "nanopipe")
+    result = subprocess.run([launcher, "run", "data", "--profile", "tiny"], cwd=tmp_path,
+                            env=env, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    result = subprocess.run([launcher, "status", "--profile", "tiny"], cwd=tmp_path,
+                            env=env, capture_output=True, text=True)
+    assert result.returncode == 0 and result.stdout.splitlines()[0] == "01 data: DONE"
+    expected = tmp_path / (home_value or ".nanopipe") / "runs/tiny/01-data/DONE"
+    assert expected.is_file()
+
+
+@pytest.mark.parametrize("stage", [s["name"] for s in REGISTRY if s["kind"] == "checkpoint" and "checkpoint" in s["consumes"]])
+def test_each_checkpoint_stage_from_init(tmp_path, stage):
+    home = tmp_path / "home"
+    assert cli(home, "fixture", "--profile", "tiny").returncode == 0
+    source = home / "runs/tiny/03-pretrain"
+    result = cli(home, "run", stage, "--profile", "tiny", STAGES=stage, INIT_FROM=str(source))
+    assert result.returncode == 0, result.stderr[-2000:]
+    item = next(s for s in REGISTRY if s["name"] == stage)
+    directory = home / "runs/tiny" / f'{item["number"]}-{stage}'
+    assert (directory / "DONE").is_file()
+    assert json.loads((directory / "metrics.json").read_text())["input"] == str(source)
+
+
+def test_registry_add_and_skip_dummy_stage(tmp_path):
+    registry = json.loads((ROOT / "stages/stages.yaml").read_text())
+    dummy = tmp_path / "dummy.bsh"
+    dummy.write_text("""#!/usr/bin/env -S bashy --bashsharp
+target="$NANOPIPE_HOME/runs/tiny/03a-dummy"
+mkdir -p "$target"
+cp -R "$NANOPIPE_RESOLVED_INPUT/ckpt" "$target/ckpt"
+printf '{"stage":"dummy","metrics":{"impl":"default"}}\\n' > "$target/metrics.json"
+printf 'dummy\\n' > "$target/log.txt"
+printf 'ok\\n' > "$target/DONE"
+""")
+    registry["stages"].append(dict(name="dummy", order=4, number="03a", kind="checkpoint",
+                                   consumes=["checkpoint"], produces=["checkpoint"], file=str(dummy),
+                                   implementations={"default": str(dummy)}))
+    path = tmp_path / "registry.yaml"
+    path.write_text(json.dumps(registry))
+    home = tmp_path / "home"
+    stages = "data,tokenizer,pretrain,dummy,sft"
+    result = cli(home, "chain", STAGES=stages, NANOPIPE_STAGE_REGISTRY=str(path))
+    assert result.returncode == 0, result.stderr[-2000:]
+    assert (home / "runs/tiny/03a-dummy/DONE").is_file()
+    assert json.loads((home / "runs/tiny/06-sft/metrics.json").read_text())["input"] == str(home / "runs/tiny/03a-dummy")
+    result = cli(home, "chain", STAGES="data,tokenizer,pretrain,sft", NANOPIPE_STAGE_REGISTRY=str(path))
+    assert result.returncode == 0, result.stderr[-2000:]
+    assert json.loads((home / "runs/tiny/06-sft/metrics.json").read_text())["input"] == str(home / "runs/tiny/03-pretrain")
 
 
 @pytest.mark.skipif(shutil.which("bashy") is None, reason="bashy is required to run stage files")

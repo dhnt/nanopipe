@@ -165,3 +165,7 @@ def run(profile: str, seed: int) -> dict:
             "acc_after": acc_after,
         },
     }
+
+
+def run_stage(*, profile, seed, device, input_path, values, metrics):
+    metrics.update(run(profile, seed))

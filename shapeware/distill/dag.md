@@ -20,7 +20,7 @@ Prepare the implementation's documented Python dependencies and pinned nanochat 
 Effects: read, write, exec, net
 Band: unmeasured
 ```bash
-cd "${IMPL:-$(cat .shapeware/impl)}" && uv sync --extra cpu && .venv/bin/python -m nanopipe.cli source
+cd "${IMPL:-$(cat .shapeware/impl)}" && uv sync --extra cpu && ./nanopipe source
 ```
 
 ### test

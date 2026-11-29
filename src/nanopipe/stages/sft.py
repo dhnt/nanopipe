@@ -111,28 +111,37 @@ def normalize_conversation(row: dict[str, Any]) -> dict[str, Any]:
     return {"messages": messages}
 
 
-def _load_training_rows(profile: str, values: dict[str, str]) -> tuple[list[dict[str, Any]], int, int]:
+def _load_training_rows(profile: str, values: dict[str, str]) -> tuple[list[dict[str, Any]], int, int, str]:
+    selected = os.environ.get("NANOPIPE_SELECTED_STAGES", "")
+    trajectories_selected = not selected or ",trajectories," in selected
     if profile == "tiny":
         general_path = ROOT / "data/sft/tiny_general.jsonl"
-        trajectory_path = ROOT / "data/sft/tiny_trajectories.jsonl"
+        trajectory_path = (stage_dir("trajectories", profile) / "sft.jsonl") if selected else ROOT / "data/sft/tiny_trajectories.jsonl"
     else:
         general_value = values.get("SFT_GENERAL_DATA")
         trajectory_value = values.get("SFT_TRAJECTORIES")
-        if not general_value or not trajectory_value:
-            raise UsageError(f"profile {profile} requires SFT_GENERAL_DATA and SFT_TRAJECTORIES")
+        if not general_value:
+            raise UsageError(f"profile {profile} requires SFT_GENERAL_DATA")
         general_path = _expand_path(general_value, profile)
-        trajectory_path = _expand_path(trajectory_value, profile)
-    for kind, path in (("general instruction mix", general_path), ("S6 trajectories", trajectory_path)):
-        if not path.is_file():
-            raise UsageError(f"sft: missing {kind}: {path}")
+        trajectory_path = _expand_path(trajectory_value, profile) if trajectory_value else stage_dir("trajectories", profile) / "sft.jsonl"
+    if not general_path.is_file():
+        raise UsageError(f"sft: missing general instruction mix: {general_path}")
     general = _read_jsonl(general_path)
-    trajectory_rows = _read_jsonl(trajectory_path)
+    reason = ""
+    if not trajectories_selected:
+        trajectory_rows = []
+        reason = "trajectories stage not selected"
+    elif not trajectory_path.is_file():
+        trajectory_rows = []
+        reason = "trajectories output missing"
+    else:
+        trajectory_rows = _read_jsonl(trajectory_path)
     # Failed attempts belong in preference/RL data, not the cold-start target.
     successful = [row for row in trajectory_rows if row.get("passed", row.get("pass", True)) is True]
-    if not successful:
-        raise UsageError("sft: S6 trajectory input contains no passing trajectories")
+    if not successful and not reason:
+        reason = "no passing trajectories"
     rows = [normalize_conversation(row) for row in [*general, *successful]]
-    return rows, len(general), len(successful)
+    return rows, len(general), len(successful), reason
 
 
 def _render_rows(tokenizer: Any, rows: Iterable[dict[str, Any]], sequence_len: int) -> list[tuple[list[int], list[int]]]:
@@ -230,7 +239,7 @@ def _train(profile: str, seed: int) -> None:
     with stage_run("sft", profile, seed, input_path, str(device)) as metrics:
         model, tokenizer, meta = load_checkpoint("longctx", profile, device)
         model.train()
-        rows, general_count, trajectory_count = _load_training_rows(profile, values)
+        rows, general_count, trajectory_count, trajectory_reason = _load_training_rows(profile, values)
         sequence_len = min(int(values.get("SFT_SEQ_LEN", values["SEQ_LEN"])), model.config.sequence_len)
         rendered = _render_rows(tokenizer, rows, sequence_len)
         batch_size = int(values.get("SFT_BATCH_SIZE", values["BATCH_SIZE"]))
@@ -287,6 +296,8 @@ def _train(profile: str, seed: int) -> None:
             "s2_domain_pass_rate_stage05": before_rate,
             "s2_domain_pass_rate_sft": after_rate,
         })
+        if trajectory_reason:
+            metrics["trajectories_reason"] = trajectory_reason
 
 
 def run_sft(profile: str, seed: int | None = None) -> int:

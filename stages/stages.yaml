@@ -1,154 +1,238 @@
 {
   "stages": [
     {
-      "number": 0,
-      "name": "eval",
-      "input_stage": null,
-      "outputs": [
-        "metrics.json"
-      ],
-      "Requires": []
-    },
-    {
-      "number": 1,
       "name": "data",
-      "input_stage": null,
-      "outputs": [
-        "data/<profile>/manifest.json"
+      "order": 1,
+      "number": "01",
+      "kind": "data",
+      "consumes": [],
+      "produces": [
+        "manifest"
       ],
-      "Requires": []
+      "file": "01-data.bsh",
+      "implementations": {
+        "default": "01-data.bsh"
+      }
     },
     {
-      "number": 2,
       "name": "tokenizer",
-      "input_stage": "data",
-      "outputs": [
-        "tokenizer/<profile>/tokenizer.pkl"
-      ],
-      "Requires": [
+      "order": 2,
+      "number": "02",
+      "kind": "tokenizer",
+      "consumes": [
         "data"
-      ]
+      ],
+      "produces": [
+        "tokenizer"
+      ],
+      "file": "02-tokenizer.bsh",
+      "implementations": {
+        "default": "02-tokenizer.bsh"
+      }
     },
     {
-      "number": 3,
       "name": "pretrain",
-      "input_stage": null,
-      "outputs": [
-        "ckpt/model_000000.pt",
-        "ckpt/meta_000000.json"
-      ],
-      "Requires": [
+      "order": 3,
+      "number": "03",
+      "kind": "checkpoint",
+      "consumes": [
         "data",
         "tokenizer"
-      ]
+      ],
+      "produces": [
+        "checkpoint"
+      ],
+      "file": "03-pretrain.bsh",
+      "implementations": {
+        "default": "03-pretrain.bsh"
+      }
     },
     {
-      "number": 4,
       "name": "midtrain",
-      "input_stage": "pretrain",
-      "outputs": [
-        "ckpt/model_000000.pt",
-        "ckpt/meta_000000.json"
+      "order": 4,
+      "number": "04",
+      "kind": "checkpoint",
+      "consumes": [
+        "checkpoint",
+        "data",
+        "tokenizer"
       ],
-      "Requires": [
-        "pretrain"
-      ]
+      "produces": [
+        "checkpoint"
+      ],
+      "file": "04-midtrain.bsh",
+      "implementations": {
+        "default": "04-midtrain.bsh"
+      }
     },
     {
-      "number": 5,
       "name": "longctx",
-      "input_stage": "midtrain",
-      "outputs": [
-        "ckpt/model_000000.pt",
-        "ckpt/meta_000000.json"
+      "order": 5,
+      "number": "05",
+      "kind": "checkpoint",
+      "consumes": [
+        "checkpoint",
+        "data",
+        "tokenizer"
       ],
-      "Requires": [
-        "midtrain"
-      ]
+      "produces": [
+        "checkpoint"
+      ],
+      "file": "05-longctx.bsh",
+      "implementations": {
+        "default": "05-longctx.bsh"
+      }
     },
     {
-      "number": 6,
+      "name": "trajectories",
+      "order": 6,
+      "number": "05a",
+      "kind": "side",
+      "consumes": [
+        "tokenizer"
+      ],
+      "produces": [
+        "trajectories_pairs"
+      ],
+      "file": "05a-trajectories.bsh",
+      "implementations": {
+        "default": "05a-trajectories.bsh"
+      }
+    },
+    {
       "name": "sft",
-      "input_stage": "longctx",
-      "outputs": [
-        "ckpt/model_000000.pt",
-        "ckpt/meta_000000.json"
+      "order": 7,
+      "number": "06",
+      "kind": "checkpoint",
+      "consumes": [
+        "checkpoint",
+        "data",
+        "tokenizer",
+        "trajectories_pairs?"
       ],
-      "Requires": [
-        "longctx"
-      ]
+      "produces": [
+        "checkpoint"
+      ],
+      "file": "06-sft.bsh",
+      "implementations": {
+        "default": "06-sft.bsh"
+      }
     },
     {
-      "number": 7,
       "name": "rm",
-      "input_stage": "sft",
-      "outputs": [
-        "ckpt/model_000000.pt",
-        "ckpt/meta_000000.json"
+      "order": 8,
+      "number": "07",
+      "kind": "checkpoint",
+      "consumes": [
+        "checkpoint",
+        "trajectories_pairs?"
       ],
-      "Requires": [
-        "sft"
-      ]
+      "produces": [
+        "checkpoint",
+        "reward"
+      ],
+      "file": "07-rm.bsh",
+      "fixture_hook": "nanopipe.stages.rm:fixture_reward",
+      "implementations": {
+        "default": "07-rm.bsh"
+      }
     },
     {
-      "number": 8,
       "name": "dpo",
-      "input_stage": "rm",
-      "outputs": [
-        "ckpt/model_000000.pt",
-        "ckpt/meta_000000.json"
+      "order": 9,
+      "number": "08",
+      "kind": "checkpoint",
+      "consumes": [
+        "checkpoint",
+        "trajectories_pairs?"
       ],
-      "Requires": [
-        "rm"
-      ]
+      "produces": [
+        "checkpoint"
+      ],
+      "file": "08-dpo.bsh",
+      "implementations": {
+        "default": "08-dpo.bsh"
+      }
     },
     {
-      "number": 9,
       "name": "rlvr",
-      "input_stage": "dpo",
-      "outputs": [
-        "ckpt/model_000000.pt",
-        "ckpt/meta_000000.json"
+      "order": 10,
+      "number": "09",
+      "kind": "checkpoint",
+      "consumes": [
+        "checkpoint"
       ],
-      "Requires": [
-        "dpo"
-      ]
+      "produces": [
+        "checkpoint"
+      ],
+      "file": "09-rlvr.bsh",
+      "implementations": {
+        "default": "09-rlvr.bsh"
+      }
     },
     {
-      "number": 10,
       "name": "agent-rl",
-      "input_stage": "rlvr",
-      "outputs": [
-        "ckpt/model_000000.pt",
-        "ckpt/meta_000000.json"
+      "order": 11,
+      "number": "10",
+      "kind": "checkpoint",
+      "consumes": [
+        "checkpoint"
       ],
-      "Requires": [
-        "rlvr"
-      ]
+      "produces": [
+        "checkpoint"
+      ],
+      "file": "10-agent-rl.bsh",
+      "implementations": {
+        "default": "10-agent-rl.bsh"
+      }
     },
     {
-      "number": 11,
       "name": "distill",
-      "input_stage": "agent-rl",
-      "outputs": [
-        "ckpt/model_000000.pt",
-        "ckpt/meta_000000.json"
+      "order": 12,
+      "number": "11",
+      "kind": "checkpoint",
+      "consumes": [
+        "checkpoint"
       ],
-      "Requires": [
-        "agent-rl"
-      ]
+      "produces": [
+        "checkpoint"
+      ],
+      "file": "11-distill.bsh",
+      "implementations": {
+        "default": "11-distill.bsh"
+      }
     },
     {
-      "number": 12,
       "name": "release",
-      "input_stage": "distill",
-      "outputs": [
-        "ckpt/model_000000.pt",
-        "ckpt/meta_000000.json"
+      "order": 13,
+      "number": "12",
+      "kind": "checkpoint",
+      "consumes": [
+        "checkpoint"
       ],
-      "Requires": [
-        "distill"
-      ]
+      "produces": [
+        "checkpoint"
+      ],
+      "file": "12-release.bsh",
+      "implementations": {
+        "default": "12-release.bsh"
+      }
+    },
+    {
+      "name": "eval",
+      "order": 14,
+      "number": "00",
+      "kind": "side",
+      "consumes": [
+        "checkpoint"
+      ],
+      "produces": [
+        "metrics"
+      ],
+      "file": "00-eval.bsh",
+      "implementations": {
+        "default": "00-eval.bsh"
+      }
     }
   ]
 }

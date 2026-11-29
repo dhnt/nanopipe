@@ -1,0 +1,50 @@
+{
+  "default": "full",
+  "pipelines": {
+    "minimal": [
+      "data",
+      "tokenizer",
+      "pretrain"
+    ],
+    "chat": [
+      "data",
+      "tokenizer",
+      "pretrain",
+      "sft"
+    ],
+    "aligned": [
+      "data",
+      "tokenizer",
+      "pretrain",
+      "trajectories",
+      "sft",
+      "rm",
+      "dpo"
+    ],
+    "reasoning": [
+      "data",
+      "tokenizer",
+      "pretrain",
+      "trajectories",
+      "sft",
+      "rm",
+      "dpo",
+      "rlvr"
+    ],
+    "full": [
+      "data",
+      "tokenizer",
+      "pretrain",
+      "midtrain",
+      "longctx",
+      "trajectories",
+      "sft",
+      "rm",
+      "dpo",
+      "rlvr",
+      "agent-rl",
+      "distill",
+      "release"
+    ]
+  }
+}

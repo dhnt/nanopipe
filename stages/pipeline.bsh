@@ -1,0 +1,209 @@
+# Registry driven stage selection and execution. Sourced by the Bash# launcher.
+pipeline_error() { printf 'nanopipe: %s\n' "$*" >&2; return 2; }
+
+pipeline_registry=${NANOPIPE_STAGE_REGISTRY:-$pipeline_root/stages/stages.yaml}
+pipeline_ladders=${NANOPIPE_PIPELINES_REGISTRY:-$pipeline_root/stages/pipelines.yaml}
+
+pipeline_profile() {
+    local file="$pipeline_root/profiles/$pipeline_profile_name.env"
+    [ -f "$file" ] || { pipeline_error "unknown profile: $pipeline_profile_name"; return 2; }
+    return 0
+}
+
+pipeline_field() {
+    NAME=$1 FIELD=$2 jq -r '.stages[] | select(.name == env.NAME) | .[env.FIELD] // empty' "$pipeline_registry"
+}
+
+pipeline_select() {
+    pipeline_profile || return 2
+    [ -f "$pipeline_registry" ] || { pipeline_error "missing stage registry: $pipeline_registry"; return 2; }
+    [ -f "$pipeline_ladders" ] || { pipeline_error "missing pipeline registry: $pipeline_ladders"; return 2; }
+    selected=()
+    if [ -n "${STAGES:-}" ]; then
+        IFS=, read -r -a selected <<< "$STAGES"
+    else
+        local rung=${PIPELINE:-$(jq -r '.default' "$pipeline_ladders")}
+        PIPELINE_RUNG=$rung jq -e '.pipelines[env.PIPELINE_RUNG] | type == "array"' "$pipeline_ladders" >/dev/null || { pipeline_error "unknown pipeline: $rung"; return 2; }
+        mapfile -t selected < <(PIPELINE_RUNG=$rung jq -r '.pipelines[env.PIPELINE_RUNG][]' "$pipeline_ladders")
+    fi
+    [ "${#selected[@]}" -gt 0 ] || { pipeline_error 'empty stage list'; return 2; }
+    local previous_order=0 seen_data=0 seen_tokenizer=0 last_checkpoint="" name order kind consumes input impl key file row
+    for name in "${selected[@]}"; do
+        order=$(pipeline_field "$name" order)
+        [ -n "$order" ] || { pipeline_error "unknown stage: $name"; return 2; }
+        [ "$order" -gt "$previous_order" ] || { pipeline_error 'stages are out of pipeline order'; return 2; }
+        previous_order=$order
+    done
+    previous_order=0
+    resolved=()
+    for name in "${selected[@]}"; do
+        order=$(pipeline_field "$name" order)
+        [ -n "$order" ] || { pipeline_error "unknown stage: $name"; return 2; }
+        [ "$order" -gt "$previous_order" ] || { pipeline_error 'stages are out of pipeline order'; return 2; }
+        previous_order=$order
+        kind=$(pipeline_field "$name" kind)
+        consumes=$(NAME=$name jq -r '.stages[] | select(.name == env.NAME) | .consumes[]' "$pipeline_registry")
+        input=""
+        if [ "$kind" = data ]; then seen_data=1; fi
+        if [ "$kind" = tokenizer ]; then
+            if [ "$seen_data" -ne 1 ] && [ ! -f "$NANOPIPE_HOME/data/$pipeline_profile_name/manifest.json" ]; then
+                pipeline_error 'tokenizer: missing data input'; return 2
+            fi
+            seen_tokenizer=1
+            input=data
+        fi
+        if [[ " $consumes " == *checkpoint* ]]; then
+            if [ -n "$last_checkpoint" ]; then input=$last_checkpoint
+            elif [ -n "${INIT_FROM:-}" ]; then input=$INIT_FROM
+            else pipeline_error "$name: no earlier checkpoint and no INIT_FROM"; return 2
+            fi
+        fi
+        if [ "$kind" = checkpoint ] && [[ " $consumes " != *checkpoint* ]]; then
+            if [ "$seen_data" -ne 1 ] && [ ! -f "$NANOPIPE_HOME/data/$pipeline_profile_name/manifest.json" ]; then
+                pipeline_error "$name: missing data input"; return 2
+            fi
+            if [ "$seen_tokenizer" -ne 1 ] && [ ! -f "$NANOPIPE_HOME/tokenizer/$pipeline_profile_name/tokenizer.pkl" ]; then
+                pipeline_error "$name: missing tokenizer input"; return 2
+            fi
+            input=tokenizer
+        fi
+        key=$(printf '%s' "$name" | tr '[:lower:]-' '[:upper:]_')_IMPL
+        impl=${!key:-default}
+        file=$(NAME=$name IMPL=$impl jq -r '.stages[] | select(.name == env.NAME) | .implementations[env.IMPL] // empty' "$pipeline_registry")
+        [ -n "$file" ] || { pipeline_error "$name: unknown implementation: $impl"; return 2; }
+        if [[ "$file" = /* ]]; then
+            [ -f "$file" ] || { pipeline_error "$name: missing stage file: $file"; return 2; }
+        else
+            [ -f "$pipeline_root/stages/$file" ] || { pipeline_error "$name: missing stage file: $file"; return 2; }
+        fi
+        row=$(NAME=$name INPUT=$input IMPL=$impl FILE=$file ORDER=$order NUMBER="$(pipeline_field "$name" number)" jq -cn '{name:env.NAME,order:(env.ORDER|tonumber),number:env.NUMBER,input:(env.INPUT|if .=="" then null else . end),impl:env.IMPL,file:env.FILE}')
+        resolved+=("$row")
+        if [ "$kind" = checkpoint ]; then last_checkpoint=$name; fi
+    done
+}
+
+pipeline_stages() {
+    pipeline_select || return 2
+    if [ "$pipeline_json" = 1 ]; then pipeline_json_array "${resolved[@]}" | jq -c '{stages:.}'
+    else printf '%s\n' "${resolved[@]}" | jq -r '.number + " " + .name'; fi
+}
+
+pipeline_status() {
+    pipeline_select || return 2
+    local rows=() row number name done
+    for row in "${resolved[@]}"; do
+        number=$(printf '%s' "$row" | jq -r .number)
+        name=$(printf '%s' "$row" | jq -r .name)
+        done=false
+        [ -f "$NANOPIPE_HOME/runs/$pipeline_profile_name/$number-$name/DONE" ] && done=true
+        rows+=("$(NAME=$name NUMBER=$number DONE=$done jq -cn '{name:env.NAME,number:env.NUMBER,done:(env.DONE=="true")}')")
+    done
+    if [ "$pipeline_json" = 1 ]; then pipeline_json_array "${rows[@]}" | PROFILE=$pipeline_profile_name jq -c '{profile:env.PROFILE,stages:.}'
+    else printf '%s\n' "${rows[@]}" | jq -r '.number + " " + .name + ": " + (if .done then "DONE" else "pending" end)'; fi
+}
+
+pipeline_stage_run() {
+    local name=$1 row file input number input_dir="" token_dir="$NANOPIPE_HOME/tokenizer/$pipeline_profile_name" input_name=""
+    pipeline_select || return 2
+    row=""
+    for candidate in "${resolved[@]}"; do
+        if [ "$(printf '%s' "$candidate" | jq -r .name)" = "$name" ]; then row=$candidate; break; fi
+    done
+    [ -n "$row" ] || { pipeline_error "unknown stage: $name"; return 2; }
+    file=$(printf '%s' "$row" | jq -r .file)
+    input=$(printf '%s' "$row" | jq -r '.input // empty')
+    if [ -n "$input" ]; then
+        if [ "$input" = data ]; then input_dir="$NANOPIPE_HOME/data/$pipeline_profile_name"
+        elif [ "$input" = tokenizer ]; then input_dir=$token_dir
+        elif [ "$input" = "${INIT_FROM:-}" ] && [ -n "${INIT_FROM:-}" ]; then
+            input_dir=$input
+            pipeline_validate_init "$name" "$input_dir" || return 2
+            input_name=$(ORDER="$(pipeline_field "$name" order)" jq -r '[.stages[] | select(.kind == "checkpoint" and .order < (env.ORDER|tonumber))][-1].name // empty' "$pipeline_registry")
+        else
+            number=$(pipeline_field "$input" number)
+            input_dir="$NANOPIPE_HOME/runs/$pipeline_profile_name/$number-$input"
+            input_name=$input
+        fi
+    fi
+    local kind consumes
+    kind=$(pipeline_field "$name" kind)
+    consumes=$(pipeline_field "$name" consumes)
+    if [ "$kind" = tokenizer ] && [ ! -f "$NANOPIPE_HOME/data/$pipeline_profile_name/manifest.json" ]; then
+        pipeline_error "$name: missing data input"; return 2
+    fi
+    if [ "$kind" = checkpoint ] && [[ "$consumes" != *checkpoint* ]] && {
+        [ ! -f "$token_dir/tokenizer.pkl" ] || [ ! -f "$NANOPIPE_HOME/data/$pipeline_profile_name/manifest.json" ];
+    }; then
+        pipeline_error "$name: missing tokenizer or data input"; return 2
+    fi
+    if [[ "$consumes" == *checkpoint* ]] && [ ! -f "$input_dir/DONE" ]; then
+        pipeline_error "$name: missing input DONE: $input_dir/DONE"; return 2
+    fi
+    export NANOPIPE_CURRENT_STAGE=$name NANOPIPE_RESOLVED_INPUT=$input_dir NANOPIPE_INPUT_STAGE=$input_name
+    export NANOPIPE_SELECTED_STAGES=",$(IFS=,; printf '%s' "${selected[*]}"),"
+    export NANOPIPE_IMPL=$(printf '%s' "$row" | jq -r .impl)
+    local args=(--profile "$pipeline_profile_name")
+    [ -z "$pipeline_seed" ] || args+=(--seed "$pipeline_seed")
+    if [[ "$file" != /* ]]; then file="stages/$file"; fi
+    (cd "$pipeline_root" && bashy --bashsharp "$file" "${args[@]}")
+}
+
+pipeline_validate_init() {
+    local name=$1 source_run=$2 source_home source_token current_token source_hash current_hash config expected_depth expected_seq expected_width expected_heads
+    [ -f "$source_run/DONE" ] && [ -f "$source_run/ckpt/model_000000.pt" ] && [ -f "$source_run/ckpt/meta_000000.json" ] || {
+        pipeline_error "$name: INIT_FROM is not a completed checkpoint run: $source_run"; return 2;
+    }
+    source_home=$(cd "$source_run/../../.." && pwd -P) || { pipeline_error "$name: invalid INIT_FROM layout"; return 2; }
+    source_token="$source_home/tokenizer/$pipeline_profile_name/tokenizer.pkl"
+    current_token="$NANOPIPE_HOME/tokenizer/$pipeline_profile_name/tokenizer.pkl"
+    [ -f "$source_token" ] && [ -f "$current_token" ] || { pipeline_error "$name: tokenizer missing for INIT_FROM"; return 2; }
+    source_hash=$(sha256sum "$source_token"); source_hash=${source_hash%% *}
+    current_hash=$(sha256sum "$current_token"); current_hash=${current_hash%% *}
+    [ "$source_hash" = "$current_hash" ] || { pipeline_error "$name: tokenizer does not match INIT_FROM"; return 2; }
+    expected_depth=${DEPTH:-}
+    expected_seq=${SEQ_LEN:-}
+    expected_width=${MODEL_WIDTH:-}
+    expected_heads=${MODEL_HEADS:-}
+    local DEPTH SEQ_LEN MODEL_WIDTH MODEL_HEADS
+    source "$pipeline_root/profiles/$pipeline_profile_name.env"
+    [ -n "$expected_depth" ] || expected_depth=$DEPTH
+    [ -n "$expected_seq" ] || expected_seq=$SEQ_LEN
+    [ -n "$expected_width" ] || expected_width=${MODEL_WIDTH:-$((expected_depth*32))}
+    [ -n "$expected_heads" ] || expected_heads=${MODEL_HEADS:-$((expected_width/64))}
+    [ "$expected_heads" -gt 0 ] || expected_heads=1
+    config="$source_run/ckpt/meta_000000.json"
+    local baseline_name baseline source_model baseline_model
+    baseline_name=$(jq -r '[.stages[] | select(.kind == "checkpoint")][0] | .number + "-" + .name' "$pipeline_registry")
+    baseline="$NANOPIPE_HOME/runs/$pipeline_profile_name/$baseline_name/ckpt/meta_000000.json"
+    if [ -f "$baseline" ] && [ "$baseline" != "$config" ]; then
+        source_model=$(jq -c '.model_config' "$config")
+        baseline_model=$(jq -c '.model_config' "$baseline")
+        [ "$source_model" = "$baseline_model" ] || { pipeline_error "$name: model config does not match INIT_FROM"; return 2; }
+    elif [ ! -f "$baseline" ]; then
+        DEPTH=$expected_depth SEQ_LEN=$expected_seq WIDTH=$expected_width HEADS=$expected_heads jq -e \
+            '.model_config.n_layer == (env.DEPTH|tonumber) and .model_config.sequence_len == (env.SEQ_LEN|tonumber) and .model_config.n_embd == (env.WIDTH|tonumber) and .model_config.n_head == (env.HEADS|tonumber) and .model_config.n_kv_head == (env.HEADS|tonumber) and .model_config.window_pattern == "L"' "$config" >/dev/null || {
+            pipeline_error "$name: model config does not match INIT_FROM"; return 2;
+        }
+    fi
+    (cd "$pipeline_root" && bashy --bashsharp stages/validate-init.bsh "$current_token" "$config") || return 2
+}
+
+pipeline_json_array() {
+    local item first=1
+    printf '['
+    for item in "$@"; do
+        if [ "$first" -eq 0 ]; then printf ','; fi
+        printf '%s' "$item"
+        first=0
+    done
+    printf ']\n'
+}
+
+pipeline_chain() {
+    pipeline_select || return 2
+    local row name
+    for row in "${resolved[@]}"; do
+        name=$(printf '%s' "$row" | jq -r .name)
+        pipeline_stage_run "$name" || return $?
+    done
+}

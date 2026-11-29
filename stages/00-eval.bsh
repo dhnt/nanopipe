@@ -21,8 +21,9 @@ def run(profile: str, seed: str, home_path: str, env_file: str = "") -> int:
     import sys
     sys.path.insert(0, os.path.join(os.getcwd(), "src"))
     os.environ["NANOPIPE_HOME"] = home_path
-    from nanopipe.core import run_stage
-    return run_stage("eval", profile, int(seed) if seed else None)
+    from nanopipe.stages.eval import run
+    return run(profile, int(seed) if seed else None,
+               run_dir=os.environ.get("NANOPIPE_RESOLVED_INPUT") or None, quiet=True)
 ~~~
 source "$(dirname "$0")/common.bsh" || exit 2
 status := py.run(profile, seed, home_path, fence_env)

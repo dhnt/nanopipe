@@ -253,6 +253,11 @@ def save_reward_model(profile: str, model, meta: dict) -> None:
     torch.save(model.head_state(), directory / "head.pt")
 
 
+def fixture_reward(profile: str, backbone, meta: dict) -> None:
+    from nanopipe.rm.model import RewardHeadSpec, RewardModel
+    save_reward_model(profile, RewardModel(backbone, RewardHeadSpec(n_embd=backbone.config.n_embd)), meta)
+
+
 def load_reward_model(profile: str, device: str = "cpu"):
     """The stage-07 entry point for stages 08-10.
 

@@ -151,6 +151,8 @@ def generate(profile: str, seed: int | None = None, overrides: dict[str, str] | 
         "sandbox_unsafe": int(sandbox.unsafe), "network_isolated": int(description["network_isolated"]),
         "teacher_fake": int(teacher.name == "fake"),
     }
+    if os.environ.get("NANOPIPE_IMPL"):
+        metrics["impl"] = os.environ["NANOPIPE_IMPL"]
     by_domain = {}
     for t in labelled:
         d = by_domain.setdefault(t["domain"], {"episodes": 0, "passed": 0, "failed": 0})

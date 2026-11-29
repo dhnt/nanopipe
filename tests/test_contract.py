@@ -20,7 +20,8 @@ def invoke(*args, home):
 def test_stages_and_status(tmp_path):
     result = invoke("./nanopipe", "stages", "--json", home=tmp_path)
     assert result.returncode == 0, result.stderr
-    assert [s["name"] for s in json.loads(result.stdout)["stages"]] == [s["name"] for s in STAGES]
+    full = json.loads((ROOT / "stages/pipelines.yaml").read_text())["pipelines"]["full"]
+    assert [s["name"] for s in json.loads(result.stdout)["stages"]] == full
     result = invoke("./nanopipe", "status", "--json", home=tmp_path)
     assert result.returncode == 0
     assert not any(s["done"] for s in json.loads(result.stdout)["stages"])
@@ -39,15 +40,15 @@ def test_fixture_is_loadable_and_every_stub_runs(tmp_path, monkeypatch):
     previous_weight = model.state_dict()["lm_head.weight"]
     for stage in STAGES:
         name = stage["name"]
-        result = invoke("bashy", "--bashsharp", f'stages/{stage["number"]:02d}-{name}.bsh', "--profile", "tiny", home=tmp_path)
+        result = invoke("bashy", "--bashsharp", f'stages/{stage["file"]}', "--profile", "tiny", home=tmp_path)
         assert result.returncode == 0, (name, result.stdout, result.stderr)
-        directory = tmp_path / "runs" / "tiny" / f'{stage["number"]:02d}-{name}'
+        directory = tmp_path / "runs" / "tiny" / f'{stage["number"]}-{name}'
         assert (directory / "DONE").is_file()
         metrics = json.loads((directory / "metrics.json").read_text())
         assert set(metrics) == {"stage", "profile", "seed", "input", "started", "finished", "wall_s", "device", "torch", "peak_mem_bytes", "metrics"}
         assert metrics["stage"] == name
         assert metrics["device"] == "cpu"
-        if stage["number"] >= 3:
+        if stage["kind"] == "checkpoint":
             # Stages now train, so weights may change; the contract is that every
             # checkpoint-producing stage writes a loadable nanochat checkpoint of the same shape.
             loaded, _, _ = load_checkpoint(name, "tiny")
@@ -58,7 +59,7 @@ def test_each_stage_refuses_missing_input(tmp_path):
     for stage in STAGES:
         if stage["name"] in ("eval", "data"):
             continue
-        result = invoke("bashy", "--bashsharp", f'stages/{stage["number"]:02d}-{stage["name"]}.bsh', "--profile", "tiny", home=tmp_path)
+        result = invoke("bashy", "--bashsharp", f'stages/{stage["file"]}', "--profile", "tiny", home=tmp_path)
         assert result.returncode == 2, (stage["name"], result.stdout, result.stderr)
         assert result.stderr and not result.stdout
 

@@ -139,7 +139,9 @@ def rollout(model, tokenizer, task, group, max_new, device, allowed=None):
 def train(profile, seed=None):
     values = profile_values(profile)
     seed = int(values['SEED']) if seed is None else seed
-    upstream = BY_NAME['rlvr']['input_stage']
+    upstream = os.environ.get('NANOPIPE_INPUT_STAGE') or max(
+        (s for s in BY_NAME.values() if s['kind'] == 'checkpoint' and s['order'] < BY_NAME['rlvr']['order']),
+        key=lambda s: s['order'])['name']
     input_path = stage_dir(upstream, profile)
     if not (input_path / 'DONE').is_file():
         raise UsageError('rlvr: missing input DONE')
@@ -150,7 +152,9 @@ def train(profile, seed=None):
 
 
 def run_stage(*, profile, seed, device, input_path, values, metrics):
-    upstream = BY_NAME['rlvr']['input_stage']
+    upstream = os.environ.get('NANOPIPE_INPUT_STAGE') or max(
+        (s for s in BY_NAME.values() if s['kind'] == 'checkpoint' and s['order'] < BY_NAME['rlvr']['order']),
+        key=lambda s: s['order'])['name']
     tiny = profile == 'tiny'
     seed_tasks = Path(__file__).resolve().parents[3] / 'data/rlvr/tiny.json'
     tasks_path = seed_tasks if tiny else input_path / 'rlvr_tasks.json'

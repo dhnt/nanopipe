@@ -13,7 +13,7 @@ from pathlib import Path
 
 from .source import ROOT, ensure_source
 
-STAGES = json.loads((ROOT / "stages/stages.yaml").read_text(encoding="utf-8"))["stages"]
+STAGES = json.loads(Path(os.environ.get("NANOPIPE_STAGE_REGISTRY", ROOT / "stages/stages.yaml")).read_text(encoding="utf-8"))["stages"]
 BY_NAME = {stage["name"]: stage for stage in STAGES}
 
 
@@ -33,8 +33,7 @@ def home() -> Path:
     return Path(os.environ.get("NANOPIPE_HOME", "./.nanopipe"))
 
 
-OVERRIDE_PREFIXES = ("DATA_", "TOKENIZER_", "PRETRAIN_", "MIDTRAIN_", "LONGCTX_", "TRAJ_", "SFT_", "RM_",
-                     "DPO_", "RLVR_", "AGENT_RL_", "DISTILL_", "RELEASE_", "EVAL_", "MODEL_")
+OVERRIDE_PREFIXES = tuple(s["name"].upper().replace("-", "_") + "_" for s in STAGES) + ("TRAJ_", "MODEL_")
 
 
 def profile_values(name: str) -> dict[str, str]:
@@ -64,7 +63,15 @@ def profile_values(name: str) -> dict[str, str]:
 
 def stage_dir(name: str, profile: str) -> Path:
     stage = BY_NAME[name]
-    return home() / "runs" / profile / f'{stage["number"]:02d}-{name}'
+    # Bash# resolves the selected chain. Older per-stage modules ask for their
+    # historical predecessor by name; an omitted checkpoint points at the
+    # resolved predecessor supplied by the Bash# runner.
+    selected = os.environ.get("NANOPIPE_SELECTED_STAGES", "")
+    alias = os.environ.get("NANOPIPE_RESOLVED_INPUT", "")
+    current = os.environ.get("NANOPIPE_CURRENT_STAGE", "")
+    if alias and current and name != current and stage["kind"] == "checkpoint" and f",{name}," not in selected:
+        return Path(alias)
+    return home() / "runs" / profile / f'{stage["number"]}-{name}'
 
 
 def data_dir(profile: str) -> Path:
@@ -122,7 +129,7 @@ def stage_run(name: str, profile: str, seed: int, input_path: Path, device: str)
             "wall_s": finished_ts - started_ts, "device": device,
             "torch": torch.__version__,
             "peak_mem_bytes": torch.cuda.max_memory_allocated() if device == "cuda" else 0,
-            "metrics": metrics,
+            "metrics": {"impl": os.environ["NANOPIPE_IMPL"], **metrics} if os.environ.get("NANOPIPE_IMPL") else metrics,
         }
         if not (directory / "log.txt").is_file():  # a stage implementation may write its own
             summary = "contract stub completed" if metrics.get("stub") else "completed"
@@ -174,14 +181,12 @@ def fixture(profile: str) -> None:
         name = stage["name"]
         directory = stage_dir(name, profile)
         directory.mkdir(parents=True, exist_ok=True)
-        if stage["number"] >= 3:
+        if stage["kind"] == "checkpoint":
             save_checkpoint(name, profile, model, meta)
-        if name == "rm":
-            # A random-init stage-07 reward head on the same backbone, so stages 08-10 can be
-            # tested against the real reward-model API without running stage 07 first.
-            from .rm.model import RewardHeadSpec, RewardModel
-            from .stages.rm import save_reward_model
-            save_reward_model(profile, RewardModel(model, RewardHeadSpec(n_embd=config.n_embd)), meta)
+        if stage.get("fixture_hook"):
+            import importlib
+            module, function = stage["fixture_hook"].split(":", 1)
+            getattr(importlib.import_module(module), function)(profile, model, meta)
         (directory / "DONE").write_text("fixture\n", encoding="utf-8")
 
 
@@ -206,67 +211,46 @@ def stage_handler(name: str):
 
 
 def _input_path(name: str, profile: str) -> Path:
-    if name == "data":
-        return home()
-    if name == "tokenizer":
-        return data_dir(profile)
-    if name == "pretrain":
-        return tokenizer_dir(profile)
+    resolved = os.environ.get("NANOPIPE_RESOLVED_INPUT")
+    if resolved and os.environ.get("NANOPIPE_CURRENT_STAGE") == name:
+        return Path(resolved)
     stage = BY_NAME[name]
-    return stage_dir(stage["input_stage"], profile) if stage["input_stage"] else home()
+    if stage["kind"] == "data":
+        return home()
+    if stage["kind"] == "tokenizer":
+        return data_dir(profile)
+    if "checkpoint" not in stage["consumes"]:
+        return tokenizer_dir(profile)
+    previous = [s for s in STAGES if s["order"] < stage["order"] and s["kind"] == "checkpoint"]
+    return stage_dir(previous[-1]["name"], profile) if previous else home()
 
 
 def run_stage(name: str, profile: str, seed: int | None = None) -> int:
-    if name == "eval":  # S2: the eval stage lives in nanopipe.stages.eval
-        from .stages.eval import run
-        return run(profile, seed, quiet=True)
     try:
         if name not in BY_NAME:
             raise UsageError(f"unknown stage: {name}")
         values = profile_values(profile)
         seed = int(values["SEED"]) if seed is None else int(seed)
         input_path = _input_path(name, profile)
-        if name in ("data", "tokenizer"):
-            from filelock import FileLock
-            if name == "data":
-                from .stages.data import run_stage as handler
-            else:
-                from .stages.tokenizer import run_stage as handler
-            with FileLock(str(data_dir(profile).parent / f".{profile}.lock")):
-                with stage_run(name, profile, seed, input_path, "cpu") as metrics:
-                    handler(profile=profile, seed=seed, device="cpu", input_path=input_path,
-                            values=values, metrics=metrics)
-                return 0
-        if name == "pretrain":
-            if not (input_path / "tokenizer.pkl").is_file() or not (data_dir(profile) / "manifest.json").is_file():
+        (stage_dir(name, profile) / "DONE").unlink(missing_ok=True)
+        stage = BY_NAME[name]
+        if stage["kind"] == "tokenizer" and not (input_path / "manifest.json").is_file():
+            raise UsageError(f"{name}: missing data input")
+        if stage["kind"] == "checkpoint" and "checkpoint" not in stage["consumes"]:
+            if not (tokenizer_dir(profile) / "tokenizer.pkl").is_file() or not (data_dir(profile) / "manifest.json").is_file():
                 raise UsageError(f"{name}: missing tokenizer or data input")
-        elif BY_NAME[name]["input_stage"] and not (input_path / "DONE").is_file():
+        elif "checkpoint" in stage["consumes"] and not (input_path / "DONE").is_file():
             raise UsageError(f"{name}: missing input DONE: {input_path / 'DONE'}")
-        if name not in ("eval", "data", "tokenizer"):
+        if stage["kind"] == "checkpoint":
             ensure_source()
         from .device import resolve_device
         device = str(resolve_device(values["DEVICE"]))
         handler = stage_handler(name)
+        if handler is None:
+            raise UsageError(f"{name}: no stage handler")
         with stage_run(name, profile, seed, input_path, device) as metrics:
-            if handler is not None:
-                handler(profile=profile, seed=seed, device=device, input_path=input_path,
-                        values=values, metrics=metrics)
-            elif name == "pretrain":
-                # A real initialization; training is implemented in S4.
-                model, _, meta = load_checkpoint("pretrain", profile, device)
-                save_checkpoint(name, profile, model, meta)
-                metrics["stub"] = 1
-            elif name == "midtrain":
-                from nanopipe.stages.midtrain import run as run_midtrain
-                metrics.update(run_midtrain(profile, seed))
-            elif name == "longctx":
-                from nanopipe.stages.longctx import run as run_longctx
-                metrics.update(run_longctx(profile, seed))
-            elif BY_NAME[name]["number"] >= 4:
-                # Passthrough stub for a stage that has no implementation yet.
-                model, _, meta = load_checkpoint(BY_NAME[name]["input_stage"], profile, device)
-                save_checkpoint(name, profile, model, meta)
-                metrics["stub"] = 1
+            handler(profile=profile, seed=seed, device=device, input_path=input_path,
+                    values=values, metrics=metrics)
         return 0
     except (UsageError, ValueError, RuntimeError, FileNotFoundError, ImportError, OSError) as exc:
         report_error(exc)

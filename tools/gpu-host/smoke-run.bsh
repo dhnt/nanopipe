@@ -1,0 +1,93 @@
+#!/usr/bin/env -S bashy.exe --bashsharp
+# GPU host smoke run. Every stage is gated and bounded; never retry after an event.
+set -u
+base=${NANOPIPE_GPU_BASE:-${LOCALAPPDATA:?set LOCALAPPDATA}/nanopipe-s13}
+repo="$base/nanopipe"
+run_home="$base/home"
+logs="$base/logs"
+log="$base/run.log"
+mkdir -p "$run_home" "$logs"
+base=$(cd "$base" && pwd -P)
+repo="$base/nanopipe"
+run_home="$base/home"
+logs="$base/logs"
+log="$base/run.log"
+note() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" | tee -a "$log"; }
+events_file="$logs/gpu-events.xml"
+gpu_events() {
+    wevtutil.exe qe System '/q:*[System[(EventID=41 or EventID=6008 or EventID=4101) and TimeCreated[timediff(@SystemTime) <= 10800000]]]' /f:xml > "$events_file" 2> "$logs/gpu-events.err" || {
+        note "ABORT: cannot query Windows GPU events"; return 2;
+    }
+    grep -c '<Event ' "$events_file" || true
+}
+gpu_dumps() {
+    local report_dir='C:/Windows/LiveKernelReports/WATCHDOG'
+    [ -d "$report_dir" ] || { printf '0\n'; return; }
+    find "$report_dir" -type f | wc -l
+}
+baseline_events=$(gpu_events) || exit 5
+baseline_dumps=$(gpu_dumps)
+[ "$baseline_events" -eq 0 ] || { note "ABORT: GPU/driver events in the last 3h"; exit 5; }
+note "GATE start events=$baseline_events dumps=$baseline_dumps"
+teacher_pid=""
+cleanup() {
+    [ -z "$teacher_pid" ] || kill "$teacher_pid" 2>/dev/null || true
+    bashy oci machine stop gate >> "$log" 2>&1 || true
+    unset CONTAINER_CONNECTION
+}
+trap cleanup EXIT
+alias_name=qwen2.5-coder-1.5b-instruct
+"$base/llama/llama-server.exe" -m "$base/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf" \
+    --host 127.0.0.1 --port 8080 --alias "$alias_name" -t 8 -c 8192 -ngl 0 \
+    > "$logs/llama.out" 2> "$logs/llama.err" &
+teacher_pid=$!
+healthy=0
+for i in {1..60}; do
+    if curl -fsS --max-time 3 http://127.0.0.1:8080/health >/dev/null 2>&1; then healthy=1; break; fi
+    sleep 2
+done
+[ "$healthy" -eq 1 ] || { note "ABORT: CPU teacher unhealthy"; exit 4; }
+note "teacher healthy on CPU"
+export CONTAINER_CONNECTION=gate-root
+bashy oci machine start gate >> "$log" 2>&1 || { note "ABORT: gate machine unavailable"; exit 4; }
+proof=nanopipe-target-proof
+bashy oci volume create "$proof" >/dev/null 2>&1 || { note "ABORT: cannot create marker volume"; exit 4; }
+bashy oci volume exists "$proof" >/dev/null 2>&1; here=$?
+bashy oci --connection podman-machine-default-root volume exists "$proof" >/dev/null 2>&1; default_root=$?
+bashy oci --connection podman-machine-default volume exists "$proof" >/dev/null 2>&1; default_user=$?
+bashy oci volume rm "$proof" >/dev/null 2>&1 || true
+if [ "$here" -ne 0 ] || [ "$default_root" -eq 0 ] || [ "$default_user" -eq 0 ]; then
+    note "ABORT: marker volume did not prove gate machine isolation"; exit 4
+fi
+note "sandbox gate machine proved"
+bashy oci build -t localhost/nanopipe-sandbox:latest -f "$base/sandbox/Containerfile" "$base/sandbox" >> "$log" 2>&1 || exit 4
+digest=$(bashy oci image inspect --format '{{.Digest}}' localhost/nanopipe-sandbox:latest) || exit 4
+export NANOPIPE_HOME="$run_home" PROFILE=smoke
+export BASHPP_PYTHON="$repo/.venv/Scripts/python.exe" VIRTUAL_ENV="$repo/.venv"
+export TRAJ_TEACHER="$alias_name" TRAJ_TEACHER_SERVED_MODEL="$alias_name"
+export TRAJ_TEACHER_URL=http://127.0.0.1:8080/v1 TRAJ_DOMAINS=bash,bashsharp
+export TRAJ_SANDBOX=oci AGENT_RL_SANDBOX=oci AGENT_RL_IMAGE=localhost/nanopipe-sandbox:latest
+export RLVR_SANDBOX_IMAGE="localhost/nanopipe-sandbox@$digest" RLVR_CONTAINER_CMD='bashy oci'
+export AGENT_RL_MAX_LEVEL=2 RM_JUDGE_BACKEND=local RM_JUDGE_URL=http://127.0.0.1:8080 RM_JUDGE_MODEL="$alias_name"
+stages=$(cd "$repo" && ./nanopipe stages --profile smoke --json | jq -r '.stages[].name') || exit 2
+start=$(date +%s)
+while IFS= read -r stage; do
+    [ -n "$stage" ] || continue
+    now=$(date +%s)
+    [ $((now-start)) -lt 3600 ] || { note "STOP: total 60-minute cap"; exit 6; }
+    note "STAGE $stage start"
+    (cd "$repo" && ./nanopipe run "$stage" --profile smoke) > "$logs/$stage.out" 2> "$logs/$stage.err" &
+    stage_pid=$!
+    (sleep 900; kill "$stage_pid" 2>/dev/null || true) &
+    timer_pid=$!
+    wait "$stage_pid"; rc=$?
+    kill "$timer_pid" 2>/dev/null || true
+    current_events=$(gpu_events) || exit 5
+    current_dumps=$(gpu_dumps)
+    note "GATE after-$stage events=$current_events dumps=$current_dumps exit=$rc"
+    if [ "$current_events" -gt "$baseline_events" ] || [ "$current_dumps" -gt "$baseline_dumps" ]; then
+        note "GPU EVENT after $stage: stop, no retry"; exit 5
+    fi
+    [ "$rc" -eq 0 ] || { note "STOP: $stage failed or exceeded 15-minute cap"; exit "$rc"; }
+done <<< "$stages"
+note "SUMMARY complete total=$(( $(date +%s)-start ))s"

@@ -230,3 +230,7 @@ def run(profile: str, seed: int) -> dict:
             "after": probe_after,
         },
     }
+
+
+def run_stage(*, profile, seed, device, input_path, values, metrics):
+    metrics.update(run(profile, seed))

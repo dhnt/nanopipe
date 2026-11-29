@@ -1,0 +1,21 @@
+#!/usr/bin/env -S bashy --bashsharp
+# Check the actual tokenizer vocabulary against the checkpoint configuration.
+~~~py as py
+def verify(root: str, tokenizer_file: str, metadata_file: str) -> int:
+    import json
+    import os
+    import sys
+    sys.path.insert(0, os.path.join(root, "src"))
+    from nanopipe.source import ensure_source
+    ensure_source()
+    from nanochat.tokenizer import RustBPETokenizer
+    tokenizer = RustBPETokenizer.from_directory(os.path.dirname(tokenizer_file))
+    config = json.load(open(metadata_file, encoding="utf-8"))["model_config"]
+    if tokenizer.get_vocab_size() != config["vocab_size"]:
+        print("nanopipe: model config does not match INIT_FROM tokenizer", file=sys.stderr)
+        return 2
+    return 0
+~~~
+root=$(cd "$(dirname "$0")/.." && pwd -P)
+status := py.verify(root, "$1", "$2")
+exit "$status"

@@ -73,3 +73,11 @@ $ sft-probe success --example examples/tiny.json --json
 {"device":"cpu","done":true,"done_text":"ok","envelope_keys":["device","finished","input","metrics","peak_mem_bytes","profile","seed","stage","started","torch","wall_s"],"exit_code":0,"files":["DONE","ckpt/meta_000000.json","ckpt/model_000000.pt","log.txt","metrics.json"],"metadata_keys":["fixture","model_config","sft_epochs","sft_examples","sft_steps","stage"],"metric_keys":["epochs_completed","epochs_configured","examples_general","examples_trajectories","s2_domain_cases","s2_domain_pass_rate_sft","s2_domain_pass_rate_stage05","steps","supervised_tokens","train_loss_final","train_loss_initial","train_loss_min"],"nonempty_files":true,"profile":"tiny","stage":"sft"}
 ```
 exit: 0
+
+### F-04
+The chat rung can train SFT without the trajectories stage; the general mix supplies its examples.
+```console
+$ sft-probe chat --example examples/tiny.json --json
+{"done":true,"examples_trajectories":0,"reason":"trajectories stage not selected","exit_code":0,"profile":"tiny","stage":"sft","...":"..."}
+```
+exit: 0

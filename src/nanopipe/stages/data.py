@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from nanopipe.core import UsageError, data_dir, stage_dir
+from nanopipe.core import FIXTURE_TEXT, UsageError, data_dir, stage_dir
 from nanopipe.data.minhash import MinHash, windows
 from nanopipe.data.sources import CODE, CODE_SMOKE, DOMAIN, LICENSES, MATH, PINS, WEB, training_rows
 from nanopipe.source import ROOT
@@ -62,6 +62,12 @@ def write_json(path, value):
 def run_stage(*, profile, seed, device, input_path, values, metrics):
     directory = data_dir(profile)
     directory.mkdir(parents=True, exist_ok=True)
+    if profile == "tiny" and not (directory / "manifest.json").is_file():
+        for i, rows in enumerate((FIXTURE_TEXT[:-4], FIXTURE_TEXT[-4:])):
+            pq.write_table(pa.table({"text": rows}), directory / f"shard_{i:05d}.parquet")
+        (directory / "manifest.json").write_text(json.dumps({
+            "shards": ["shard_00000.parquet", "shard_00001.parquet"], "fixture": True,
+        }) + "\n", encoding="utf-8")
     n = int(values.get("DATA_DECONTAM_N", 13))
     if not 13 <= n <= 20:
         raise UsageError("DATA_DECONTAM_N must be between 13 and 20")

@@ -2,11 +2,19 @@
 name: nanopipe
 description: Stage pipeline contract
 type: dag
-default: release
+default: chain
 ---
 # nanopipe pipeline
 
 ## Tasks
+
+### chain
+Run the effective selection from `PIPELINE` or `STAGES`, with inputs resolved by the Bash# runner.
+Effects: read, write
+
+```bash
+./nanopipe chain --profile "${PROFILE:-tiny}"
+```
 
 ### source
 Fetch pinned nanochat source.

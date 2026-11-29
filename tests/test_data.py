@@ -46,9 +46,10 @@ def test_tiny_data_and_tokenizer(tmp_path, monkeypatch):
         snapshots.append((digest(manifest_path), digest(data / "data-card.json"), digest(output), tok_metrics))
     assert snapshots[0] == snapshots[1]
     manifest_path.unlink()
-    for name in ("tokenizer", "data"):
-        assert run_stage(name, "tiny") == 2
+    assert run_stage("tokenizer", "tiny") == 2
     assert not (tmp_path / "runs/tiny/02-tokenizer/DONE").exists()
+    assert run_stage("data", "tiny") == 0
+    assert manifest_path.is_file()
 
 
 def test_near_duplicate():

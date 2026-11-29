@@ -1,0 +1,44 @@
+#!/usr/bin/env -S bashy.exe --bashsharp
+# Prepare the isolated GPU gate host. Run with bashy.exe, never on the live-service machine.
+set -e
+base=${NANOPIPE_GPU_BASE:-${LOCALAPPDATA:?set LOCALAPPDATA}/nanopipe-s13}
+mkdir -p "$base" "$base/llama" "$base/models" "$base/sandbox"
+base=$(cd "$base" && pwd -P)
+repo="$base/nanopipe"
+log="$base/setup.log"
+note() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" | tee -a "$log"; }
+uv_bin=${UV_EXE:-${USERPROFILE:?set USERPROFILE}/.local/bin/uv.exe}
+rocm=https://repo.radeon.com/rocm/windows/rocm-rel-7.2
+note "repository"
+if [ -d "$repo/.git" ]; then (cd "$repo" && bashy git pull) >> "$log" 2>&1
+else bashy git clone https://github.com/dhnt/nanopipe "$repo" >> "$log" 2>&1; fi
+cd "$repo"
+bashy git log --oneline -1 | tee -a "$log"
+python_bin="$repo/.venv/Scripts/python.exe"
+if [ ! -f "$python_bin" ]; then "$uv_bin" venv --python 3.12 .venv >> "$log" 2>&1; fi
+"$uv_bin" pip install --python "$python_bin" filelock kernels numpy psutil pyarrow requests rustbpe tiktoken wandb pytest typing-extensions 'sympy>=1.13.3' networkx jinja2 fsspec setuptools >> "$log" 2>&1
+"$uv_bin" pip install --python "$python_bin" --no-deps --reinstall \
+    "$rocm/rocm_sdk_core-7.2.0.dev0-py3-none-win_amd64.whl" \
+    "$rocm/rocm_sdk_libraries_custom-7.2.0.dev0-py3-none-win_amd64.whl" \
+    "$rocm/torch-2.9.1%2Brocmsdk20260116-cp312-cp312-win_amd64.whl" >> "$log" 2>&1
+if ! "$python_bin" -c 'import rocm_sdk' >/dev/null 2>&1; then
+    "$python_bin" -m ensurepip >> "$log" 2>&1
+    "$python_bin" -m pip install -q --no-deps "$rocm/rocm-7.2.0.dev0.tar.gz" >> "$log" 2>&1
+fi
+"$uv_bin" pip install --python "$python_bin" --no-deps -e . >> "$log" 2>&1
+"$python_bin" -c "import torch, nanopipe; print('TORCH', torch.__version__, torch.cuda.is_available())" | tee -a "$log"
+BASHPP_PYTHON="$python_bin" ./nanopipe source >> "$log" 2>&1
+llama_zip="$base/llama/llama-win-cpu-x64.zip"
+if [ ! -f "$base/llama/llama-server.exe" ]; then
+    curl -fL 'https://github.com/ggml-org/llama.cpp/releases/download/b12843/llama-b12843-bin-win-cpu-x64.zip' -o "$llama_zip"
+    tar -xf "$llama_zip" -C "$base/llama"
+fi
+gguf="$base/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf"
+if [ ! -f "$gguf" ]; then
+    curl -fL 'https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf' -o "$gguf"
+fi
+if [ ! -f "$base/sandbox/bashy" ]; then
+    curl -fL 'https://github.com/qiangli/bashy/releases/download/v1.0.0-rc.41/bashy-scratch-linux-amd64' -o "$base/sandbox/bashy"
+fi
+cp "$repo/data/trajectories/Containerfile" "$base/sandbox/Containerfile"
+note "setup complete"

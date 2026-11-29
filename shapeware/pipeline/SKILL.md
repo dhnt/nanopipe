@@ -76,22 +76,22 @@ Certified on macOS (Darwin, arm64), CPU only, with bashy 5.3.0 dev build 345f01d
 10. **`shapeware/apps` has 15 lines, not 14**: the pipeline surface plus fourteen stage surfaces (the thirteen numbered stages and the side stage `trajectories`, which L1c lifts).
 
 ## Known issues
-- KI-1 [open] feature:order-rules `run tokenizer` or `run data` without a data manifest prints a raw system error (`nanopipe: [Errno 2] No such file or directory: '<home>/data/<profile>/manifest.json'`) instead of a refusal sentence -> rely on the exit code 2 and the `nanopipe: ` prefix; do not parse the message
+- KI-1 [closed 2026-11-29] feature:order-rules `run tokenizer` without a data manifest now gives `nanopipe: tokenizer: missing data input`; tiny `run data` creates its own seed input.
   retry: 1
   cause: proven (P-09 and P-12 on the reference; the missing file is reported by the system call, not by an input check)
   expires: 2027-01-31
   todo: none
-- KI-2 [open] feature:order-rules on the tiny profile `run data` needs the fixture's seed data and exits 2 on an empty home -> run `nanopipe fixture --profile tiny` (or `sh examples/seed-tiny.sh`) first
+- KI-2 [closed 2026-11-29] feature:order-rules tiny `run data` now seeds its local input on an empty home.
   retry: 1
   cause: proven (P-12 on an empty home; P-17 after seeding)
   expires: 2027-01-31
   todo: none
-- KI-3 [workaround] feature:run-stage with `NANOPIPE_HOME` unset or relative, `fixture` and `status` use `./.nanopipe` under the caller's directory while `run` resolves it against the repository root, so a stage refuses an input that `status` reports as DONE -> set `NANOPIPE_HOME` to an absolute path
+- KI-3 [closed 2026-11-29] feature:run-stage the Bash# launcher resolves unset or relative `NANOPIPE_HOME` against the caller's directory for every command.
   retry: 1
   cause: proven (from a scratch directory: `fixture` then `status` show DONE, `run midtrain` refuses with `missing input DONE: .nanopipe/runs/tiny/03-pretrain/DONE`)
   expires: 2027-01-31
   todo: none
-- KI-4 [open] feature:side-stage-status `run trajectories` runs the side stage 05a, but `stages` and `status` do not list it -> check `runs/<profile>/05a-trajectories/DONE` directly
+- KI-4 [closed 2026-11-29] feature:side-stage-status trajectories is registered as 05a and appears in `stages` and `status` when selected.
   retry: 1
   cause: proven (the stage table has thirteen entries; the stage file `05a-trajectories.bsh` is found by name)
   expires: 2027-01-31

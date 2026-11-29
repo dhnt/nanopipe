@@ -11,7 +11,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 parser = argparse.ArgumentParser()
-parser.add_argument('case', choices=['missing', 'order', 'success', 'unsafe'])
+parser.add_argument('case', choices=['missing', 'order', 'success', 'unsafe', 'chat'])
 parser.add_argument('--example', required=True)
 parser.add_argument('--tasks')
 parser.add_argument('--json', action='store_true', required=True)
@@ -48,11 +48,18 @@ with tempfile.TemporaryDirectory(prefix='nanopipe-contract-') as tmp:
         (home / config['required_input']).unlink()
     if args.case == 'unsafe':
         env['TRAJ_TEACHER'] = 'qwen3-coder-30b-a3b-instruct'
+    if args.case == 'chat':
+        env['PIPELINE'] = 'chat'
     result = invoke('run', stage, '--profile', 'tiny', '--seed', '42')
     summary = {'exit_code': result.returncode, 'done': (output / 'DONE').is_file()}
     if result.returncode:
         summary['stderr_prefix'] = result.stderr.startswith('nanopipe:')
         summary['stdout_empty'] = not result.stdout.strip()
+    elif args.case == 'chat':
+        record = json.loads((output / 'metrics.json').read_text())
+        summary.update(stage=record['stage'], profile=record['profile'],
+                       examples_trajectories=record['metrics']['examples_trajectories'],
+                       reason=record['metrics']['trajectories_reason'])
     elif args.case == 'success':
         record = json.loads((output / 'metrics.json').read_text())
         summary.update(envelope_keys=sorted(record), metric_keys=sorted(record['metrics']),
