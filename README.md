@@ -1,8 +1,36 @@
 # nanopipe
 
-A small, staged language model pipeline built around [nanochat](https://github.com/karpathy/nanochat).
-The 13-stage interface and CPU fixture are in place. Stage files currently write contract artifacts;
-training and evaluation implementations are tracked in [`docs/todo/`](docs/todo/).
+A small LLM training pipeline with the same stages as current frontier models (DeepSeek, Kimi, GLM, Qwen,
+OLMo and others), at [nanochat](https://github.com/karpathy/nanochat) scale, meant to run end to end on
+**one machine with 128 GB of memory and an AMD GPU** (Strix Halo class). Plan: [`docs/plan.md`](docs/plan.md);
+GPU host setup and safety rules: [`docs/gpu-host.md`](docs/gpu-host.md).
+
+**Status:** every stage is implemented and runs end to end on CPU with the `tiny` profile; the `smoke` run on
+the GPU host is the Phase-1 milestone. Model quality at this scale is modest by design: each stage must move
+its own metric.
+
+## The stages
+
+| # | Stage | What it does |
+|---|---|---|
+| 00 | eval | General benchmarks plus held-out domain tasks (bash, Bash#, todo/sprint workflows) |
+| 01 | data | Mix web, code and math data; MinHash dedup; n-gram decontamination |
+| 02 | tokenizer | Own BPE tokenizer, 32–64k vocabulary |
+| 03 | pretrain | Dense transformer, Muon + AdamW, warmup-stable-decay schedule |
+| 04 | mid-train | Annealing on up-weighted code, bash, Bash# and tool-call data |
+| 05 | long context | 2k → 8k → 16k curriculum |
+| 05a | trajectories | Teacher episodes in the sandbox → SFT set, preference pairs (side stage) |
+| 06 | SFT | Instruction, reasoning and tool-use trajectories from a local open-weight teacher |
+| 07 | reward model | Bradley–Terry reward model trained on AI-feedback and verifier-ranked pairs |
+| 08 | DPO | Preference tuning on strong-vs-weak pairs |
+| 09 | RLVR | GRPO with DAPO-style fixes; rewards from tests and checkers |
+| 10 | agentic RL | Multi-turn tasks in a network-less container sandbox |
+| 11 | distill / merge | Consolidate the RL checkpoints |
+| 12 | safety + release | Refusal set, safetensors export, local OpenAI-compatible server (GGUF is blocked by the architecture; see the stage) |
+
+Each stage is a [Bash#](https://github.com/qiangli/bashy) file. The Python inside each one comes, in fenced
+blocks, from nanochat and other permissively licensed projects (see [`NOTICE`](NOTICE)). A literate `dag.md`
+chains the stages, so `bashy dag --list` shows the whole pipeline and any stage can be re-run.
 
 ## Quick start
 
