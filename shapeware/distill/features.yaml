@@ -1,0 +1,13 @@
+- id: input-order
+  intent: Refuse distillation until stages 09 and 10 have completed.
+  effort: 1
+  status: verified
+  acceptance:
+    - sh examples/probe.sh refuse => refused exit=2 stderr=nonempty stdout=empty
+    - sh examples/probe.sh order => prior stage required exit=2
+- id: consolidation
+  intent: Compare a weight merge with sequence distillation and save the selected candidate.
+  effort: 3
+  status: verified
+  acceptance:
+    - sh examples/probe.sh run => distill structure valid

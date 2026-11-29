@@ -1,0 +1,21 @@
+- id: input-order
+  intent: Refuse release until distill completes.
+  effort: 1
+  status: verified
+  acceptance:
+    - sh examples/probe.sh refuse => refused exit=2 stderr=nonempty stdout=empty
+    - sh examples/probe.sh order => distill required exit=2
+- id: export
+  intent: Evaluate refusals and export safetensors, with the GGUF gap recorded.
+  effort: 3
+  status: verified
+  critical: true
+  acceptance:
+    - sh examples/probe.sh run => release structure and GGUF gap valid
+- id: local-service
+  intent: Serve the release on loopback and stop its recorded process.
+  effort: 3
+  status: verified
+  critical: true
+  acceptance:
+    - sh examples/probe.sh serve => serve health refusal stop and repeat-stop valid
