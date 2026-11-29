@@ -12,7 +12,8 @@ import pyarrow.parquet as pq
 
 from nanopipe.core import FIXTURE_TEXT, UsageError, data_dir, stage_dir
 from nanopipe.data.minhash import MinHash, windows
-from nanopipe.data.sources import CODE, CODE_SMOKE, DOMAIN, LICENSES, MATH, PINS, WEB, training_rows
+from nanopipe.data.sources import (CODE, DOMAIN, GITHUB, LICENSES, MATH, PINS, WEB, code_epochs,
+                                   training_rows)
 from nanopipe.source import ROOT
 
 
@@ -76,6 +77,8 @@ def run_stage(*, profile, seed, device, input_path, values, metrics):
     exact = set()
     rows = []
     stats = defaultdict(Counter)
+    cleared = profile != "tiny" and values.get("DATA_CODE_SOURCE", "stack-v2") == "cleared-repos"
+    code_kept = []  # cleared-repos code rows that survived every filter
     digests = defaultdict(hashlib.sha256)
     for source, text, provenance in training_rows(profile, values):
         counts = stats[source]
@@ -106,10 +109,21 @@ def run_stage(*, profile, seed, device, input_path, values, metrics):
         rows.append({"text": text, "source": source, "provenance": json.dumps(provenance, sort_keys=True)})
         counts["rows"] += 1
         counts["bytes"] += len(raw)
-    code = CODE_SMOKE if values.get("DATA_CODE_SOURCE", "stack-v2") == "cleared-repos" else CODE
-    required = {"fixture", DOMAIN} if profile == "tiny" else {WEB, code, MATH, DOMAIN}
-    if any(not stats[s]["rows"] for s in required):
+        if cleared and str(provenance.get("blob_id", "")).startswith("git:"):
+            code_kept.append((source, text, provenance, len(raw)))
+    required = {"fixture", DOMAIN} if profile == "tiny" else {WEB, MATH, DOMAIN} | (set() if cleared else {CODE})
+    if any(not stats[s]["rows"] for s in required) or (cleared and not code_kept):
         raise UsageError("at least one source has no usable training documents")
+    if cleared:
+        # A small cleared corpus may fill its row budget by repetition, capped at DATA_CODE_MAX_EPOCHS
+        # passes. Repeats are added after deduplication and say which pass they are.
+        epochs, room = code_epochs(values) or 1, int(values.get("DATA_CODE_ROWS", 2048)) - len(code_kept)
+        for epoch in range(2, epochs + 1):
+            for source, text, provenance, size in code_kept[:max(0, room)]:
+                rows.append({"text": text, "source": source,
+                             "provenance": json.dumps(dict(provenance, epoch=epoch), sort_keys=True)})
+                stats[source].update(rows=1, bytes=size, repeated_rows=1)
+            room -= len(code_kept)
     random.Random(seed).shuffle(rows)
     width = min(int(values.get("DATA_SHARD_ROWS", 512)), (len(rows) + 1) // 2)
     if width < 1:
@@ -118,13 +132,17 @@ def run_stage(*, profile, seed, device, input_path, values, metrics):
     for key in ("input_rows", "rows", "bytes", "exact_duplicates", "near_duplicates",
                 "decontaminated", "license_rejected", "quality_rejected"):
         metrics[key] = totals[key]
+    if cleared:
+        metrics.update(code_source="cleared-repos", code_unique_rows=len(code_kept),
+                       code_repeated_rows=totals["repeated_rows"],
+                       code_max_epochs=code_epochs(values) or 1)
     sources = {}
     for source, counts in stats.items():
         entry = dict(counts, revision=PINS.get(source, "fixture"),
                      input_sha256=digests[source].hexdigest())
         if source in LICENSES:
             entry["license"] = LICENSES[source]
-            base = "https://github.com" if source == DOMAIN else "https://huggingface.co/datasets"
+            base = "https://github.com" if source in GITHUB else "https://huggingface.co/datasets"
             entry["url"] = f"{base}/{source}"
         sources[source] = entry
     card = {"seed": seed, "ngram_words": n, "eval_references": references,

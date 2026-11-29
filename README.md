@@ -74,6 +74,11 @@ dataset card for stages 06 to 08; see [`data/trajectories/README.md`](data/traje
 
 Long GPU runs belong only on the approved GPU host after the host safety gate.
 
+The pass-1 cloud run is driven by `tools/cloud/pass1.bsh` (`--help` lists the settings, which come from the
+environment). `--dry-run` proves the launch request and prints the plan and the cost projection without
+spending; `run --go` is the paid run and needs the conductor's go. `./nanopipe source --profile pass1` fetches
+the cleared code repositories the profile names in `DATA_CODE_REPOS`.
+
 ## Licence
 
 MIT. See [`NOTICE`](NOTICE) and `THIRD_PARTY.md` for source licences.

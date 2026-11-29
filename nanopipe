@@ -13,8 +13,12 @@ def utility(command: str, profile: str, home_path: str, root_path: str, arg: str
         if command == "fixture":
             fixture(profile)
         elif command == "source":
-            from nanopipe.source import ensure_source
+            from nanopipe.core import profile_values
+            from nanopipe.source import code_repo, code_repo_names, ensure_source
             ensure_source(fetch=True)
+            # A profile that takes code rows from more cleared repositories names them here.
+            for name in code_repo_names(profile_values(profile).get("DATA_CODE_REPOS")):
+                code_repo(name, fetch=True)
         elif command == "eval":
             from nanopipe.stages.eval import run
             return run(profile, run_dir=arg, quiet=extra != "json")
