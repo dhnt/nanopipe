@@ -2,12 +2,12 @@
 
 Sprint 750, phase 2. Each surface in `shapeware/` is lint-clean (`index.bsh check` passes on all 15) and certified on the tiny CPU profile (`conform cert` 3 runs, `conform mutate` all mutants killed; evidence in each surface or in its story).
 This page collects every open question the specs raise, so the owner can settle them in one pass. Answer per item (or "accept the spec's current rule"); the shaping round (SH1) turns the answers into spec changes.
-**54 questions across 15 surfaces.**
+**58 questions across 15 surfaces.**
 
 
-## agent-rl (0)
+## agent-rl (1)
 
-Which episode fields should downstream consumers rely on, and should local-backend use require explicit opt-in beyond selecting tiny?
+1. Which episode fields should downstream consumers rely on, and should local-backend use require explicit opt-in beyond selecting tiny?
 
 ## data (5)
 
@@ -32,9 +32,9 @@ Which episode fields should downstream consumers rely on, and should local-backe
 - Should the contract require the distill checkpoint metadata schema beyond file presence?
 - Should a later drill establish a measured lifecycle band?
 
-## dpo (0)
+## dpo (1)
 
-Should a fixture run that only has degenerate self-pairs continue to publish a completed checkpoint?
+1. Should a fixture run that only has degenerate self-pairs continue to publish a completed checkpoint?
 
 ## eval (9)
 
@@ -97,13 +97,14 @@ Should a fixture run that only has degenerate self-pairs continue to publish a c
 - What implementation or interoperability target should close the GGUF gap?
 - Should a later drill establish a measured lifecycle band?
 
-## rlvr (0)
+## rlvr (2)
 
-Should downstream consumers rely on the row schema of reward_curve.json?
+1. Should downstream consumers rely on the row schema of reward_curve.json?
+2. **Exhausted dynamic sampling.** When no prompt has a pass rate in 0.1-0.8 (a weak policy), the stage refuses to publish DONE by default (the S10 design). The smoke profile sets `RLVR_ON_EXHAUSTED=pass`, which records `dynamic_sampling_exhausted=1`, stops updating and hands the checkpoint on. Keep `fail` as the default, or make `pass` the default for every profile? (Found in the S13 clean run.)
 
-## rm (0)
+## rm (1)
 
-Should the two pair splits and the separate reward checkpoint layout be stable interfaces for external scorers?
+1. Should the two pair splits and the separate reward checkpoint layout be stable interfaces for external scorers?
 
 ## sft (4)
 
