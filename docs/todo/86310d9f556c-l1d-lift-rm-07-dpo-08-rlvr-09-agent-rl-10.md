@@ -3,15 +3,18 @@ id: 86310d9f556c
 kind: doc
 title: 'L1d: Lift: rm (07), dpo (08), rlvr (09), agent-rl (10)'
 seq: 22
-status: todo
+status: done
 priority: p1
 labels:
     - nanopipe
     - shapeware
 created: 2026-11-29T10:51:52.116149Z
+assignee: codex-gpt6.2-astra
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
 sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
+closed: 2026-11-29T11:12:53.66547Z
+closed_by: claude-opus5.5
 ---
 
 Surfaces: shapeware/rm, shapeware/dpo, shapeware/rlvr, shapeware/agent-rl (the local sandbox backend on the tiny profile).

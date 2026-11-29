@@ -3,15 +3,18 @@ id: 5c0068dd9a3e
 kind: doc
 title: 'L1b: Lift: data (01), tokenizer (02), pretrain (03)'
 seq: 20
-status: todo
+status: done
 priority: p1
 labels:
     - nanopipe
     - shapeware
 created: 2026-11-29T10:51:51.564543Z
+assignee: muse-conductor
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
 sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
+closed: 2026-11-29T12:14:45.786286Z
+closed_by: claude-opus5.5
 ---
 
 Surfaces: shapeware/data, shapeware/tokenizer, shapeware/pretrain.

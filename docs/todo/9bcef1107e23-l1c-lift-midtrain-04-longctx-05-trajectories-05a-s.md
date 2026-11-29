@@ -3,15 +3,18 @@ id: 9bcef1107e23
 kind: doc
 title: 'L1c: Lift: midtrain (04), longctx (05), trajectories (05a), sft (06)'
 seq: 21
-status: todo
+status: done
 priority: p1
 labels:
     - nanopipe
     - shapeware
 created: 2026-11-29T10:51:51.839698Z
+assignee: codex-gpt6-astra
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
 sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
+closed: 2026-11-29T11:16:59.017796Z
+closed_by: claude-opus5.5
 ---
 
 Surfaces: shapeware/midtrain, shapeware/longctx, shapeware/trajectories (fake teacher and local backend on the tiny profile), shapeware/sft.

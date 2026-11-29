@@ -3,14 +3,17 @@ id: 5beef489763d
 kind: test
 title: 'S13: Phase-1 milestone: smoke profile end to end on the GPU host'
 seq: 16
-status: todo
+status: done
 priority: p1
 labels:
     - nanopipe
 created: 2026-11-29T04:21:46.855316Z
+assignee: claude-opus5.5
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
 sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
+closed: 2026-11-29T14:12:15.412162Z
+closed_by: claude-opus5.5
 ---
 
 Phase 1. Depends on: S12, H1. Venue: the GPU host per H1 rules.

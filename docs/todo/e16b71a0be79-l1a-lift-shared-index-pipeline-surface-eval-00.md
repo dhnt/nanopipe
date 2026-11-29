@@ -3,15 +3,18 @@ id: e16b71a0be79
 kind: doc
 title: 'L1a: Lift: shared index + pipeline surface + eval (00)'
 seq: 19
-status: todo
+status: done
 priority: p1
 labels:
     - nanopipe
     - shapeware
 created: 2026-11-29T10:51:51.288563Z
+assignee: claude-fable5.2
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
 sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
+closed: 2026-11-29T11:26:48.159603Z
+closed_by: claude-opus5.5
 ---
 
 Surfaces: shapeware/pipeline (the dag chain and the nanopipe CLI: stages, run, status, fixture, the refusal and order rules) and shapeware/eval. Also create shapeware/index.bsh (copied verbatim from bashy: `bashy kb show shapeware-lift-app` says where it comes from) and shapeware/apps (one line per surface, all 14).

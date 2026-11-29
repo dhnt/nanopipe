@@ -3,15 +3,18 @@ id: eada22bf190e
 kind: doc
 title: 'L1e: Lift: distill (11), release (12)'
 seq: 23
-status: todo
+status: done
 priority: p1
 labels:
     - nanopipe
     - shapeware
 created: 2026-11-29T10:51:52.388591Z
+assignee: codex-gpt6-sol
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
 sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
+closed: 2026-11-29T11:12:57.148888Z
+closed_by: claude-opus5.5
 ---
 
 Surfaces: shapeware/distill, shapeware/release (include serve and stop in the lifecycle and contract; the GGUF gap is a known issue).
