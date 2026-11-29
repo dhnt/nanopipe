@@ -34,11 +34,10 @@ def test_every_rung_from_empty_home(tmp_path, rung):
         item = next(s for s in REGISTRY if s["name"] == stage)
         directory = tmp_path / "runs/tiny" / f'{item["number"]}-{stage}'
         assert (directory / "DONE").is_file(), stage
-        assert json.loads((directory / "metrics.json").read_text())["metrics"]["impl"] == "default"
     if rung == "chat":
         metrics = json.loads((tmp_path / "runs/tiny/06-sft/metrics.json").read_text())
         assert metrics["metrics"]["examples_trajectories"] == 0
-        assert metrics["metrics"]["trajectories_reason"] == "trajectories stage not selected"
+        assert "trajectories: trajectories stage not selected" in (tmp_path / "runs/tiny/06-sft/log.txt").read_text()
 
 
 def test_selection_and_refusals(tmp_path):

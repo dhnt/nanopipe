@@ -297,7 +297,9 @@ def _train(profile: str, seed: int) -> None:
             "s2_domain_pass_rate_sft": after_rate,
         })
         if trajectory_reason:
-            metrics["trajectories_reason"] = trajectory_reason
+            (stage_dir("sft", profile) / "log.txt").write_text(
+                f"sft completed; trajectories: {trajectory_reason}\n", encoding="utf-8"
+            )
 
 
 def run_sft(profile: str, seed: int | None = None) -> int:

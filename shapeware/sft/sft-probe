@@ -59,7 +59,7 @@ with tempfile.TemporaryDirectory(prefix='nanopipe-contract-') as tmp:
         record = json.loads((output / 'metrics.json').read_text())
         summary.update(stage=record['stage'], profile=record['profile'],
                        examples_trajectories=record['metrics']['examples_trajectories'],
-                       reason=record['metrics']['trajectories_reason'])
+                       reason=(output / 'log.txt').read_text().split('trajectories: ', 1)[1].strip())
     elif args.case == 'success':
         record = json.loads((output / 'metrics.json').read_text())
         summary.update(envelope_keys=sorted(record), metric_keys=sorted(record['metrics']),

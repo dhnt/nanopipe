@@ -129,7 +129,8 @@ def stage_run(name: str, profile: str, seed: int, input_path: Path, device: str)
             "wall_s": finished_ts - started_ts, "device": device,
             "torch": torch.__version__,
             "peak_mem_bytes": torch.cuda.max_memory_allocated() if device == "cuda" else 0,
-            "metrics": {"impl": os.environ["NANOPIPE_IMPL"], **metrics} if os.environ.get("NANOPIPE_IMPL") else metrics,
+            "metrics": {"impl": os.environ["NANOPIPE_IMPL"], **metrics}
+            if os.environ.get("NANOPIPE_IMPL") not in (None, "default") else metrics,
         }
         if not (directory / "log.txt").is_file():  # a stage implementation may write its own
             summary = "contract stub completed" if metrics.get("stub") else "completed"
