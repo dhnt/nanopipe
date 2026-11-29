@@ -35,8 +35,11 @@ def _run(argv: list[str], timeout: float, cwd: str | None = None, env: dict | No
         return Result(process.returncode, out, err)
     except subprocess.TimeoutExpired:
         try:
-            os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError:
+            if os.name == "nt":
+                process.kill()  # no process groups on Windows
+            else:
+                os.killpg(process.pid, signal.SIGKILL)
+        except (ProcessLookupError, OSError):
             pass
         out, err = process.communicate()
         return Result(124, out, err, timed_out=True)

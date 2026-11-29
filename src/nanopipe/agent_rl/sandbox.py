@@ -126,8 +126,11 @@ class Sandbox:
         except subprocess.TimeoutExpired:
             timed_out = True
             try:
-                os.killpg(proc.pid, signal.SIGKILL)
-            except ProcessLookupError:
+                if os.name == "nt":
+                    proc.kill()  # no process groups on Windows
+                else:
+                    os.killpg(proc.pid, signal.SIGKILL)
+            except (ProcessLookupError, OSError):
                 pass
             out, err = proc.communicate()
         wall = time.time() - started
@@ -192,8 +195,12 @@ class OciSandbox(Sandbox):
         self._seed_mounts.append((source, f"{CONTAINER_HOME}/{rel}"))
 
     def env(self) -> dict[str, str]:
-        # The host-side podman client only needs PATH (and HOME for its own config).
-        return {k: os.environ[k] for k in ("PATH", "HOME", "XDG_RUNTIME_DIR", "CONTAINER_HOST") if k in os.environ}
+        # The host-side container client needs PATH and its own config. On Windows, bashy oci also
+        # needs the profile folders and system variables, and the run's choice of machine.
+        keys = ("PATH", "HOME", "XDG_RUNTIME_DIR", "CONTAINER_HOST", "CONTAINER_CONNECTION",
+                "LOCALAPPDATA", "APPDATA", "USERPROFILE", "USERNAME", "SYSTEMROOT", "SYSTEMDRIVE",
+                "WINDIR", "TEMP", "TMP", "PROGRAMDATA", "PATHEXT", "COMSPEC")
+        return {k: os.environ[k] for k in keys if k in os.environ}
 
     def argv(self, command: str) -> list[str]:
         argv = ["bashy", "oci", "run", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp",
