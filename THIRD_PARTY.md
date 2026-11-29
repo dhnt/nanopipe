@@ -103,6 +103,11 @@ needs for trajectories) is ungated and is the pinned teacher.
 - S2 evals: MMLU, ARC (eval-only), GSM8K, HumanEval, MBPP (eval-only), held-out suites (own) — cleared.
 - S3 data/tokenizer: FineWeb-Edu, smollm-corpus, Stack-v2 permissive slice (licence filter is S3 work), GSM8K/MATH, rustbpe, datatrove — cleared.
 - S4/S5 pretrain/anneal: no new sources (stage-01 mix + modded-nanogpt) — cleared.
+- Stage 03 implementation: `src/nanopipe/stages/pretrain.py` adapts the
+  Newton-Schulz Muon update from pinned nanochat MIT code, which credits
+  modded-nanogpt MIT. `stages/03-pretrain.bsh` imports the pinned nanochat
+  model and checkpoint manager. No modded-nanogpt optional tricks are enabled
+  in the small-scale baseline (`modded_nanogpt_tricks=0` in metrics).
 - S6 teacher/trajectories: both teachers Apache-2.0, local serving — cleared.
 - S7 SFT: oasst1, GSM8K/MATH reformatted, local trajectories — cleared.
 - S8/S9/S10/S11 RM/DPO/RLVR/agentic: locally generated pairs + trl/verl/posttraining code — cleared.

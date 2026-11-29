@@ -35,3 +35,5 @@ Only permissively licensed open-weight teacher models are used. No outputs from 
 model services whose terms forbid training other models are used.
 
 Each file that carries third-party code names its origin repository, commit and licence.
+Stage 03 adapts Muon's Newton-Schulz update from the pinned nanochat MIT source;
+its pinned nanochat model and checkpoint code are imported without vendoring.

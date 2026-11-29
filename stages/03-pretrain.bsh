@@ -1,13 +1,14 @@
 #!/usr/bin/env -S bashy --bashsharp
-# Stage 03-pretrain; implementation follows in its story.
+# Stage 03: dense nanochat training through stable WSD boundary.
+# Origin: https://github.com/karpathy/nanochat @ 92d63d4e8bb4df75c3b71618f31ddde2378b2bcd (MIT)
 ~~~py as py
 def run(profile: str, seed: str, home_path: str) -> int:
     import os
     import sys
     sys.path.insert(0, os.path.join(os.getcwd(), "src"))
     os.environ["NANOPIPE_HOME"] = home_path
-    from nanopipe.core import run_stage
-    return run_stage("pretrain", profile, int(seed) if seed else None)
+    from nanopipe.stages.pretrain import run
+    return run(profile, int(seed) if seed else None)
 ~~~
 source "$(dirname "$0")/common.bsh" || exit 2
 status := py.run(profile, seed, home_path)
