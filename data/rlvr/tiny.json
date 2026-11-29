@@ -1,0 +1,5 @@
+[
+  {"domain":"code", "prompt":"Complete a passing Python unit test.", "prefix":"assert ", "tests":""},
+  {"domain":"bashsharp", "prompt":"Complete a successful Bash# test.", "prefix":"test 1 = ", "tests":""},
+  {"domain":"gsm8k", "prompt":"There are two apples. One is eaten. How many remain?", "prefix":"#### ", "answer":"#### 1"}
+]

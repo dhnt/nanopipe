@@ -1,0 +1,39 @@
+{
+  "stage": "rlvr",
+  "profile": "tiny",
+  "seed": 42,
+  "device": "cpu",
+  "torch": "2.9.1",
+  "wall_s": 4.450088024139404,
+  "metrics": {
+    "updates": 2,
+    "rejected_groups": 0,
+    "reward_start": 0.625,
+    "reward_end": 0.25,
+    "loss": -0.001482635736465454,
+    "constrained_policy": 1,
+    "bashsharp_pass_before": 0.5,
+    "bashsharp_pass_after": 0.5,
+    "bashsharp_pass_delta": 0.0,
+    "code_pass_before": 0.5,
+    "code_pass_after": 0.5,
+    "code_pass_delta": 0.0,
+    "gsm8k_pass_before": 0.625,
+    "gsm8k_pass_after": 0.625,
+    "gsm8k_pass_delta": 0.0
+  },
+  "reward_curve": [
+    {
+      "step": 0,
+      "reward": 0.625,
+      "loss": -0.0018623247742652893
+    },
+    {
+      "step": 1,
+      "reward": 0.25,
+      "loss": -0.001482635736465454
+    }
+  ],
+  "checkpoint_written": true,
+  "scope": "Tiny constrained-policy CPU integration evidence; not a held-out quality claim."
+}

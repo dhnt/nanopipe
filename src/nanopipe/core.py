@@ -171,6 +171,15 @@ def _input_path(name: str, profile: str) -> Path:
     return stage_dir(stage["input_stage"], profile) if stage["input_stage"] else home()
 
 
+def _stage_handler(name):
+    """Discover optional implementations while retaining unfinished stage stubs."""
+    import importlib
+    module_name = f"nanopipe.stages.{name.replace('-', '_')}"
+    if importlib.util.find_spec(module_name) is None:
+        return None
+    return getattr(importlib.import_module(module_name), "run_stage", None)
+
+
 def run_stage(name: str, profile: str, seed: int | None = None) -> int:
     try:
         if name not in BY_NAME:
@@ -199,14 +208,19 @@ def run_stage(name: str, profile: str, seed: int | None = None) -> int:
         from .device import resolve_device
         device = str(resolve_device(values["DEVICE"]))
         with stage_run(name, profile, seed, input_path, device) as metrics:
-            if name == "pretrain":
+            handler = _stage_handler(name)
+            if handler is not None:
+                handler(profile=profile, seed=seed, device=device, input_path=input_path,
+                        values=values, metrics=metrics)
+            elif name == "pretrain":
                 # A real initialization; training is implemented in S4.
                 model, _, meta = load_checkpoint("pretrain", profile, device)
                 save_checkpoint(name, profile, model, meta)
             elif BY_NAME[name]["number"] >= 4:
                 model, _, meta = load_checkpoint(BY_NAME[name]["input_stage"], profile, device)
                 save_checkpoint(name, profile, model, meta)
-            metrics["stub"] = 1
+            if handler is None:
+                metrics["stub"] = 1
         return 0
     except (UsageError, ValueError, RuntimeError, FileNotFoundError, ImportError, OSError) as exc:
         print(f"nanopipe: {exc}", file=sys.stderr)

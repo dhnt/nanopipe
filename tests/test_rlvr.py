@@ -1,0 +1,101 @@
+"""RLVR objective, real verifiers, and fixture-to-checkpoint CPU gate."""
+import json
+from pathlib import Path
+
+import pytest
+import torch
+
+from nanopipe.core import fixture, load_checkpoint, stage_dir
+from nanopipe.stages.rlvr import answer, dapo_loss, eligible, log_probs, reward, rollout, run
+
+
+def test_clip_higher_token_mean_and_prompt_mask():
+    ratio = torch.tensor([[1.25, 1.4, 9.0], [0.6, 1.0, 9.0]])
+    new = ratio.log().requires_grad_()
+    mask = torch.tensor([[1., 1., 0.], [1., 0., 0.]])
+    loss = dapo_loss(new, torch.zeros_like(new), torch.tensor([1., -1.]), mask)
+    assert loss.item() == pytest.approx(-(1.25 + 1.28 - .8) / 3)
+    loss.backward()
+    assert new.grad[0, 0] != 0
+    assert new.grad[0, 1] == 0
+    assert torch.equal(new.grad[:, 2], torch.zeros(2))
+
+
+def test_pass_rate_filter_and_answer():
+    assert eligible([1] + [0] * 9)
+    assert eligible([1] * 8 + [0] * 2)
+    assert not eligible([1] * 9 + [0])
+    assert not eligible([0] * 10)
+    assert answer('reason 7, then #### 1,234') == '1234'
+    assert answer('1234') is None
+
+
+def test_real_verifiers():
+    tasks = json.loads((Path(__file__).resolve().parents[1] / 'data/rlvr/tiny.json').read_text())
+    for task in tasks:
+        assert reward(task, '1', tiny=True) == 1
+        assert reward(task, '0', tiny=True) == 0
+        assert reward(task, 'raise SystemExit(0)', tiny=True) == 0
+
+
+def test_tiny_updates_checkpoint_and_records_metrics(tmp_path, monkeypatch):
+    monkeypatch.setenv('NANOPIPE_HOME', str(tmp_path))
+    fixture('tiny')
+    before, tokenizer, _ = load_checkpoint('dpo', 'tiny')
+    tokens, mask, completions = rollout(before, tokenizer, {'prompt': 'Count apples.'},
+                                       2, 2, 'cpu')
+    assert len(completions) == 2
+    assert 2 <= mask.sum() <= 4
+    assert torch.isfinite(log_probs(before, tokens)).all()
+    assert run('tiny') == 0
+    directory = stage_dir('rlvr', 'tiny')
+    after, _, meta = load_checkpoint('rlvr', 'tiny')
+    assert not torch.equal(before.lm_head.weight, after.lm_head.weight)
+    assert meta['rlvr']['updates'] == 2
+    assert (directory / 'DONE').is_file()
+    metrics = json.loads((directory / 'metrics.json').read_text())['metrics']
+    curve = json.loads((directory / 'reward_curve.json').read_text())
+    assert len(curve) == metrics['updates']
+    assert all(.1 <= point['reward'] <= .8 for point in curve)
+    for domain in ('code', 'bashsharp', 'gsm8k'):
+        assert metrics[f'{domain}_pass_delta'] == pytest.approx(
+            metrics[f'{domain}_pass_after'] - metrics[f'{domain}_pass_before'])
+    (stage_dir('dpo', 'tiny') / 'DONE').unlink()
+    assert run('tiny') == 2
+
+
+def test_exhausted_sampling_cannot_publish_done(tmp_path, monkeypatch):
+    monkeypatch.setenv('NANOPIPE_HOME', str(tmp_path))
+    fixture('tiny')
+    monkeypatch.setattr('nanopipe.stages.rlvr.reward', lambda *a, **k: 0.)
+    assert run('tiny') == 2
+    assert not (stage_dir('rlvr', 'tiny') / 'DONE').exists()
+
+
+def test_sandbox_runs_check_then_execution_and_cleans_up(monkeypatch):
+    import subprocess
+    calls = []
+    def execute(command, **kwargs):
+        calls.append(command)
+        return subprocess.CompletedProcess(command, 0)
+    monkeypatch.setattr(subprocess, 'run', execute)
+    task = {'domain': 'bashsharp', 'tests': 'test 1 = 1'}
+    assert reward(task, 'echo example', image='sandbox@sha256:test') == 1
+    runs = [cmd for cmd in calls if cmd[1] == 'run']
+    assert len(runs) == 2
+    assert '--check' in runs[0] and '--check' not in runs[1]
+    assert all('--network=none' in cmd and '--read-only' in cmd for cmd in runs)
+    assert len([cmd for cmd in calls if cmd[1] == 'rm']) == 2
+
+
+def test_sandbox_timeout_is_failure_and_removed(monkeypatch):
+    import subprocess
+    calls = []
+    def execute(command, **kwargs):
+        calls.append(command)
+        if command[1] == 'run':
+            raise subprocess.TimeoutExpired(command, 10)
+        return subprocess.CompletedProcess(command, 0)
+    monkeypatch.setattr(subprocess, 'run', execute)
+    assert reward({'domain': 'code'}, 'while True: pass', image='sandbox@sha256:test') == 0
+    assert calls[-1][1:3] == ['rm', '-f']
