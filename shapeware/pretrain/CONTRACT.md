@@ -2,14 +2,23 @@
 
 ## Rules
 
-Run every command with the spec folder as the working directory and
-`NANOPIPE_HOME` pointing at a scratch directory; wipe that scratch
-directory before each run. `nanopipe` must resolve on `PATH`
-(`conform mutate --path` points at the repository root; `conform cert`
-shims the `nanopipe` binary from its reference and candidate commands).
+Run every command with the spec folder as the working directory.
+Each `$` line runs as its own shell step with no shell state carried
+between steps, so the contract never depends on ambient environment:
+every `nanopipe` invocation pins its state directory with
+`env NANOPIPE_HOME="$PWD/.nanopipe"` (an absolute scratch directory
+under the working directory; absolute because `nanopipe run` executes
+the stage file with the repository root as its working directory,
+while `fixture` and `status` run in the spec folder), and every file
+path is relative to the working directory.
+`nanopipe` must resolve on `PATH` (`conform mutate --path` points at
+the repository root; `conform cert` shims the `nanopipe` binary from
+its reference and candidate commands).
 
-Each assertion builds the tiny data mix, trains the tokenizer, runs a
-few pretraining steps, and runs the `tiny` profile on CPU. The
+F-01 wipes `.nanopipe` first, so each run starts clean with or without
+an external `--reset-cmd`. Each assertion builds the tiny data mix,
+trains the tokenizer, runs a few pretraining steps, and runs the
+`tiny` profile on CPU. The
 `--profile` flag selects the profile for the `fixture`, `run`, and
 `status` verbs, and `--json` selects the JSON form of `status` and of
 the `examples/metrics.py` helper. All JSON objects in this contract are
@@ -21,18 +30,19 @@ refusal without input.
 ### F-01
 Run a few pretraining steps on the tiny mix and tokenizer.
 ```console
-$ nanopipe fixture --profile tiny
-$ rm -rf "${NANOPIPE_HOME:?}/runs"
-$ nanopipe run data --profile tiny
-$ nanopipe run tokenizer --profile tiny
-$ nanopipe run pretrain --profile tiny
+$ rm -rf .nanopipe
+$ env NANOPIPE_HOME="$PWD/.nanopipe" nanopipe fixture --profile tiny
+$ rm -rf .nanopipe/runs
+$ env NANOPIPE_HOME="$PWD/.nanopipe" nanopipe run data --profile tiny
+$ env NANOPIPE_HOME="$PWD/.nanopipe" nanopipe run tokenizer --profile tiny
+$ env NANOPIPE_HOME="$PWD/.nanopipe" nanopipe run pretrain --profile tiny
 ```
 exit: 0
 
 ### F-02
 Report the pretrain stage metrics record with its fixed key set.
 ```console
-$ python3 examples/metrics.py --json "$NANOPIPE_HOME/runs/tiny/03-pretrain/metrics.json"
+$ python3 examples/metrics.py --json .nanopipe/runs/tiny/03-pretrain/metrics.json
 {
   "device": "cpu",
   "finished": "...",
@@ -66,7 +76,7 @@ exit: 0
 ### F-03
 Show the pipeline status with data, tokenizer, and pretrain done and later stages pending.
 ```console
-$ nanopipe status --profile tiny --json
+$ env NANOPIPE_HOME="$PWD/.nanopipe" nanopipe status --profile tiny --json
 {
   "profile": "tiny",
   "stages": [
@@ -143,7 +153,7 @@ exit: 0
 ### F-04
 Publish the checkpoint, and the run records.
 ```console
-$ python3 examples/artifacts.py --check "$NANOPIPE_HOME/runs/tiny/03-pretrain/ckpt/model_000000.pt" "$NANOPIPE_HOME/runs/tiny/03-pretrain/ckpt/meta_000000.json" "$NANOPIPE_HOME/runs/tiny/03-pretrain/metrics.json" "$NANOPIPE_HOME/runs/tiny/03-pretrain/DONE"
+$ python3 examples/artifacts.py --check .nanopipe/runs/tiny/03-pretrain/ckpt/model_000000.pt .nanopipe/runs/tiny/03-pretrain/ckpt/meta_000000.json .nanopipe/runs/tiny/03-pretrain/metrics.json .nanopipe/runs/tiny/03-pretrain/DONE
 artifacts-ok
 ```
 exit: 0
@@ -151,8 +161,8 @@ exit: 0
 ### F-05
 Refuse to pretrain when the tokenizer file is missing.
 ```console
-$ rm -f "${NANOPIPE_HOME:?}/tokenizer/tiny/tokenizer.pkl"
-$ nanopipe run pretrain --profile tiny
+$ rm -f .nanopipe/tokenizer/tiny/tokenizer.pkl
+$ env NANOPIPE_HOME="$PWD/.nanopipe" nanopipe run pretrain --profile tiny
 nanopipe: pretrain: missing tokenizer or data input
 ```
 exit: 2

@@ -14,29 +14,30 @@ tiny CPU profile only. The stage unit tests live in
 
 ## Running the surface
 
-Work from the repository root. Point `NANOPIPE_HOME` at a scratch
-directory first; the contract wipes it before each run.
+Work from the repository root. No environment setup is needed: every
+contract step pins its own absolute state directory
+(`NANOPIPE_HOME="$PWD/.nanopipe"` under the spec folder), and F-01
+wipes it first, so each run starts clean with or without `--reset-cmd`.
 
 ```sh
-export NANOPIPE_HOME="$(mktemp -d)"
 export PATH="$PWD:$PATH"
 cd shapeware/tokenizer
 bashy conform spec check .
-bashy conform run CONTRACT.md --dir . --path "$PWD/../.." --timeout 120s --reset-cmd 'rm -rf "${NANOPIPE_HOME:?}"'
+bashy conform run CONTRACT.md --dir . --path "$PWD/../.." --timeout 120s
 bashy conform cert --contract CONTRACT.md \
   --reference-cmd "$PWD/../../nanopipe" --candidate-cmd "$PWD/../../nanopipe" \
-  --runs 3 --dir . --timeout 120s --reset-cmd 'rm -rf "${NANOPIPE_HOME:?}"' --out evidence.json
+  --bin nanopipe --runs 3 --fresh-home --dir "$PWD" --out evidence/cert.json
 bashy conform mutate CONTRACT.md --dir . --path "$PWD/../.." --timeout 120s \
-  --reset-cmd 'rm -rf "${NANOPIPE_HOME:?}"'
+  --json > evidence/mutate.json
 bashy --bashsharp contract.bsh --check
 ```
 
-`--dir .` keeps the `examples/` helper resolvable; nothing is written to
-the spec folder because all stage state lives under `NANOPIPE_HOME`.
+`--dir .` keeps the `examples/` helper resolvable; all stage state
+lives under `.nanopipe/` in the spec folder (gitignored).
 
 ## Contract map
 
-- `F-01`: fixture, wipe `runs/`, then `run data` and `run tokenizer`
+- `F-01`: wipe `.nanopipe`, fixture, wipe `runs/`, then `run data` and `run tokenizer`
   with exit 0.
 - `F-02`: `metrics.json` key set via `examples/metrics.py`; values open.
 - `F-03`: `status --json` shows data and tokenizer done and later
@@ -67,3 +68,12 @@ the spec folder because all stage state lives under `NANOPIPE_HOME`.
    of one copy per surface?
 3. Is the closed-object reading right: any new `metrics.json` key must
    fail this contract until the spec is updated?
+4. `nanopipe run` executes the stage file with the repository root as
+   its working directory, while `fixture` and `status` run in the
+   caller's directory (seen while debugging the cert failure: a
+   relative `NANOPIPE_HOME` resolved to two different places). The
+   contract pins an absolute `$PWD/.nanopipe` to work around this. Is
+   that cwd split intended, or should the entry point normalize it?
+5. Sealed evidence lives at `evidence/cert.json` and
+   `evidence/mutate.json` per surface. Is that the layout the owner
+   wants, or should it match the sft surface exactly?

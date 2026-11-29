@@ -3,18 +3,27 @@
 #
 # Contract runs are offline on the tiny profile: only these verbs may
 # start a `$ ` command in CONTRACT.md. `nanopipe fixture` and
-# `nanopipe run` stay under NANOPIPE_HOME; nothing here may use the
-# network (fetching the pinned source is the dag `source` step, not a
-# contract step).
+# `nanopipe run` stay under a scratch NANOPIPE_HOME; nothing here may use
+# the network (fetching the pinned source is the dag `source` step, not a
+# contract step). The `env NANOPIPE_HOME="$PWD/.nanopipe"` prefix pins the
+# scratch directory without depending on ambient environment; it is the
+# only allowed use of `env`. The path must stay absolute because
+# `nanopipe run` executes the stage file with the repository root as its
+# working directory, while `fixture` and `status` run in the spec folder.
 #
-# Usage: bashy --bashsharp shapeware/data/contract.bsh --check
+# Usage: bashy --bashsharp shapeware/pretrain/contract.bsh --check
 # (also runs under plain bash). Exits 0 when the cap holds, 1 otherwise.
 allow="nanopipe python3 rm"
+prefix='env NANOPIPE_HOME="$PWD/.nanopipe" '
 fail=0
 while IFS= read -r line; do
     case "$line" in
         '$ '*) cmd=${line#'$ '} ;;
         *) continue ;;
+    esac
+    case "$cmd" in
+        'env '*) [ "${cmd#$prefix}" != "$cmd" ] || { echo "contract.bsh: only '$prefix' may use env: $cmd" >&2; fail=1; continue; }
+            cmd=${cmd#$prefix} ;;
     esac
     ok=0
     for word in $allow; do
