@@ -16,6 +16,7 @@ sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
 Phase 1. Depends on: S3, H1 (accepted). Venue: GPU host per H1 rules.
 Scope: nanochat base_train as a fence: dense model, Muon + AdamW, warmup-stable-decay schedule (so the decay phase becomes stage 04), ROCm settings from H1 (SDPA attention, no fp8, single process, gloo). Optional modded-nanogpt tricks only if they help at small scale (record the ablation). Checkpoints at the end of the stable phase.
 Acceptance: smoke profile trains, writes a checkpoint and a metrics file, and S2 evals run on it; tokens/s and peak memory recorded; no TDR.
+Build against the shared interface contract (docs/plan.md section 5a): develop and test with `nanopipe fixture --profile tiny` on CPU; do not wait for earlier stages to be finished; the conductor integrates in S13. Deliver a tiny-profile test for this stage.
 
 Common rules:
 - Plan: docs/plan.md. Start from current origin/main; rebase before submitting.

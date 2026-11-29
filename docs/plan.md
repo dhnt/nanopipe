@@ -92,6 +92,48 @@ NOTICE, THIRD_PARTY.md origins and licences of every fence
 shapeware/             added in phase 2
 ```
 
+## 5a. Interfaces every stage shares (set by S1, frozen before S2–S12 start)
+
+So that stages can be built **in parallel** and tested in isolation, every stage follows one contract. S1
+implements it and its test fixture; later stories may extend it only through the conductor.
+
+- **Home:** `NANOPIPE_HOME` (default `./.nanopipe`). Everything a run writes lives under it:
+  - `data/<profile>/`: training shards (nanochat parquet layout) plus `manifest.json`;
+  - `tokenizer/<profile>/`: the nanochat tokenizer files;
+  - `runs/<profile>/<NN>-<stage>/`, which holds:
+    - `ckpt/`: nanochat `checkpoint_manager` format;
+    - `metrics.json`;
+    - `log.txt`;
+    - `DONE`, written last and only on success.
+- **metrics.json** has fixed top-level keys: `stage`, `profile`, `seed`, `input`, `started`, `finished`, `wall_s`,
+  `device`, `torch`, `peak_mem_bytes` and `metrics` (an object of stage-specific numbers). The `input` key is the
+  run directory or data the stage read.
+- **Stage inputs** come from a static table in `stages/stages.yaml`: name, number, input stage, outputs and
+  `Requires:`. A stage refuses to run (exit 2, message on stderr) when its input has no `DONE`. Exceptions:
+  - `eval` runs on any checkpoint;
+  - `data` and `tokenizer` take no checkpoint.
+- **Profiles:** `profiles/<name>.env` holds `KEY=value` lines: depth, sequence length, tokens or steps per stage,
+  batch size, seed and `DEVICE=auto|cpu|cuda`. `cuda` also means ROCm.
+  - `tiny`: CPU, depth 2, a few steps, every stage under ~60 s; used by unit tests.
+  - `smoke`: the GPU host, the whole pipeline in under 1 hour.
+  - `pass1` and `target`.
+- **Fixture:** `nanopipe fixture --profile tiny` writes a random-init tokenizer, data shard and checkpoint for every
+  stage's input. Any stage can then be developed and tested without running the earlier stages.
+- **Stage files:** `stages/NN-<name>.bsh`, Bash#, with the Python in a `~~~py as py` fence. The shell part parses
+  the profile and checks inputs; the fence does the work.
+  - Python shared by several stages lives in the `nanopipe/` package (models, checkpoint I/O, metrics writer)
+    instead of being copied between fences.
+  - nanochat is an installed dependency and is imported, not copied, unless a stage changes it.
+- **CLI:** `nanopipe stages [--json]`, `run STAGE --profile P [--seed S]`, `eval RUN_DIR [--json]`,
+  `status [--profile P] [--json]`, `fixture --profile P`, `chat`, `serve`, `stop`.
+  - Errors go to stderr with exit 2.
+  - `--json` prints one JSON object.
+- **Device rules:** use torch device `cuda` on ROCm; attention via `torch.nn.functional.scaled_dot_product_attention`;
+  bf16 only where the device supports it, else fp32; no fp8; single process with the gloo backend.
+- **Tests:** `tests/test_<stage>.py`. Each stage has a `tiny`-profile test (on CPU, seconds) that runs against the
+  fixture. `pytest -m "not slow"` must stay under ~5 minutes on a laptop CPU. Nothing in the tests downloads large
+  data. Downloads are mocked or use a tiny cached sample.
+
 ## 6. Phase 2: shaping
 
 When phase 1 runs end to end, the app is **lifted** into shapeware with the runbooks that ship with bashy

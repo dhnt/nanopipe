@@ -16,6 +16,7 @@ sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
 Phase 1. Depends on: R0, S2.
 Scope: serve an R0-cleared open-weight teacher locally (llama.cpp or ollama). Generate trajectories for the training split of the S2 domain tasks: the teacher acts, every command runs in a network-less container sandbox (`bashy oci`), a verifier labels pass/fail. Output: SFT trajectories, preference pairs (pass vs fail, teacher vs student later), and a dataset card.
 Acceptance: a smoke-sized trajectory set with pass/fail labels; no network inside the sandbox; no task from the held-out split used; dataset card with teacher model, version and licence.
+Build against the shared interface contract (docs/plan.md section 5a): develop and test with `nanopipe fixture --profile tiny` on CPU; do not wait for earlier stages to be finished; the conductor integrates in S13. Deliver a tiny-profile test for this stage.
 
 Common rules:
 - Plan: docs/plan.md. Start from current origin/main; rebase before submitting.

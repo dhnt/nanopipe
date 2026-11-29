@@ -16,6 +16,7 @@ sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
 Phase 1. Depends on: S7, S6.
 Scope: a reward head on the SFT backbone, Bradley-Terry loss (TRL RewardTrainer loss as a fence, Apache-2.0). Pairs: (a) verifier-ranked (pass beats fail) from S6; (b) AI-feedback pairs ranked by a local judge model using a short written constitution (committed). Held-out pair set.
 Acceptance: held-out pairwise accuracy recorded (and above chance); reward-hacking probes (length, formatting, refusal-everything) recorded; the reward model is callable by stages 08-10; checkpoint written.
+Build against the shared interface contract (docs/plan.md section 5a): develop and test with `nanopipe fixture --profile tiny` on CPU; do not wait for earlier stages to be finished; the conductor integrates in S13. Deliver a tiny-profile test for this stage.
 
 Common rules:
 - Plan: docs/plan.md. Start from current origin/main; rebase before submitting.

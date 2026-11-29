@@ -16,6 +16,7 @@ sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
 Phase 1. Depends on: S10, S8, S6.
 Scope: a multi-turn environment: the model issues shell / Bash# / bashy todo and sprint commands, each run in a network-less container sandbox with a throwaway HOME; episode reward = outcome check (tests or store-state assertions), plus the stage-07 reward model for open-ended tasks. Curriculum from one-step to multi-step tasks. Rollouts bounded in turns and tokens.
 Acceptance: smoke profile runs; sandbox task pass-rate delta vs the stage-09 checkpoint recorded; no network or host access from the sandbox.
+Build against the shared interface contract (docs/plan.md section 5a): develop and test with `nanopipe fixture --profile tiny` on CPU; do not wait for earlier stages to be finished; the conductor integrates in S13. Deliver a tiny-profile test for this stage.
 
 Common rules:
 - Plan: docs/plan.md. Start from current origin/main; rebase before submitting.

@@ -16,6 +16,7 @@ sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
 Phase 1. Depends on: S1.
 Scope: eval stage callable on any checkpoint (`nanopipe eval CKPT --json`). General: CORE, GSM8K, HumanEval/MBPP (nanochat fences). Domain, held out from all training data: (a) bash tasks with checkable outcomes; (b) Bash# tasks judged by `bashy --bashsharp --check` and by running the program; (c) todo/sprint tasks run against `bashy todo` / `bashy sprint` in a throwaway HOME, judged by the resulting store state. Each task set has a fixed train/held-out split and a manifest with hashes so stage 01 can decontaminate against it.
 Acceptance: eval runs on a random-init smoke checkpoint and writes a metrics JSON with a fixed key set; domain sets have at least a small held-out split each; task runner works with no network.
+Build against the shared interface contract (docs/plan.md section 5a): develop and test with `nanopipe fixture --profile tiny` on CPU; do not wait for earlier stages to be finished; the conductor integrates in S13. Deliver a tiny-profile test for this stage.
 
 Common rules:
 - Plan: docs/plan.md. Start from current origin/main; rebase before submitting.

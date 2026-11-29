@@ -16,6 +16,7 @@ sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
 Phase 1. Depends on: S7.
 Scope: extend nanochat chat_rl: clip-higher, dynamic sampling, token-level loss, prompts filtered to pass rates 0.1-0.8. Rewards: unit tests for code, `bashy --bashsharp --check` (and run) for Bash#, GSM8K answers.
 Acceptance: smoke profile runs; reward curve and domain pass-rate delta recorded; checkpoint written.
+Build against the shared interface contract (docs/plan.md section 5a): develop and test with `nanopipe fixture --profile tiny` on CPU; do not wait for earlier stages to be finished; the conductor integrates in S13. Deliver a tiny-profile test for this stage.
 
 Common rules:
 - Plan: docs/plan.md. Start from current origin/main; rebase before submitting.

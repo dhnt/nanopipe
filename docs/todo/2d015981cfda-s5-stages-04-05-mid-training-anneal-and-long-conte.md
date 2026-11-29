@@ -16,6 +16,7 @@ sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
 Phase 1. Depends on: S4.
 Scope: stage 04 = the WSD decay phase on an up-weighted mix (code, bash, Bash#, chat template, tool-call tokens), ~10-15% of tokens. Stage 05 = 2k -> 8k -> 16k with a RoPE base change and intra-document masking, ~3% of tokens.
 Acceptance: smoke profile runs both; CORE and a simple long-context probe (retrieval at 8k/16k) recorded before and after; checkpoints written.
+Build against the shared interface contract (docs/plan.md section 5a): develop and test with `nanopipe fixture --profile tiny` on CPU; do not wait for earlier stages to be finished; the conductor integrates in S13. Deliver a tiny-profile test for this stage.
 
 Common rules:
 - Plan: docs/plan.md. Start from current origin/main; rebase before submitting.

@@ -16,6 +16,7 @@ sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
 Phase 1. Depends on: S8.
 Scope: DPO (TRL loss fence or nano-llm-posttraining reference) on teacher-vs-student pairs and reward-model-ranked pairs.
 Acceptance: smoke profile runs; win rate vs the SFT checkpoint judged by the reward model and by verifiers; domain pass rates recorded.
+Build against the shared interface contract (docs/plan.md section 5a): develop and test with `nanopipe fixture --profile tiny` on CPU; do not wait for earlier stages to be finished; the conductor integrates in S13. Deliver a tiny-profile test for this stage.
 
 Common rules:
 - Plan: docs/plan.md. Start from current origin/main; rebase before submitting.

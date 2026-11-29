@@ -16,6 +16,7 @@ sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
 Phase 1. Depends on: S5, S6.
 Scope: nanochat chat_sft as a fence with a chat and tool-call template: a general instruction mix (R0-cleared) plus the S6 trajectories. Multi-epoch allowed; record it.
 Acceptance: smoke profile runs; S2 domain pass rates recorded for the stage-05 checkpoint vs the SFT checkpoint; checkpoint written.
+Build against the shared interface contract (docs/plan.md section 5a): develop and test with `nanopipe fixture --profile tiny` on CPU; do not wait for earlier stages to be finished; the conductor integrates in S13. Deliver a tiny-profile test for this stage.
 
 Common rules:
 - Plan: docs/plan.md. Start from current origin/main; rebase before submitting.

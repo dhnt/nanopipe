@@ -13,9 +13,9 @@ sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
 sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
 ---
 
-Phase 1. Depends on: R0.
-Scope: the layout in docs/plan.md section 5. dag.md with one target per stage (eval, data, tokenizer, pretrain, midtrain, longctx, sft, rm, dpo, rlvr, agent-rl, distill, release) chained by Requires:/Generates:, each with Effects:. stages/NN-<name>.bsh stubs (Bash#, ~~~py fences). A small CLI `nanopipe` with `stages [--json]` and `status [--json]` (others stubbed: run, eval, chat, serve, stop; errors to stderr, exit 2). profiles/smoke, pass1, target (depth, tokens, steps, seed). nanochat master pinned at 92d63d4e as a uv git dependency. Leave room for shapeware/ (phase 2) but do not create specs yet.
-Acceptance: `bashy dag --list` shows the 13 targets in order; `nanopipe stages --json` lists them; every stage file passes `bashy --bashsharp --check`; `uv sync` works; README updated.
+Phase 1. Depends on: none (R0 runs in parallel and finalizes NOTICE/THIRD_PARTY; nanochat is MIT and cleared).
+Scope: the layout in docs/plan.md section 5 AND the shared interface contract in section 5a (home layout, metrics.json keys, stages.yaml, profiles incl. tiny, `nanopipe fixture`, CLI, device rules, tests). S2-S12 are built in parallel against that contract, so it must be complete and tested in this story. dag.md with one target per stage (eval, data, tokenizer, pretrain, midtrain, longctx, sft, rm, dpo, rlvr, agent-rl, distill, release) chained by Requires:/Generates:, each with Effects:. stages/NN-<name>.bsh stubs (Bash#, ~~~py fences). A small CLI `nanopipe` with `stages [--json]` and `status [--json]` (others stubbed: run, eval, chat, serve, stop; errors to stderr, exit 2). profiles/smoke, pass1, target (depth, tokens, steps, seed). nanochat master pinned at 92d63d4e as a uv git dependency. Leave room for shapeware/ (phase 2) but do not create specs yet.
+Acceptance: `nanopipe fixture --profile tiny` writes every stage input; each stub stage run with --profile tiny refuses without its input (exit 2) and succeeds against the fixture writing metrics.json + DONE; `pytest -m "not slow"` passes on CPU; `bashy dag --list` shows the 13 targets in order; `nanopipe stages --json` lists them; every stage file passes `bashy --bashsharp --check`; `uv sync` works; README updated.
 
 Common rules:
 - Plan: docs/plan.md. Start from current origin/main; rebase before submitting.

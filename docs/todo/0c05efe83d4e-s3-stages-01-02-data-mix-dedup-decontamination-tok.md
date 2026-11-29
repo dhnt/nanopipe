@@ -16,6 +16,7 @@ sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
 Phase 1. Depends on: S1, R0.
 Scope: stage 01 builds the mix from R0-cleared sources (web, code, math) plus a domain corpus from public bashy and Bash# documentation and examples (scrubbed: no host names, addresses, credentials). MinHash dedup (datatrove fence, Apache-2.0), n-gram decontamination against the S2 manifests, shard writer. Stage 02 trains a 32-64k BPE tokenizer (nanochat rustbpe) on a sample of the final mix and evaluates compression.
 Acceptance: smoke profile produces shards and a tokenizer; a data card (sources, sizes, dedup and decontamination counts); rerun is deterministic for a fixed seed.
+Build against the shared interface contract (docs/plan.md section 5a): develop and test with `nanopipe fixture --profile tiny` on CPU; do not wait for earlier stages to be finished; the conductor integrates in S13. Deliver a tiny-profile test for this stage.
 
 Common rules:
 - Plan: docs/plan.md. Start from current origin/main; rebase before submitting.

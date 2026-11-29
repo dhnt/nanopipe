@@ -16,6 +16,7 @@ sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
 Phase 1. Depends on: S11, S9.
 Scope: stage 11 = sequence-level distillation or weight merging of the stage-09 and stage-10 checkpoints (record which wins). Stage 12 = a small refusal set (destructive commands, secrets) and dry-run-first behaviour in SFT data, GGUF export (llama.cpp convert, MIT), local serving, and `nanopipe chat` / `serve` / `stop`.
 Acceptance: smoke profile runs; the GGUF loads and answers in llama.cpp or ollama; refusal-set pass rate recorded; `nanopipe serve` then `stop` works.
+Build against the shared interface contract (docs/plan.md section 5a): develop and test with `nanopipe fixture --profile tiny` on CPU; do not wait for earlier stages to be finished; the conductor integrates in S13. Deliver a tiny-profile test for this stage.
 
 Common rules:
 - Plan: docs/plan.md. Start from current origin/main; rebase before submitting.
