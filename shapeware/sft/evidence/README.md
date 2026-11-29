@@ -15,6 +15,13 @@ The sealed cert records the launcher digest; SKILL.md binds the source revision.
 - No stage implementation changed. A blind rebuild, standalone source acquisition,
   offline environment installation and GPU smoke were not measured in this lift.
 
+## SH1a optional trajectories
+
+The added F-04 assertion certifies the chat rung's general-mix fallback. The
+sealed `sh1a-cert.json` reports PASS for F-01 through F-04 over three reference
+runs with no noisy assertions. `sh1a-mutate.json` records 29/29 mutants killed.
+The original F-03 metric key set remains unchanged.
+
 ## Replay from this surface directory
 
 A prepared CPU environment and pinned nanochat source are prerequisites. The

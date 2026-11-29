@@ -18,7 +18,7 @@
     - "sft-probe success --example examples/tiny.json --json => exit 0; structure in F-03"
 - id: optional-trajectories
   effort: 3
-  status: tbd
+  status: verified
   intent: Train on the general instruction mix when trajectories were not selected or have zero passing episodes, recording a zero count and its reason.
   acceptance:
     - F-04 verifies that chat SFT completes with zero trajectory examples when stage 05a did not run.
