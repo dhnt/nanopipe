@@ -30,7 +30,8 @@ from nanopipe.device import resolve_device
 
 
 def _expand_path(value: str, profile: str) -> Path:
-    return Path(value.format(home=str(Path(os.environ.get("NANOPIPE_HOME", "./.nanopipe"))), profile=profile))
+    return Path(value.format(home=str(Path(os.environ.get("NANOPIPE_HOME", "./.nanopipe"))), profile=profile,
+                             repo=str(ROOT)))
 
 
 def _read_jsonl(path: Path) -> list[dict[str, Any]]:

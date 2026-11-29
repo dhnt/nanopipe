@@ -170,6 +170,7 @@ def _load_pairs(home: Path, profile: str, sft_dir: Path, rm_dir: Path, policy, t
         (sft_dir / "data" / "pairs.jsonl", "teacher-vs-student"),
         (sft_dir / "dpo_pairs.jsonl", "teacher-vs-student"),
         (rm_dir / "ranked_pairs.jsonl", "rm-ranked"),
+        (sft_dir.parent / "05a-trajectories" / "pairs.jsonl", "verifier-ranked (05a)"),
     ]
     pairs, sources = [], {}
     for path, origin in candidates:

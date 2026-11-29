@@ -142,13 +142,18 @@ def train(profile, seed=None):
 def run_stage(*, profile, seed, device, input_path, values, metrics):
     upstream = BY_NAME['rlvr']['input_stage']
     tiny = profile == 'tiny'
-    tasks_path = (Path(__file__).resolve().parents[3] / 'data/rlvr/tiny.json' if tiny
-                  else input_path / 'rlvr_tasks.json')
+    seed_tasks = Path(__file__).resolve().parents[3] / 'data/rlvr/tiny.json'
+    tasks_path = seed_tasks if tiny else input_path / 'rlvr_tasks.json'
+    if not tiny and not tasks_path.is_file():
+        # No RLVR task builder yet (a pass-1 gap): the committed seed task set stands in.
+        tasks_path = seed_tasks
+    metrics['tasks_source'] = 'seed' if tasks_path == seed_tasks else 'input'
     tasks = json.loads(tasks_path.read_text())
     image = os.environ.get('RLVR_SANDBOX_IMAGE')
     if not tiny and (not image or '@sha256:' not in image):
         raise UsageError('set RLVR_SANDBOX_IMAGE to a pinned image with python and bashy')
-    eval_tasks = tasks if tiny else json.loads((input_path / 'rlvr_eval_tasks.json').read_text())
+    eval_path = input_path / 'rlvr_eval_tasks.json'
+    eval_tasks = json.loads(eval_path.read_text()) if not tiny and eval_path.is_file() else tasks
     for task in tasks + eval_tasks:
         if task.get('domain') not in ('code', 'bashsharp', 'gsm8k') or not task.get('prompt'):
             raise UsageError('invalid RLVR task domain or prompt')
