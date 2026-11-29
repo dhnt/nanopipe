@@ -84,8 +84,16 @@ def reward(task, completion, tiny=False, image=None):
             return 0.0
 
 
+def _forward(model, tokens):
+    """Run the model; on CUDA/ROCm under bf16 autocast (nanochat keeps its rotary buffers in bf16 there)."""
+    if tokens.device.type == 'cuda':
+        with torch.autocast('cuda', dtype=torch.bfloat16):
+            return model(tokens)
+    return model(tokens)
+
+
 def log_probs(model, tokens, allowed=None):
-    logits = model(tokens[:, :-1]).float()
+    logits = _forward(model, tokens[:, :-1]).float()
     if allowed is not None:
         logits = logits[..., allowed]
         targets = (tokens[:, 1:, None] == torch.tensor(allowed, device=tokens.device)).long().argmax(-1)
@@ -109,7 +117,7 @@ def rollout(model, tokenizer, task, group, max_new, device, allowed=None):
     active = torch.ones(group, dtype=torch.bool, device=device)
     masks = []
     for _ in range(max_new):
-        logits = model(tokens)[:, -1].float()
+        logits = _forward(model, tokens)[:, -1].float()
         if allowed is not None:
             logits = logits[:, allowed]
         sample = torch.multinomial(logits.softmax(-1), 1)
@@ -179,7 +187,9 @@ def run_stage(*, profile, seed, device, input_path, values, metrics):
     if min(steps, group - 1, max_new, attempts, epochs) < 1 or not tasks:
         raise UsageError('invalid RLVR budget or empty tasks')
     model, tokenizer, meta = load_checkpoint(upstream, profile, device)
-    model.float().eval()
+    if torch.device(device).type != 'cuda':
+        model.float()  # CPU: fp32 throughout. GPU: keep the checkpoint's dtypes and use autocast.
+    model.eval()
     if max_new >= model.config.sequence_len:
         raise UsageError('RLVR_MAX_NEW_TOKENS must be below sequence length')
     allowed = [tokenizer.encode(x)[0] for x in ('0', '1')] if tiny else None
