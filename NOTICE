@@ -1,0 +1,25 @@
+nanopipe
+Copyright (c) 2026 dhnt. MIT License (see LICENSE).
+
+Third-party sources (seed inventory, 2026-11-28; the licence-inventory story completes it with exact commits)
+
+Code that may be copied into stage fences (licence as reported by GitHub):
+  karpathy/nanochat                MIT           base for all stages
+  KellerJordan/modded-nanogpt      MIT           pretraining optimizer and architecture tricks
+  karpathy/nanoGPT                 MIT           minimal reference
+  pochenai/nano-llm-posttraining   MIT           SFT / DPO / GRPO reference (coverage to be confirmed)
+  huggingface/trl                  Apache-2.0    reward-model and DPO losses
+  huggingface/datatrove            Apache-2.0    MinHash deduplication
+  volcengine/verl                  Apache-2.0    DAPO pieces
+
+Not used in the first version:
+  pytorch/torchtitan               BSD-3-Clause  multi-node scale-up only
+
+Excluded:
+  ahxt/speed_llama3                no licence (all rights reserved)
+
+Datasets and teacher models: to be inventoried before any download (licence-inventory story).
+Only permissively licensed open-weight teacher models are used. No outputs from commercial
+model services whose terms forbid training other models are used.
+
+Each file that carries third-party code names its origin repository, commit and licence.
