@@ -138,3 +138,7 @@ This page collects every open question the specs raise, so the owner can settle 
 - Should OCI/real-teacher serving and held-out leakage fixtures become separate surfaces?
 - Should stage order continue to mean tokenizer availability only, independent of longctx?
 
+
+## Owner decision (2026-11-29)
+
+Answered through the bashy form `nanopipe-owner-review`: **all 58 questions: accept the spec's current rule** (no change notes). Overall: **yes**, the shaping round (SH1) may start on these specs. Gate 1 is passed for all 15 surfaces.
