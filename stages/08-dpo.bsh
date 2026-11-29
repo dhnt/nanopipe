@@ -1,13 +1,15 @@
 #!/usr/bin/env -S bashy --bashsharp
-# Stage 08-dpo; implementation follows in its story.
+# Stage 08-dpo: DPO on teacher-vs-student pairs and reward-model-ranked pairs.
+# DPO loss fence follows TRL (Apache-2.0); see src/nanopipe/stages/dpo.py for the
+# origin header. Training and evaluation live in nanopipe.stages.dpo.
 ~~~py as py
 def run(profile: str, seed: str, home_path: str) -> int:
     import os
     import sys
     sys.path.insert(0, os.path.join(os.getcwd(), "src"))
     os.environ["NANOPIPE_HOME"] = home_path
-    from nanopipe.core import run_stage
-    return run_stage("dpo", profile, int(seed) if seed else None)
+    from nanopipe.stages.dpo import run_dpo
+    return run_dpo(profile, int(seed) if seed else None)
 ~~~
 source "$(dirname "$0")/common.bsh" || exit 2
 status := py.run(profile, seed, home_path)
