@@ -19,7 +19,9 @@ def run_stage_file(name: str, profile: str, seed=None) -> int:
     bashy = shutil.which("bashy")
     if bashy is None:
         raise UsageError("bashy is required on PATH to run stage files")
-    cmd = [bashy, "--bashsharp", str(matches[0]), "--profile", profile]
+    # Forward slashes: the stage file sources "$(dirname "$0")/common.bsh", and dirname does not
+    # understand backslash paths on Windows.
+    cmd = [bashy, "--bashsharp", matches[0].as_posix(), "--profile", profile]
     if seed is not None:
         cmd += ["--seed", str(seed)]
     return subprocess.call(cmd, cwd=root)

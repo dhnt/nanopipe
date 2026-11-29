@@ -28,10 +28,12 @@ L "teacher pid=$($srv.Id) healthy=$ok"
 # --- sandbox: the gate machine only ---
 $env:CONTAINER_CONNECTION = "gate"
 & bashy oci machine start gate 2>&1 | Select-Object -Last 3 | ForEach-Object { L "machine: $_" }
-$hn = (& bashy oci info --format '{{.Host.Hostname}}' 2>&1 | Select-Object -Last 1)
-L "oci host (expect gate): $hn"
+# Proof of target: the default machine runs the live service's container; the gate machine has none.
+$names = (& bashy oci ps -a --format '{{.Names}}' 2>&1) -join ','
+$dflt = (& bashy oci --connection podman-machine-default ps -a --format '{{.Names}}' 2>&1) -join ','
+L "oci containers via gate: [$names]; via default: [$dflt]"
 $sandbox = "oci"
-if ("$hn" -notmatch 'gate') { L "WARNING: oci is not on the gate machine; sandboxed stages disabled"; $sandbox = "none" }
+if ($names -eq $dflt -or $LASTEXITCODE -ne 0) { L "WARNING: cannot prove oci targets the gate machine; sandboxed stages disabled"; $sandbox = "none" }
 else {
   & bashy oci build -t localhost/nanopipe-sandbox:latest -f "$base\sandbox\Containerfile" "$base\sandbox" 2>&1 | Select-Object -Last 4 | ForEach-Object { L "build: $_" }
   & bashy oci run --rm --network none localhost/nanopipe-sandbox:latest bashy --version 2>&1 | Select-Object -Last 1 | ForEach-Object { L "image: $_" }
@@ -60,19 +62,20 @@ $budget = [TimeSpan]::FromMinutes(60)
 $t0 = Get-Date
 $result = @()
 foreach ($s in $stages) {
-  if (((Get-Date) - $t0) -gt $budget) { L "STOP: 60-minute budget used before $s"; break }
+  if (((Get-Date) - $t0) -gt $budget) { L "STOP: 60-minute budget used before ${s}"; break }
   $st = Get-Date
   $p = Start-Process -PassThru -NoNewWindow -WorkingDirectory $repo -FilePath "bashy" `
        -ArgumentList "nanopipe run $s --profile smoke" `
        -RedirectStandardOutput "$base\logs\$s.out" -RedirectStandardError "$base\logs\$s.err"
-  if (-not $p.WaitForExit(15 * 60 * 1000)) { Stop-Process -Id $p.Id -Force; L "STOP: $s exceeded 15 min"; $result += "$s TIMEOUT"; break }
-  $rc = $p.ExitCode
+  $null = $p.Handle   # PowerShell needs the handle cached to report ExitCode later
+  if (-not $p.WaitForExit(15 * 60 * 1000)) { Stop-Process -Id $p.Id -Force; L "STOP: ${s} exceeded 15 min"; $result += "$s TIMEOUT"; break }
+  $p.WaitForExit(); $rc = $p.ExitCode
   $dt = [math]::Round(((Get-Date) - $st).TotalSeconds, 1)
-  L "STAGE $s exit=$rc wall=${dt}s"
+  L "STAGE ${s} exit=${rc} wall=${dt}s"
   $result += "$s exit=$rc wall=${dt}s"
   $g = Gate "after-$s"
-  if ($g.ev -gt $g0.ev -or $g.dumps -gt $g0.dumps) { L "GPU EVENT after $s: stop, no retry"; break }
-  if ($rc -ne 0) { L "stage $s failed; see logs\$s.err"; break }
+  if ($g.ev -gt $g0.ev -or $g.dumps -gt $g0.dumps) { L "GPU EVENT after ${s}: stop, no retry"; break }
+  if ($rc -ne 0) { L "stage ${s} failed; see logs\${s}.err"; break }
 }
 L "SUMMARY $($result -join '; ') total=$([math]::Round(((Get-Date) - $t0).TotalMinutes,1))min"
 
