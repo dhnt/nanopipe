@@ -1,0 +1,114 @@
+# Third-party sources — licence and source inventory
+
+Completed 2026-11-29 for story `2c7ec12b26ef` (R0). Seed: `NOTICE` and
+`docs/plan.md` §4. Method: GitHub REST API (licence + default-branch HEAD)
+and Hugging Face Hub API (licence tags + revision) checked 2026-11-29.
+Nothing was downloaded, cloned or vendored for this inventory.
+
+Rule for fenced code (from the story): fenced third-party code keeps an
+origin header naming repository, commit and licence, and `NOTICE` /
+this file are updated in the same commit. Permissive licences only
+(MIT, BSD, Apache-2.0). Template header:
+
+```
+# Origin: <repository URL> @ <full commit sha> (<licence SPDX>)
+# Fenced into stages/<NN>-<name>.bsh; see NOTICE and THIRD_PARTY.md.
+```
+
+## 1. Code fenced into stages (all permissive, all cleared)
+
+| Source | URL | Pinned commit (branch date) | Licence | Used for | Attribution |
+|---|---|---|---|---|---|
+| karpathy/nanochat | https://github.com/karpathy/nanochat | `92d63d4e8bb4df75c3b71618f31ddde2378b2bcd` (master, 2026-07-03; matches the plan pin) | MIT | base for all stages | MIT notice in fence header |
+| karpathy/rustbpe | https://github.com/karpathy/rustbpe | `ddf848f6961a0655dc8693742fc338e5682c0d3b` (master, 2026-01-03) | MIT | stage 02 tokenizer training | MIT notice in fence header |
+| KellerJordan/modded-nanogpt | https://github.com/KellerJordan/modded-nanogpt | `4ea6b937337a4889b8cfe3f38a93d120048d8f71` (master, 2026-09-28) | MIT | stage 03 optimizer and architecture tricks | MIT notice in fence header |
+| karpathy/nanoGPT | https://github.com/karpathy/nanoGPT | `3adf61e154c3fe3fca428ad6bc3818b27a3b8291` (master, 2025-11-12) | MIT | minimal reference | MIT notice in fence header |
+| pochenai/nano-llm-posttraining | https://github.com/pochenai/nano-llm-posttraining | `e131afac4ab133eb89cf46964edde127b8c36a11` (main, 2026-08-04) | MIT | stages 06, 08, 09 reference (see coverage note) | MIT notice in fence header |
+| huggingface/trl | https://github.com/huggingface/trl | `7d3c60afefbf3f4599e96031ccdf6888457bf1f2` (main, 2026-11-27) | Apache-2.0 | stages 07 and 08 losses; the stage-07 reward-model trainer | Apache-2.0 notice in fence header |
+| huggingface/datatrove | https://github.com/huggingface/datatrove | `13700b8a016cc8b03b2f8326c8409b435660c2a8` (main, 2026-11-23) | Apache-2.0 | stage 01 MinHash dedup | Apache-2.0 notice in fence header |
+| volcengine/verl | https://github.com/volcengine/verl | `22a8903ae6e661adc19ea9f8af2b9397eb5773c9` (main, 2026-11-28) | Apache-2.0 | stage 09 DAPO pieces | Apache-2.0 notice in fence header |
+| ggml-org/llama.cpp | https://github.com/ggml-org/llama.cpp | `918fe468dbaae80bcdaf975c1b368023f2578ead` (master, 2026-11-28) | MIT | stage 12 GGUF export | MIT notice in fence header |
+| pytorch/torchtitan | https://github.com/pytorch/torchtitan | `b3e6a66dd65e513916212e5cba5b038619da5b30` (main, 2026-11-28) | BSD-3-Clause | cleared but NOT in the first version (multi-node only) | n/a until used |
+| qiangli/bashy | https://github.com/qiangli/bashy | `5715541607b6cbed79375451c761097dabbdd926` (main, 2026-11-29) | BSD-3-Clause | domain corpus (public docs/examples) and Bash# reference | BSD notice in fence header |
+
+### pochenai/nano-llm-posttraining coverage (confirmed 2026-11-29)
+
+The repo (`src/`) covers **SFT** (`sft.py`, `identity_sft.py`),
+**DPO** (`dpo.py`), **GRPO** (`grpo.py`, `grpo_cot*.py`,
+`grpo_countdown*.py`) and rejection-sampling fine-tuning (`rft.py`).
+It covers **no reward model**: there is no Bradley–Terry trainer —
+code search for `RewardTrainer` returns 0 hits, and reward signals are
+rule-based verifiers (`gsm8k_rewards.py`, `countdown_rewards.py`,
+`ifeval_rewards.py`). Stage 07 therefore takes its trainer from
+`huggingface/trl`, not from this repo. Note: the repo ships
+`src/ifeval_claude_answers.json` (Claude-generated); that data file is
+never fenced or used here (see §4).
+
+## 2. Datasets (all cleared or replaced)
+
+Licence tags and revisions below are what the Hub API reported on
+2026-11-29 (`sha` = dataset-repo HEAD then; re-pin at download time in
+S3/S2 and record the digest in the manifest).
+
+| Dataset | URL | Revision | Licence | Allowed use | Attribution needed |
+|---|---|---|---|---|---|
+| FineWeb-Edu (web) | https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu | `87f09149ef47` | ODC-By-1.0 | training yes; redistribution of derived shards yes, with attribution | yes (credit + link) |
+| smollm-corpus (web + educational code supplement) | https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus | `3ba9d6057741` | ODC-By-1.0 | same as above | yes |
+| The Stack v2, permissive-licence slice only (code) | https://huggingface.co/datasets/bigcode/the-stack-v2 | `e565caa3a78c` (gated: auto-approved) | mixed per file (Hub tag `other`); S3 filters to MIT/BSD/Apache-2.0 files using the dataset's per-file licence metadata | training on the slice yes; redistribution of derived shards of the slice yes, keeping per-file provenance | yes |
+| GSM8K (math train + eval) | https://huggingface.co/datasets/openai/gsm8k | `740312add88f` | MIT | training yes; redistribution yes | yes (MIT notice) |
+| MATH (math train) | https://huggingface.co/datasets/EleutherAI/hendrycks_math | `21a5633873b6` | MIT | training yes; redistribution yes | yes (MIT notice) |
+| OpenAssistant oasst1 (SFT seed) | https://huggingface.co/datasets/OpenAssistant/oasst1 | `fdf72ae0827c` | Apache-2.0 | training yes; redistribution yes | yes (Apache notice) |
+| Local teacher trajectories (SFT/RM/DPO/RL inputs, made in S6) | n/a (generated, run and checked in the sandbox) | n/a | no third-party licence: outputs of the cleared teachers below | unrestricted | n/a |
+| Refusal set, stage 12 (destructive commands, secrets) | authored in-repo | n/a | none | unrestricted | n/a |
+| Held-out bash / Bash# / todo-sprint suites, stage 00 | authored in-repo | n/a | none | unrestricted | n/a |
+
+### Eval-only datasets (never trained on, never redistributed)
+
+| Dataset | URL | Revision | Licence | Note |
+|---|---|---|---|---|
+| MMLU (CORE constituent) | https://huggingface.co/datasets/cais/mmlu | `c30699e8356d` | MIT | eval + decontamination reference |
+| ARC (CORE constituent) | https://huggingface.co/datasets/allenai/ai2_arc | `210d026faf99` | CC-BY-SA-4.0 | eval + n-gram decontamination reference only; sharealike data is not trained on or redistributed |
+| HumanEval | https://huggingface.co/datasets/openai/openai_humaneval | `7dce6050a7d6` | MIT | eval only (keeps the benchmark uncontaminated) |
+| MBPP | https://huggingface.co/datasets/google-research-datasets/mbpp | `4bb6404fdc6c` | CC-BY-4.0 | eval only, with attribution |
+
+`CORE` in the plan is the DCLM CORE metric (arXiv 2406.11794) as
+implemented by nanochat's `core_eval.py`; its constituents are
+individually listed above. HellaSwag is excluded from our CORE subset
+(see §4); the S2 story records the exact task list.
+
+## 3. Teacher models (both cleared, Apache-2.0, served locally)
+
+| Model | URL | Revision | Licence | Allowed use | Attribution needed |
+|---|---|---|---|---|---|
+| Qwen3-Coder-30B-A3B-Instruct | https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct | `b2cff646eb4bb1d68355c01b18ae02e7cf42d120` (ungated) | Apache-2.0 | local serving; outputs may train our models (no output-use restriction in the licence) | model-card credit |
+| gpt-oss-20b | https://huggingface.co/openai/gpt-oss-20b | `6cee5e81ee83` (ungated) | Apache-2.0 | same as above | model-card credit |
+
+Note: the base `Qwen/Qwen3-Coder-30B-A3B` repo required auth over
+anonymous Hub API on 2026-11-29; the `-Instruct` variant (what S6
+needs for trajectories) is ungated and is the pinned teacher.
+
+## 4. Excluded list (with reasons)
+
+| Source | Reason |
+|---|---|
+| ahxt/speed_llama3 | No licence (GitHub API reports `licence: null`): all rights reserved. Excluded. |
+| Outputs of commercial model services (e.g. ChatGPT/GPT-4/Claude-generated sets such as Alpaca, WizardLM, MetaMathQA, Orca; and `src/ifeval_claude_answers.json` inside the pinned nano-llm-posttraining checkout, verified present) | Provider terms forbid training other models. Excluded as a class: any SFT/preference set whose card or generator terms restrict training use is rejected at selection time (S3/S7). |
+| HuggingFaceTB/smoltalk | No licence declared on the Hub (API `licence: null`, 2026-11-29). Not cleared; SFT uses oasst1 + GSM8K/MATH + local trajectories instead. (Nanochat's `tasks/smoltalk.py` references it; we do not follow.) |
+| HellaSwag (`Rowan/hellaswag`) | No licence tag on the Hub mirror, and the upstream `rowanz/hellaswag` repo is DMCA-blocked on GitHub (HTTP 451, takedown notice dated 2026-09-14). Excluded from the CORE subset. |
+| Human preference datasets | Not used in the first version (plan §8); stage-07 pairs are ranked locally by verifier + local judge. |
+| pytorch/torchtitan | Cleared (BSD-3-Clause) but out of scope for v1; listed in §1 for the record. |
+
+## 5. Per-story clearance
+
+- S2 evals: MMLU, ARC (eval-only), GSM8K, HumanEval, MBPP (eval-only), held-out suites (own) — cleared.
+- S3 data/tokenizer: FineWeb-Edu, smollm-corpus, Stack-v2 permissive slice (licence filter is S3 work), GSM8K/MATH, rustbpe, datatrove — cleared.
+- S4/S5 pretrain/anneal: no new sources (stage-01 mix + modded-nanogpt) — cleared.
+- S6 teacher/trajectories: both teachers Apache-2.0, local serving — cleared.
+- S7 SFT: oasst1, GSM8K/MATH reformatted, local trajectories — cleared.
+- S8/S9/S10/S11 RM/DPO/RLVR/agentic: locally generated pairs + trl/verl/posttraining code — cleared.
+- S12 distill/safety/release: own refusal set, llama.cpp for GGUF — cleared.
+
+No dataset or teacher the later stories need is left uncleared; every
+replacement above is final for v1. Licence re-checks happen at download
+time in S2/S3 (record the digest in the data manifest); any licence
+change there re-opens that row before use.

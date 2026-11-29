@@ -1,24 +1,36 @@
 nanopipe
 Copyright (c) 2026 dhnt. MIT License (see LICENSE).
 
-Third-party sources (seed inventory, 2026-11-28; the licence-inventory story completes it with exact commits)
+Third-party sources (inventory completed 2026-11-29, story 2c7ec12b26ef;
+full table in THIRD_PARTY.md). Commits are the default-branch HEADs
+verified on 2026-11-29.
 
-Code that may be copied into stage fences (licence as reported by GitHub):
-  karpathy/nanochat                MIT           base for all stages
-  KellerJordan/modded-nanogpt      MIT           pretraining optimizer and architecture tricks
-  karpathy/nanoGPT                 MIT           minimal reference
-  pochenai/nano-llm-posttraining   MIT           SFT / DPO / GRPO reference (coverage to be confirmed)
-  huggingface/trl                  Apache-2.0    reward-model and DPO losses
-  huggingface/datatrove            Apache-2.0    MinHash deduplication
-  volcengine/verl                  Apache-2.0    DAPO pieces
+Code that may be copied into stage fences (all permissive):
+  karpathy/nanochat                MIT           92d63d4e  base for all stages
+  karpathy/rustbpe                 MIT           ddf848f6  tokenizer training (stage 02)
+  KellerJordan/modded-nanogpt      MIT           4ea6b937  pretraining optimizer and architecture tricks
+  karpathy/nanoGPT                 MIT           3adf61e1  minimal reference
+  pochenai/nano-llm-posttraining   MIT           e131afac  SFT / DPO / GRPO reference (no reward-model trainer; stage 07 uses trl)
+  huggingface/trl                  Apache-2.0    7d3c60af  reward-model and DPO losses
+  huggingface/datatrove            Apache-2.0    13700b8a  MinHash deduplication
+  volcengine/verl                  Apache-2.0    22a8903a  DAPO pieces
+  ggml-org/llama.cpp               MIT           918fe468  GGUF export (stage 12)
+  qiangli/bashy                    BSD-3-Clause  57155416  domain corpus (docs/examples) and Bash# reference
 
 Not used in the first version:
-  pytorch/torchtitan               BSD-3-Clause  multi-node scale-up only
+  pytorch/torchtitan               BSD-3-Clause  b3e6a66d  multi-node scale-up only (cleared 2026-11-29)
 
 Excluded:
   ahxt/speed_llama3                no licence (all rights reserved)
+  commercial-model outputs, HuggingFaceTB/smoltalk (no licence), HellaSwag (upstream DMCA-blocked);
+  see THIRD_PARTY.md section 4 for the full excluded list with reasons.
 
-Datasets and teacher models: to be inventoried before any download (licence-inventory story).
+Datasets: FineWeb-Edu, smollm-corpus (both ODC-By-1.0), The Stack v2 permissive-licence slice,
+GSM8K + MATH (MIT), OpenAssistant oasst1 (Apache-2.0); eval-only: MMLU, HumanEval (MIT),
+ARC (CC-BY-SA-4.0), MBPP (CC-BY-4.0). Teacher models (both Apache-2.0, served locally):
+Qwen3-Coder-30B-A3B-Instruct, gpt-oss-20b. The safety refusal set and the held-out
+bash / Bash# / todo-sprint suites are authored in-repo. Full URLs, revisions, allowed
+uses and attribution: THIRD_PARTY.md.
 Only permissively licensed open-weight teacher models are used. No outputs from commercial
 model services whose terms forbid training other models are used.
 
