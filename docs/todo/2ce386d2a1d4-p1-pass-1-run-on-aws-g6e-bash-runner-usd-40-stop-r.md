@@ -32,3 +32,8 @@ Part 2, the paid run: only after the dependencies above and the conductor's go. 
 Open item for the owner: The Stack v2 needs a Hugging Face token with the dataset terms accepted (plus the object-store reads, which the AWS credentials cover). Without it, pass 1 takes its code rows from the R0-cleared permissive repositories (smaller and less diverse).
 
 Common rules: commit trailers Sprint: #750, Story: #<seq>, Story-ID: <id>, Agent: <your agent name>; public repo: no account ids, bucket names, host names, addresses, home paths, personal names or credentials (they come from the environment or the vault at run time).
+
+## Code data for pass 1 (2026-11-29 ~09:55 PST): open item, deferred by the owner
+
+Default, so the prep can proceed: DATA_CODE_SOURCE=cleared-repos. That is the R0-cleared permissive repositories (nanochat, nanoGPT, modded-nanogpt, trl, datatrove, verl, llama.cpp, bashy) at their pinned commits with per-file provenance, and code repetition capped at about 4 passes (DATA_CODE_MAX_EPOCHS, default 4), with the rest of the budget going to web and math.
+The owner may still choose The Stack v2 by adding a Hugging Face token before the paid run; the runner then switches DATA_CODE_SOURCE=stack-v2 with no code change. The pass-1 report states which source was used and, for cleared-repos, that the code benchmarks are limited by it.
