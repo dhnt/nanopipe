@@ -58,3 +58,10 @@ Part of SH1 (9c029a5d, phase 2, shaping round 1). The owner accepted all 15 spec
 Venue: this machine, CPU, tiny profile only. No GPU, no large downloads.
 Report: commits, the features and assertions added, cert/mutate numbers per surface, and any bashy shapeware or conform defect (stop and tell the conductor if one blocks you or a missing feature would clearly speed you up).
 Common rules: start from origin/main; commit trailers Sprint: #750, Story: #<seq>, Story-ID: <id>, Agent: <your agent name>; public repo: no host names, addresses, home paths, personal names or credentials.
+
+## Conductor review 1 (2026-11-29 ~08:20 PST): finish after the 48-minute runtime cut
+
+Your work is preserved in the WIP commit 946d6cf, and the conductor ran the suite there: 111 passed, 2 skipped. Done: the ladder, selection and refusals, INIT_FROM for any single stage with the tokenizer/model mismatch refusal, the dummy-stage registry test, pipeline KI-1..KI-4 closed, the Bash# launcher, the Bash# GPU-host scripts, docs/extending.md. Two items remain:
+1. shapeware/sft F-03 now FAILS (`$.metric_keys: expected 12 items, got 14`): you added two sft metric keys, and F-03 is an EXISTING assertion you may not edit. Keep the key set as it was: report "trajectories optional" through the existing `examples_trajectories` value (0) and log.txt (the reason), not new top-level metric keys. If you think F-03 must change, stop and say why instead.
+2. Commit sealed evidence: cert (3 runs, no noisy assertion) and mutate (every mutant killed) for shapeware/pipeline and shapeware/sft, with BASHY_HINTS=off. Shard mutate if one surface would take more than about 15 minutes.
+Then commit (no wip prefix). Keep runs short: you have at most 48 minutes of runtime.
