@@ -92,6 +92,7 @@ def stage_run(name: str, profile: str, seed: int, input_path: Path, device: str)
     directory = stage_dir(name, profile)
     directory.mkdir(parents=True, exist_ok=True)
     (directory / "DONE").unlink(missing_ok=True)
+    (directory / "log.txt").unlink(missing_ok=True)
     started_ts = time.time()
     metrics = {}
     try:
@@ -106,8 +107,9 @@ def stage_run(name: str, profile: str, seed: int, input_path: Path, device: str)
             "peak_mem_bytes": torch.cuda.max_memory_allocated() if device == "cuda" else 0,
             "metrics": metrics,
         }
-        summary = "contract stub completed" if metrics.get("stub") else "completed"
-        (directory / "log.txt").write_text(f"{name} {summary}\n")
+        if not (directory / "log.txt").is_file():  # a stage implementation may write its own
+            summary = "contract stub completed" if metrics.get("stub") else "completed"
+            (directory / "log.txt").write_text(f"{name} {summary}\n")
         (directory / "metrics.json").write_text(json.dumps(record, indent=2) + "\n")
         (directory / "DONE").write_text("ok\n")
     except BaseException:
@@ -160,6 +162,26 @@ def fixture(profile: str) -> None:
         (directory / "DONE").write_text("fixture\n")
 
 
+def stage_handler(name: str):
+    """A stage implementation, if `nanopipe.stages.<name>` ships one, else None.
+
+    A stage module opts in by exporting
+    `run_stage(profile, seed, device, input_path, values, metrics)`, called
+    inside `stage_run` in place of the contract stub. The stub stays the
+    fallback for stages whose story has not landed yet.
+    """
+    import importlib
+    import importlib.util
+
+    target = f"{__package__}.stages.{name.replace('-', '_')}"
+    try:
+        if importlib.util.find_spec(target) is None:
+            return None
+    except ModuleNotFoundError:
+        return None
+    return getattr(importlib.import_module(target), "run_stage", None)
+
+
 def _input_path(name: str, profile: str) -> Path:
     if name == "data":
         return home()
@@ -169,15 +191,6 @@ def _input_path(name: str, profile: str) -> Path:
         return tokenizer_dir(profile)
     stage = BY_NAME[name]
     return stage_dir(stage["input_stage"], profile) if stage["input_stage"] else home()
-
-
-def _stage_handler(name):
-    """Discover optional implementations while retaining unfinished stage stubs."""
-    import importlib
-    module_name = f"nanopipe.stages.{name.replace('-', '_')}"
-    if importlib.util.find_spec(module_name) is None:
-        return None
-    return getattr(importlib.import_module(module_name), "run_stage", None)
 
 
 def run_stage(name: str, profile: str, seed: int | None = None) -> int:
@@ -210,8 +223,8 @@ def run_stage(name: str, profile: str, seed: int | None = None) -> int:
             ensure_source()
         from .device import resolve_device
         device = str(resolve_device(values["DEVICE"]))
+        handler = stage_handler(name)
         with stage_run(name, profile, seed, input_path, device) as metrics:
-            handler = _stage_handler(name)
             if handler is not None:
                 handler(profile=profile, seed=seed, device=device, input_path=input_path,
                         values=values, metrics=metrics)

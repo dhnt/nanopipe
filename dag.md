@@ -96,9 +96,10 @@ Effects: read, write
 ```
 
 ### rm
-Stage 07: rm.
+Stage 07: rm. Bradley-Terry reward model on the SFT backbone; see docs/rm-interface.md.
 Requires: sft
 Generates: .nanopipe/runs/tiny/07-rm/DONE
+Generates: .nanopipe/runs/tiny/07-rm/reward/head.pt
 Effects: read, write
 
 ```bash

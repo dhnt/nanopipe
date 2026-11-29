@@ -1,5 +1,9 @@
 #!/usr/bin/env -S bashy --bashsharp
-# Stage 07-rm; implementation follows in its story.
+# Stage 07-rm: a Bradley-Terry reward model on the stage-06 SFT backbone.
+# The stage runs through the shared runner (docs/plan.md section 5a); the
+# implementation is src/nanopipe/stages/rm.py with helpers in src/nanopipe/rm/.
+# The constitution, the seed pair sets and the reward-hacking probes are
+# committed under data/rm/. What stages 08-10 may call: docs/rm-interface.md.
 ~~~py as py
 def run(profile: str, seed: str, home_path: str) -> int:
     import os

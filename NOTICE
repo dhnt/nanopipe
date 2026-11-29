@@ -12,6 +12,7 @@ Code that may be copied into stage fences (all permissive):
   karpathy/nanoGPT                 MIT           3adf61e1  minimal reference
   pochenai/nano-llm-posttraining   MIT           e131afac  SFT / DPO / GRPO reference (no reward-model trainer; stage 07 uses trl)
   huggingface/trl                  Apache-2.0    7d3c60af  reward-model and DPO losses
+                                                           (stage 07: src/nanopipe/rm/bradley_terry.py)
   huggingface/datatrove            Apache-2.0    13700b8a  MinHash deduplication
   volcengine/verl                  Apache-2.0    22a8903a  DAPO pieces
   ggml-org/llama.cpp               MIT           918fe468  GGUF export (stage 12)
