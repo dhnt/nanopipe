@@ -1,0 +1,9 @@
+# Sandbox image for stage 05a-trajectories (and other sandboxed stages).
+# Build on the host that runs the stage, with a Linux `bashy` binary for the image architecture
+# placed next to this file:
+#   bashy oci build -t localhost/nanopipe-sandbox:latest -f Containerfile .
+# The build needs the network once (to pull the base image); the stage then runs every container
+# with --network=none. Not built or run on the development machine: verify on the GPU host (S13).
+FROM docker.io/library/debian:stable-slim
+COPY bashy /usr/local/bin/bashy
+RUN chmod 0755 /usr/local/bin/bashy && bashy --version

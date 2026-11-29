@@ -1,0 +1,17 @@
+#!/usr/bin/env -S bashy --bashsharp
+# Stage 05a-trajectories: teacher rollouts in the sandbox -> SFT set, preference pairs, dataset card.
+# Side stage (data for 06-sft, 07-rm, 08-dpo); inputs: the profile's tokenizer and a task manifest.
+~~~py as py
+def run(profile: str, seed: str, home_path: str, overrides: str) -> int:
+    import os
+    import sys
+    sys.path.insert(0, os.path.join(os.getcwd(), "src"))
+    os.environ["NANOPIPE_HOME"] = home_path
+    from nanopipe.stages.trajectories import parse_overrides, run as run_trajectories
+    return run_trajectories(profile, int(seed) if seed else None, parse_overrides(overrides))
+~~~
+source "$(dirname "$0")/common.bsh" || exit 2
+# The fence does not see the caller's environment, so TRAJ_* overrides are passed in.
+overrides=$(env | grep '^TRAJ_' || true)
+status := py.run(profile, seed, home_path, overrides)
+exit "$status"

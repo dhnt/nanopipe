@@ -41,6 +41,9 @@ written last after a successful stage. `profiles/tiny.env` uses CPU; `smoke`,
 shared stage table is [`stages/stages.yaml`](stages/stages.yaml); the full
 interface is in [`docs/plan.md`](docs/plan.md#5a-interfaces-every-stage-shares-set-by-s1-frozen-before-s2s12-start).
 
+`stages/05a-trajectories.bsh` is a side stage that writes teacher trajectories, preference pairs and a
+dataset card for stages 06 to 08; see [`data/trajectories/README.md`](data/trajectories/README.md).
+
 Long GPU runs belong only on the approved GPU host after the host safety gate.
 
 ## Licence

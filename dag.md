@@ -75,6 +75,16 @@ Effects: read, write
 ./nanopipe run longctx --profile "${PROFILE:-tiny}"
 ```
 
+### trajectories
+Stage 05a: teacher trajectories for sft, rm and dpo (side stage, no checkpoint).
+Requires: tokenizer, source
+Generates: .nanopipe/runs/tiny/05a-trajectories/DONE
+Effects: net, read, write
+
+```bash
+bashy --bashsharp stages/05a-trajectories.bsh --profile "${PROFILE:-tiny}"
+```
+
 ### sft
 Stage 06: sft.
 Requires: longctx

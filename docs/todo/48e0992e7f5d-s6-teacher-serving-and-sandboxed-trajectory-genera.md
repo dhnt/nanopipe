@@ -40,3 +40,27 @@ Eleven stages are being built at the same time, so keep to your own files:
 - **No heavy work on this machine:** no GPU, no multi-GB downloads, no model larger than about 1B parameters loaded. Tests use the `tiny` profile on CPU, in seconds, with downloads mocked or limited to a few MB from a cache. Real data volumes, the real teacher model and GPU runs belong to the `smoke` profile on the GPU host, which the conductor runs in S13. Make the smoke-profile settings explicit in `profiles/smoke.env` keys with comments.
 - **Done means:** `uv run --no-sync python -m pytest -q -m "not slow"` passes, `bashy --bashsharp stages/NN-<stage>.bsh --profile tiny` succeeds against the fixture and writes metrics.json with real stage metrics in `metrics`, and the stage still refuses (exit 2) without its input.
 - Report: commits (full SHAs), shared-file changes, the smoke-profile settings and expected runtime on the GPU host, and anything left for S13.
+
+
+## Notes from the build (S6)
+
+- **Stage placement.** The 13-stage table has no slot for this story, so it is a side stage,
+  `stages/05a-trajectories.bsh`, writing to `runs/<profile>/05a-trajectories/`. It is not in
+  `stages/stages.yaml` (every entry there with number >= 3 must carry a checkpoint). Inputs: the profile's
+  tokenizer and a task manifest.
+- **bashy, minor, not blocking: `bashy todo` under a fresh HOME.** On the development machine
+  (`bashy --version`: `5.3.0(1)-bashy-dev (345f01d)`), `env -i PATH="$PATH" HOME=<empty dir> bashy todo list --json`
+  in an empty directory does not answer: it creates `$HOME/.bashy/src` and `$HOME/go`, downloads a Go
+  toolchain and modules (about 1 GB after 25 s) and was still running when stopped. Expected: an empty
+  list at once, with no network use. `bashy --version` and `bashy --bashsharp --check` are immediate under
+  the same HOME. Effect here: todo-domain tasks cannot run in the local test runner, so the `tiny` profile
+  covers bash and Bash# only; the two todo seed tasks were checked by hand with the normal HOME. In the
+  network-less container the same behaviour would make every todo task fail, so the stage probes
+  `bashy todo` inside the sandbox and skips (and counts) todo tasks when the probe fails. Nothing was
+  worked around.
+- **bashy, minor: a `~~~py` fence does not see the caller's environment.** `TRAJ_X=1 bashy --bashsharp f.bsh`
+  shows `TRAJ_X` in the shell part but not in `os.environ` inside the fence. The stage file passes the
+  `TRAJ_*` variables to the fence as an argument, the same way the S1 stubs pass `NANOPIPE_HOME`.
+- **Not run here:** the `oci` runner against a real container (this machine has no container VM) and a
+  real teacher. Both are for the GPU host in S13; `tests/test_trajectories.py` has a `slow` test for the
+  runner that needs `TRAJ_OCI_IMAGE`.
