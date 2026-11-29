@@ -1,9 +1,21 @@
 #!/usr/bin/env -S bashy --bashsharp
 # nanopipe command line. Stage selection and dispatch live in stages/pipeline.bsh.
 ~~~py as py
-def utility(command: str, profile: str, home_path: str, root_path: str, arg: str = "", extra: str = "") -> int:
+def utility(command: str, profile: str, home_path: str, root_path: str, arg: str = "", extra: str = "", env_file: str = "") -> int:
     import os
     import sys
+    if env_file:
+        if os.name == "nt" and len(env_file) > 2 and env_file[0] == "/" and env_file[2] == "/":
+            env_file = env_file[1].upper() + ":" + env_file[2:]
+        with open(env_file, "rb") as handle:
+            data = handle.read()
+        os.remove(env_file)
+        for item in data.split(b"\0"):
+            key, sep, value = item.decode("utf-8", "replace").partition("=")
+            if sep and key:
+                if os.name == "nt" and len(value) > 2 and value[0] == "/" and value[2] == "/" and value[1].isalpha():
+                    value = value[1].upper() + ":" + value[2:].replace("/", "\\")
+                os.environ[key] = value
     from pathlib import Path
     root = Path(root_path)
     sys.path.insert(0, str(root / "src"))
@@ -135,5 +147,7 @@ case "$command_name" in
     status) pipeline_status ;;
     chain) pipeline_chain ;;
     run) pipeline_stage_run "$pipeline_arg" ;;
-    *) status := py.utility(command_name, pipeline_profile_name, NANOPIPE_HOME, pipeline_root, pipeline_arg, pipeline_extra); exit "$status" ;;
+    *) fence_env=$(mktemp) || { pipeline_error 'cannot create a temp file'; exit 2; }
+       env -0 > "$fence_env" || { pipeline_error 'cannot snapshot the environment'; exit 2; }
+       status := py.utility(command_name, pipeline_profile_name, NANOPIPE_HOME, pipeline_root, pipeline_arg, pipeline_extra, fence_env); exit "$status" ;;
 esac

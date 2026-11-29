@@ -30,6 +30,13 @@ pipeline_select() {
         PIPELINE_RUNG=$rung jq -e '.pipelines[env.PIPELINE_RUNG] | type == "array"' "$pipeline_ladders" >/dev/null || { pipeline_error "unknown pipeline: $rung"; return 2; }
         mapfile -t selected < <(PIPELINE_RUNG=$rung jq -r '.pipelines[env.PIPELINE_RUNG][]' "$pipeline_ladders")
     fi
+    # The evaluation side branch is runnable even when the chosen rung omits it.
+    # Its stage entry point chooses NANOPIPE_EVAL_RUN or the pretrain run itself.
+    pipeline_eval_implicit=0
+    if [ "${command_name:-}" = run ] && [ "${pipeline_arg:-}" = eval ] && [[ " ${selected[*]} " != *" eval "* ]]; then
+        selected+=(eval)
+        pipeline_eval_implicit=1
+    fi
     [ "${#selected[@]}" -gt 0 ] || { pipeline_error 'empty stage list'; return 2; }
     local previous_order=0 seen_data=0 seen_tokenizer=0 last_checkpoint="" name order kind consumes input impl key file row
     for name in "${selected[@]}"; do
@@ -58,6 +65,7 @@ pipeline_select() {
         fi
         if [[ " $consumes " == *checkpoint* ]]; then
             if [ -n "$last_checkpoint" ]; then input=$last_checkpoint
+            elif [ "$name" = eval ]; then input=""
             elif [ -n "${INIT_FROM:-}" ]; then input=$INIT_FROM
             else pipeline_error "$name: no earlier checkpoint and no INIT_FROM"; return 2
             fi
@@ -149,7 +157,7 @@ pipeline_status() {
 }
 
 pipeline_stage_run() {
-    local name=$1 row file input number input_dir="" token_dir="$NANOPIPE_HOME/tokenizer/$pipeline_profile_name" input_name=""
+    local name=$1 row file input number input_dir="" token_dir="$NANOPIPE_HOME/tokenizer/$pipeline_profile_name" input_name="" state_file
     pipeline_select || return 2
     row=""
     for candidate in "${resolved[@]}"; do
@@ -162,6 +170,7 @@ pipeline_stage_run() {
     pipeline_mark_state running
     file=$(printf '%s' "$row" | jq -r .file)
     input=$(printf '%s' "$row" | jq -r '.input // empty')
+    if [ "$name" = eval ] && [ "$pipeline_eval_implicit" = 1 ]; then input=""; fi
     if [ -n "$input" ]; then
         if [ "$input" = data ]; then input_dir="$NANOPIPE_HOME/data/$pipeline_profile_name"
         elif [ "$input" = tokenizer ]; then input_dir=$token_dir
@@ -186,18 +195,31 @@ pipeline_stage_run() {
     }; then
         pipeline_error "$name: missing tokenizer or data input"; pipeline_mark_state refused; return 2
     fi
-    if [[ "$consumes" == *checkpoint* ]] && [ ! -f "$input_dir/DONE" ]; then
-        pipeline_error "$name: missing input DONE: $input_dir/DONE"; pipeline_mark_state refused; return 2
+    if [ "$name" != eval ] && [[ "$consumes" == *checkpoint* ]] && [ ! -f "$input_dir/DONE" ]; then
+        if [ "$name" = rlvr ]; then pipeline_error "$name: missing input DONE"
+        else pipeline_error "$name: missing input DONE: $input_dir/DONE"; fi
+        pipeline_mark_state refused; return 2
     fi
     export NANOPIPE_CURRENT_STAGE=$name NANOPIPE_RESOLVED_INPUT=$input_dir NANOPIPE_INPUT_STAGE=$input_name
     export NANOPIPE_SELECTED_STAGES=",$(IFS=,; printf '%s' "${selected[*]}"),"
-    export NANOPIPE_IMPL=$(printf '%s' "$row" | jq -r .impl)
+    local selected_impl
+    selected_impl=$(printf '%s' "$row" | jq -r .impl)
+    if [ "$selected_impl" = default ]; then unset NANOPIPE_IMPL
+    else export NANOPIPE_IMPL=$selected_impl; fi
     local args=(--profile "$pipeline_profile_name")
     [ -z "$pipeline_seed" ] || args+=(--seed "$pipeline_seed")
     if [[ "$file" != /* ]]; then file="stages/$file"; fi
     (cd "$pipeline_root" && bashy --bashsharp "$file" "${args[@]}")
     local result=$?
-    if [ "$result" -eq 0 ]; then pipeline_mark_state done
+    if [ "$result" -eq 0 ]; then
+        # A new data run starts a new chain. Earlier refusal records describe
+        # missing inputs from the old chain and must not shadow fresh status.
+        if [ "$name" = data ]; then
+            for state_file in "$NANOPIPE_HOME/ui-state/$pipeline_profile_name/"*.json; do
+                [ "$state_file" = "$pipeline_state_file" ] || rm -f "$state_file"
+            done
+        fi
+        pipeline_mark_state done
     elif [ "$result" -eq 2 ]; then pipeline_mark_state refused
     else pipeline_mark_state failed; fi
     return "$result"

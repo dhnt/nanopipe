@@ -1,13 +1,13 @@
 {
   "conform_version": "0.1.1",
-  "contract_sha256": "fa96aab36bb648abbf9e8bbb380aa4718d292baf6ad830c725afbe82df695fc4",
+  "contract_sha256": "3bec57b17412cea22fb2664b5c40a67fce5bed4a26d7473dd48be62410b19f7f",
   "candidate": {
     "name": "nanopipe",
-    "digest": "sha256:e07b2c9b325a764cc21da627499faab66546748cb8d037035c8b4da918e43ec7"
+    "digest": "sha256:0a3e1b71ae3e752333b44290d525fda40b460b46d0665c2330dcc2836456d0c9"
   },
   "reference": {
     "name": "nanopipe",
-    "digest": "sha256:e07b2c9b325a764cc21da627499faab66546748cb8d037035c8b4da918e43ec7"
+    "digest": "sha256:0a3e1b71ae3e752333b44290d525fda40b460b46d0665c2330dcc2836456d0c9"
   },
   "environment": {
     "os": "darwin",
@@ -383,6 +383,6 @@
       "freshness": "fresh"
     }
   ],
-  "timestamp": "2026-11-29T17:30:52Z",
-  "seal": "3beb133c859638cae04c3c928d8dc0e1d9f40d1fd74ec7021a7a104eab587f8d"
+  "timestamp": "2026-11-29T18:56:42Z",
+  "seal": "7b69cbb3a9e6f431277ce2252947fba10297a3823c62c55cd513cd7eb8898c4d"
 }

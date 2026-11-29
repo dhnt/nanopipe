@@ -62,6 +62,46 @@ def test_selection_and_refusals(tmp_path):
         assert result.returncode == 2 and reason in result.stderr and not result.stdout
 
 
+def test_every_registered_stage_can_run_alone(tmp_path):
+    home = tmp_path / "home"
+    manifest = home / "data/tiny/manifest.json"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text("{}")
+    tokenizer = home / "tokenizer/tiny/tokenizer.pkl"
+    tokenizer.parent.mkdir(parents=True)
+    tokenizer.write_bytes(b"fixture")
+    stub = tmp_path / "stage.bsh"
+    stub.write_text('#!/usr/bin/env -S bashy --bashsharp\nprintf "%s\\n" "$NANOPIPE_CURRENT_STAGE"\n')
+    registry = json.loads((ROOT / "stages/stages.yaml").read_text())
+    for stage in registry["stages"]:
+        stage["implementations"]["default"] = str(stub)
+        if stage["kind"] == "checkpoint":
+            marker = home / "runs/tiny" / f'{stage["number"]}-{stage["name"]}' / "DONE"
+            marker.parent.mkdir(parents=True)
+            marker.write_text("ok\n")
+    registry_path = tmp_path / "registry.yaml"
+    registry_path.write_text(json.dumps(registry))
+    for stage in registry["stages"]:
+        name = stage["name"]
+        result = cli(home, "run", name, "--profile", "tiny", NANOPIPE_STAGE_REGISTRY=str(registry_path))
+        assert result.returncode == 0, (name, result.stderr)
+        assert result.stdout.strip() == name
+    result = cli(home, "run", "eval", "--profile", "tiny", STAGES="eval",
+                 NANOPIPE_STAGE_REGISTRY=str(registry_path))
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "eval"
+    for rung in RUNGS.values():
+        stages = ",".join([*rung, "eval"])
+        result = cli(home, "stages", "--json", STAGES=stages,
+                     NANOPIPE_STAGE_REGISTRY=str(registry_path))
+        assert result.returncode == 0, result.stderr
+        assert json.loads(result.stdout)["stages"][-1]["name"] == "eval"
+        result = cli(home, "run", "eval", "--profile", "tiny", STAGES=stages,
+                     NANOPIPE_STAGE_REGISTRY=str(registry_path))
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.strip() == "eval"
+
+
 def test_init_rejects_tokenizer_and_model_mismatch(tmp_path):
     source_home = tmp_path / "source"
     assert cli(source_home, "fixture", "--profile", "tiny").returncode == 0
