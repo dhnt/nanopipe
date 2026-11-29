@@ -3,12 +3,13 @@ id: 6df3b4198ded
 kind: feature
 title: 'SH1a: Pipeline: stage selection (PIPELINE ladder minimal..full, STAGES, INIT_FROM) + CLI fixes'
 seq: 24
-status: todo
+status: assigned
 priority: p1
 labels:
     - nanopipe
     - shapeware
 created: 2026-11-29T15:18:12.64912Z
+weave: 23
 assignee: codex-gpt6-sol
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
