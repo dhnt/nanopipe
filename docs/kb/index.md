@@ -1,5 +1,6 @@
 # kb index
 
-1 page(s). Search: `bashy kb search <query>` — check before starting a task; `bashy kb retro` after. Pages live under pages/.
+2 page(s). Search: `bashy kb search <query>` — check before starting a task; `bashy kb retro` after. Pages live under pages/.
 
+- #2 [restore-caller-environment-across-bash-python-fences](pages/restore-caller-environment-across-bash-python-fences.md) `validated/lesson` Restore caller environment across Bash# Python fences — When a Bash# CLI delegates to a Python fence, the fence may receive only a minimal environment. Snapshot the exported environment before the call and restore it inside Python; otherwise prefixed stage overrides such as evaluation suite selection silently disappear. Verify both stage and command forms through the contract venue.
 - #1 [licence-check-datasets-before-pinning-undeclared-or-blocked-sour](pages/licence-check-datasets-before-pinning-undeclared-or-blocked-sour.md) `candidate/lesson` Licence-check datasets before pinning: undeclared or blocked sources must be replaced — When inventorying third-party LLM datasets, verify the Hub licence tag AND upstream repo health: HuggingFaceTB/smoltalk has no declared licence (replaced with oasst1 Apache-2.0 for SFT seed), and upstream rowanz/hellaswag is DMCA-blocked on GitHub (dropped from DCLM CORE subset). Applies whenever selecting pretraining/SFT/eval datasets.
