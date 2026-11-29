@@ -43,15 +43,36 @@ class LikelihoodProxyReward:
         return float(-(nll[valid].mean()))
 
 
+class Stage07Reward:
+    """Adapts the stage-07 Bradley-Terry model (`score_texts`) to the message-list scorer protocol."""
+    name = "stage07-bradley-terry"
+
+    def __init__(self, model, tokenizer):
+        self.model = model
+        self.tokenizer = tokenizer
+
+    def score(self, messages: list[dict]) -> float:
+        response = next((m["content"] for m in reversed(messages) if m.get("role") == "assistant"), "")
+        prompt = "\n".join(m["content"] for m in messages
+                           if m.get("role") != "assistant" and isinstance(m.get("content"), str))
+        return float(self.model.score_texts(self.tokenizer, [(prompt, response)])[0])
+
+
 def load_reward_model(profile: str, device: str) -> RewardModel | None:
     try:
         rm_stage = importlib.import_module("nanopipe.stages.rm")
     except ImportError:
         rm_stage = None
     if rm_stage is not None and hasattr(rm_stage, "load_reward_model"):
-        scorer = rm_stage.load_reward_model(profile, device)
-        if scorer is not None and hasattr(scorer, "score"):
-            return scorer
+        from ..core import UsageError
+        try:
+            loaded = rm_stage.load_reward_model(profile, device)
+        except UsageError:
+            loaded = None  # no stage-07 reward head yet; fall back below
+        if isinstance(loaded, tuple):  # stage 07 API: (RewardModel, tokenizer, meta)
+            return Stage07Reward(loaded[0], loaded[1])
+        if loaded is not None and hasattr(loaded, "score"):
+            return loaded
     if (stage_dir("rm", profile) / "DONE").is_file() and any(checkpoint_dir("rm", profile).glob("model_*.pt")):
         model, tokenizer, _ = load_checkpoint("rm", profile, device)
         return LikelihoodProxyReward(model, tokenizer)

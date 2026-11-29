@@ -159,6 +159,12 @@ def fixture(profile: str) -> None:
         directory.mkdir(parents=True, exist_ok=True)
         if stage["number"] >= 3:
             save_checkpoint(name, profile, model, meta)
+        if name == "rm":
+            # A random-init stage-07 reward head on the same backbone, so stages 08-10 can be
+            # tested against the real reward-model API without running stage 07 first.
+            from .rm.model import RewardHeadSpec, RewardModel
+            from .stages.rm import save_reward_model
+            save_reward_model(profile, RewardModel(model, RewardHeadSpec(n_embd=config.n_embd)), meta)
         (directory / "DONE").write_text("fixture\n")
 
 
