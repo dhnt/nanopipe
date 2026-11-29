@@ -144,10 +144,20 @@ def split(pairs: list[Pair], heldout_fraction: float, salt: str = "nanopipe-rm")
         raise ValueError(f"RM_HELDOUT_FRAC must be between 0 and 1: {heldout_fraction}")
     train, heldout = [], []
     threshold = heldout_fraction * 2 ** 32
+    buckets = {}
     for pair in pairs:
         digest = hashlib.sha256(f"{salt}:{pair.id}".encode()).digest()
         bucket = int.from_bytes(digest[:4], "big")
+        buckets[pair.id] = bucket
         (heldout if bucket < threshold else train).append(pair)
+    # With few pairs the hash split can leave one side empty. Move the pair whose bucket is
+    # closest to the threshold, so the split stays deterministic and both sides exist.
+    if len(pairs) >= 2 and not heldout:
+        moved = min(train, key=lambda p: buckets[p.id])
+        train.remove(moved); heldout.append(moved)
+    elif len(pairs) >= 2 and not train:
+        moved = max(heldout, key=lambda p: buckets[p.id])
+        heldout.remove(moved); train.append(moved)
     return train, heldout
 
 

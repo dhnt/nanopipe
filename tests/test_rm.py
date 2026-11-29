@@ -363,3 +363,14 @@ def test_training_beats_chance_on_held_out_pairs_for_other_seeds(tiny_run, monke
     rm_stage.train(model, tokenizer, train_pairs, options, seed, spec.max_len, [])
     accuracy, _, _ = rm_stage.evaluate(model, tokenizer, heldout_pairs, spec.max_len)
     assert accuracy > 0.5, f"seed {seed}: held-out accuracy {accuracy}"
+
+
+def test_split_keeps_both_sides_with_few_pairs():
+    from nanopipe.rm.pairs import split
+    from types import SimpleNamespace
+    for n in range(2, 9):
+        pairs = [SimpleNamespace(id=f"p{i}") for i in range(n)]
+        for frac in (0.05, 0.2, 0.95):
+            train, heldout = split(pairs, frac)
+            assert train and heldout and len(train) + len(heldout) == n
+            assert split(pairs, frac) == (train, heldout)
