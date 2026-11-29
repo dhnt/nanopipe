@@ -9,6 +9,7 @@ labels:
     - nanopipe
     - shapeware
 created: 2026-11-29T15:18:12.64912Z
+assignee: codex-gpt6-sol
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
 sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
@@ -31,6 +32,12 @@ A. Stage selection (owner request 2026-11-29). Two independent axes: the existin
 - `nanopipe stages [--profile P] [--json]` shows the EFFECTIVE chain (name, number, input) for the profile and environment; `status` covers only the selected stages. The dag runs only selected stages (a `chain` target or a documented loop over `nanopipe stages --json` is fine; keep `bashy dag --list` meaningful). The GPU-host runner reads the stage list from `nanopipe stages --json` instead of its hard-coded list.
 - Tests: every rung on the tiny profile runs end to end (extend tests/test_chain.py or add a parametrised test); the input-resolution rules; each refusal.
 A2. Make the chat rung real (conductor finding 2026-11-29): today stage 06 (sft) REQUIRES the trajectories output and refuses with zero passing trajectories, so `chat` would drag in the teacher and the sandbox. Change sft so trajectories are optional: when 05a did not run (or has no passing episodes), train on the general mix alone and record `examples_trajectories: 0` plus the reason. Add an sft assertion for it (shapeware/sft is then a second surface you touch: cert + mutate it too). The `aligned` rung keeps trajectories.
+C. A reusable rod, not a fish (owner, 2026-11-29): the pipeline must be reconfigurable for future algorithms; stages can be added, skipped or swapped without editing core code.
+- Declarative registry: `stages/stages.yaml` describes every stage: name, order, kind (data | tokenizer | checkpoint | side), what it consumes (a checkpoint, data, tokenizer, named side outputs such as trajectories pairs) and what it produces, plus its stage file. Ladder rungs (minimal..full) live in a data file (e.g. `stages/pipelines.yaml`), not in code. core.py resolves inputs from the registry only.
+- Swappable implementations: a stage may register several implementations; `<STAGE>_IMPL=<name>` selects one per run (e.g. `RLVR_IMPL=dapo`), defaulting to today's code, recorded in metrics.json (`impl`). Ship today's algorithms as the default implementations; do not write new algorithms in this story.
+- INIT_FROM for ANY single stage: `STAGES=<stage> INIT_FROM=<run dir>` runs any checkpoint-consuming stage alone from that checkpoint (same tokenizer required; refuse with exit 2 when the tokenizer or model config does not match). Test every checkpoint stage alone this way on the tiny profile.
+- Adding a stage needs no core edit: a stage file + a registry entry (+ an optional module). Test: a test adds a dummy checkpoint stage through a temporary registry, runs it inside a chain between two existing stages, and runs the chain again with it skipped.
+- docs/extending.md: how to add a stage, swap an implementation, skip stages, start from a checkpoint; keep it short and concrete.
 B. CLI fixes from the pipeline spec's known issues: KI-1 (run data/tokenizer without a manifest prints a raw system error -> a clear refusal), KI-2 (tiny data on an empty home), KI-3 (one rule for relative or unset NANOPIPE_HOME across commands), KI-4 + feature side-stage-status (05a in stages and status). Close each KI in SKILL.md when fixed.
 Part of SH1 (9c029a5d, phase 2, shaping round 1). The owner accepted all 15 specs as written (docs/owner-review-l1.md, gate 1 passed). This is a SHAPING pass on an existing app:
 1. Spec first: add or adjust features in the surface's features.yaml and new numbered assertions in CONTRACT.md for the behaviour you add; `bashy conform spec check` stays clean. Never edit or delete an existing assertion; a needed change to one is reported to the conductor.
