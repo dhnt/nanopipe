@@ -37,3 +37,10 @@ Common rules: commit trailers Sprint: #750, Story: #<seq>, Story-ID: <id>, Agent
 
 Default, so the prep can proceed: DATA_CODE_SOURCE=cleared-repos. That is the R0-cleared permissive repositories (nanochat, nanoGPT, modded-nanogpt, trl, datatrove, verl, llama.cpp, bashy) at their pinned commits with per-file provenance, and code repetition capped at about 4 passes (DATA_CODE_MAX_EPOCHS, default 4), with the rest of the budget going to web and math.
 The owner may still choose The Stack v2 by adding a Hugging Face token before the paid run; the runner then switches DATA_CODE_SOURCE=stack-v2 with no code change. The pass-1 report states which source was used and, for cleared-repos, that the code benchmarks are limited by it.
+
+## Sprint focus (owner, 2026-11-29 ~10:00 PST): get the pipeline up and running
+
+Pass 1 proves the whole pipeline runs end to end at pass-1 scale; benchmark quality is not its goal. So:
+- The paid run no longer waits for UI1 and SH1e (console and stage adapters): it depends on SH1a and SH1c accepted plus the GPU-host smoke re-run on that code. UI1 and SH1e continue in parallel; if they land first, they are included.
+- Code data stays on the cleared-repos default; the code-benchmark scores are reported but not judged.
+- Acceptance for the run: every selected stage of the full rung finishes with DONE and metrics on CUDA, within the USD 40 stop; every non-pass is classified by cause.
