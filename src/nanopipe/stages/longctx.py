@@ -26,7 +26,8 @@ from __future__ import annotations
 import torch
 
 from nanopipe.core import load_checkpoint, save_checkpoint
-from . import eval_nll_acc, extend_context, pack_rows, plain_docs, read_texts, wsd_decay_train
+from . import eval_nll_acc, extend_context, wsd_decay_train
+from .stream import TextStream, TokenStream
 
 #: Length curriculum as multiples of the profile SEQ_LEN.
 CURRICULUM_RATIOS = [1, 2, 4]
@@ -112,12 +113,12 @@ def run(profile: str, seed: int) -> dict:
     lr_start = 3e-4 * (n_embd / 768) ** -0.5
     lr_end = 0.1 * lr_start
 
-    texts = read_texts(profile)
     bos = tokenizer.get_bos_token_id()
-    short_docs = plain_docs([tokenizer.encode(t, prepend=bos) for t in texts])
-    # One long document: the whole corpus tiled, for single-doc long training.
-    flat = [t for ids, _ in short_docs for t in ids] or [bos]
-    distractor_ids = [t for t in flat if t != bos] or flat
+    source = TextStream(profile)
+    stream = TokenStream(source, lambda text: (tokenizer.encode(text, prepend=bos), None))
+    # A separate bounded probe sample never advances the training cursor.
+    probe_source = TextStream(profile)
+    distractor_ids = tokenizer.encode(probe_source.next()) or [bos]
 
     probe_before = run_retrieval_probe(model, tokenizer, distractor_ids, base_len)
 
@@ -126,7 +127,6 @@ def run(profile: str, seed: int) -> dict:
     # Global path alternation across curriculum lengths (defined outside the
     # loop: redefining it per length would restart the parity every time).
     path_calls = 0
-    batch_rng = torch.Generator().manual_seed(seed)
     all_losses: list[float] = []
     tokens_trained = 0
     single_doc_sequences = 0
@@ -146,15 +146,17 @@ def run(profile: str, seed: int) -> dict:
             path_calls += 1
             if single_doc:
                 # Single-document long sequences: no cross-doc attention possible.
-                long_doc = (flat * ((seq_len + 1) // len(flat) + 1))[: seq_len + 1]
-                inputs, targets = pack_rows([([bos] + long_doc[1:], None)], seq_len, batch_size, batch_rng)
-                tokens_trained += int(inputs.numel())
+                losses = []
+                for _ in range(batch_size):
+                    ids, _ = stream.document_window(seq_len + 1)
+                    inputs = torch.tensor([ids[:-1]], dtype=torch.long, device=device)
+                    targets = torch.tensor([ids[1:]], dtype=torch.long, device=device)
+                    losses.append(model(inputs, targets))
+                    tokens_trained += inputs.numel()
                 single_doc_sequences += batch_size
-                return model(inputs.to(device), targets.to(device))
-            # Packed multi-doc step: one forward per document (block-diagonal
-            # causal attention with per-document RoPE positions), one step.
-            order = torch.randperm(len(short_docs), generator=batch_rng).tolist()
-            picked = [short_docs[i] for i in order[: max(batch_size * 2, 2)]]
+                return sum(losses) / len(losses)
+            # Each segment is forwarded independently; never discard a document tail.
+            picked = [stream.document_window(seq_len + 1) for _ in range(max(batch_size * 2, 2))]
             loss_sum = None
             count = 0
             for ids, mask in picked:
@@ -174,7 +176,7 @@ def run(profile: str, seed: int) -> dict:
                 part = model(inputs, targets)
                 loss_sum = part if loss_sum is None else loss_sum + part
             if loss_sum is None or count == 0:
-                inputs, targets = pack_rows(short_docs, seq_len, 1, batch_rng)
+                inputs, targets = stream.batch(seq_len, 1)
                 tokens_trained += int(inputs.numel())
                 return model(inputs.to(device), targets.to(device))
             return loss_sum / count
@@ -202,7 +204,7 @@ def run(profile: str, seed: int) -> dict:
         vals = [r["acc"] for r in rows if r["acc"] == r["acc"]]
         return sum(vals) / len(vals) if vals else float("nan")
 
-    return {
+    result = {
         "trained_steps": total_steps,
         "batch_size": batch_size,
         "base_seq_len": base_len,
@@ -230,6 +232,9 @@ def run(profile: str, seed: int) -> dict:
             "after": probe_after,
         },
     }
+    if profile != "tiny":
+        result["epochs"] = source.epochs
+    return result
 
 
 def run_stage(*, profile, seed, device, input_path, values, metrics):

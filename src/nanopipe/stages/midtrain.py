@@ -11,6 +11,10 @@ Bash#, chat-template and tool-call tokens:
 - tool: texts rendered as an assistant Python tool call plus tool output
   (``<|python_start|>`` / ``<|output_start|>`` ...), loss on the call.
 
+Training traverses source rows in manifest order without replacement. Chat/tool
+templates follow the target proportions; plain-text domain counts reflect the
+actual corpus rather than resampling a fixed pool.
+
 A held-out CORE probe (LM loss and next-token accuracy on unseen shard rows)
 is recorded before and after, alongside the training losses and the realised
 mix. The full stage-00 CORE suite runs separately in S13.
@@ -20,7 +24,8 @@ from __future__ import annotations
 import torch
 
 from nanopipe.core import load_checkpoint, save_checkpoint
-from . import eval_nll_acc, pack_rows, plain_docs, read_texts, wsd_decay_train
+from . import eval_nll_acc, pack_rows, plain_docs, wsd_decay_train
+from .stream import TextStream, TokenStream
 
 #: Target domain weights for the decay-phase mix (smoke and real runs).
 MIX_WEIGHTS = {"code": 0.30, "bash": 0.20, "bashsharp": 0.15, "chat": 0.20, "tool": 0.15}
@@ -112,13 +117,41 @@ def run(profile: str, seed: int) -> dict:
     lr_start = 3e-4 * (n_embd / 768) ** -0.5
     lr_end = 0.1 * lr_start
 
-    texts = read_texts(profile)
-    split = max(1, int(len(texts) * 0.9))
-    train_texts, held_texts = texts[:split], texts[split:]
+    source = TextStream(profile)
+    split = max(1, int(source.stop * 0.9))
+    if split == source.stop:
+        raise ValueError("midtrain: need at least two rows for a held-out probe")
+    held_source = TextStream(profile, start=split)
+    held_texts = [held_source.next() for _ in range(min(32, held_source.stop - split))]
+    source = TextStream(profile, stop=split)
+    # Weighted template schedule, but each source row is consumed once in order.
+    schedule = [name for name, weight in MIX_WEIGHTS.items()
+                for _ in range(max(1, round(weight * 64)))]
+    order = torch.randperm(len(schedule), generator=torch.Generator().manual_seed(seed)).tolist()
+    schedule = [schedule[i] for i in order]
+    realised = dict.fromkeys(MIX_WEIGHTS, 0)
+    document_index = 0
 
-    docs, realised = build_mix_docs(tokenizer, train_texts, seed)
-    total = sum(realised.values())
-    mix_realised = {name: count / total for name, count in realised.items()}
+    def encode(text):
+        nonlocal document_index
+        name = schedule[document_index % len(schedule)]
+        document_index += 1
+        if name in ("code", "bash", "bashsharp"):
+            name = bucket(text, document_index - 1)
+        realised[name] += 1
+        if name in ("code", "bash", "bashsharp"):
+            return tokenizer.encode(text, prepend=tokenizer.get_bos_token_id()), None
+        if name == "chat":
+            content = text
+        else:
+            content = [{"type": "text", "text": "I will run a check."},
+                       {"type": "python", "text": f"print({text!r})"},
+                       {"type": "python_output", "text": text}]
+        return tokenizer.render_conversation({"messages": [
+            {"role": "user", "content": f"Explain or check this: {text}"},
+            {"role": "assistant", "content": content}]})
+
+    stream = TokenStream(source, encode)
 
     probe_docs = build_probe_docs(tokenizer, held_texts)
     probe_rng = torch.Generator().manual_seed(seed + 1)
@@ -127,10 +160,10 @@ def run(profile: str, seed: int) -> dict:
     probe_targets = probe_targets.to(device)
     nll_before, acc_before = eval_nll_acc(model, probe_inputs, probe_targets)
 
-    batch_rng = torch.Generator().manual_seed(seed)
-
     def compute_loss(step: int) -> torch.Tensor:
-        inputs, targets = pack_rows(docs, seq_len, batch_size, batch_rng)
+        inputs, targets = stream.batch(seq_len, batch_size)
+        while not bool(targets.ne(-1).any()):
+            inputs, targets = stream.batch(seq_len, batch_size)
         return model(inputs.to(device), targets.to(device))
 
     losses, first_loss, last_loss = wsd_decay_train(model, compute_loss, steps, lr_start, lr_end, seed)
@@ -143,7 +176,9 @@ def run(profile: str, seed: int) -> dict:
     save_checkpoint("midtrain", profile, model, out_meta)
 
     tokens_trained = steps * batch_size * seq_len
-    return {
+    total = sum(realised.values())
+    mix_realised = {name: count / total for name, count in realised.items()}
+    result = {
         "trained_steps": steps,
         "batch_size": batch_size,
         "seq_len": seq_len,
@@ -165,6 +200,9 @@ def run(profile: str, seed: int) -> dict:
             "acc_after": acc_after,
         },
     }
+    if profile != "tiny":
+        result["epochs"] = source.epochs
+    return result
 
 
 def run_stage(*, profile, seed, device, input_path, values, metrics):

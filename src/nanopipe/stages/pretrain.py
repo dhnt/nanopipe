@@ -7,15 +7,16 @@ from __future__ import annotations
 
 import json
 from dataclasses import asdict
-import sys
+import hashlib
+import os
 import time
 
-import pyarrow.parquet as pq
 import torch
 
 from nanopipe.core import (UsageError, checkpoint_dir, data_dir, load_checkpoint, profile_values,
                            save_checkpoint, stage_run, tokenizer_dir)
 from nanopipe.device import compute_dtype, resolve_device
+from .stream import TextStream, TokenStream
 
 
 def warmup_stable_multiplier(step: int, warmup_steps: int) -> float:
@@ -56,39 +57,42 @@ class Muon(torch.optim.Optimizer):
                 p.add_(_orthogonalize(update).to(p.dtype), alpha=-group["lr"])
 
 
-def _tokens(profile: str, tokenizer, seq_len: int, batch_size: int, device):
-    manifest = json.loads((data_dir(profile) / "manifest.json").read_text(encoding="utf-8"))
-    shards = manifest.get("shards", [])
-    if not shards:
-        raise UsageError("pretrain: data manifest has no shards")
-    ids: list[int] = []
-    minimum = seq_len * batch_size * 8 + 1
-    for shard in shards:
-        path = data_dir(profile) / shard
-        if not path.is_file():
-            raise UsageError(f"pretrain: missing data shard: {path}")
-        for batch in pq.ParquetFile(path).iter_batches(batch_size=64, columns=["text"]):
-            for value in batch.column(0).to_pylist():
-                if value:
-                    ids.extend(tokenizer.encode(value))
-            if len(ids) >= minimum:
-                break
-        if len(ids) >= minimum:
-            break
-    if len(ids) < seq_len + 2:
-        raise UsageError("pretrain: too few training tokens")
-    return torch.tensor(ids, dtype=torch.long, device=device)
+def _tokens(profile, tokenizer, state=None):
+    texts = TextStream(profile, state["texts"] if state else None)
+    return TokenStream(texts, lambda text: (tokenizer.encode(text), None), state)
 
 
-def _batch(tokens, seq_len: int, batch_size: int, step: int):
-    width = seq_len + 1
-    starts = [(step * batch_size + i) * seq_len % (len(tokens) - width + 1)
-              for i in range(batch_size)]
-    windows = torch.stack([tokens[start:start + width] for start in starts])
-    return windows[:, :-1], windows[:, 1:]
+def _fingerprint(profile, values, seed):
+    """Content identity, independent of the location used to restore a run."""
+    digest = hashlib.sha256()
+    settings = {k: v for k, v in values.items()
+                if k.startswith(("PRETRAIN_", "MODEL_")) or k in
+                ("DEPTH", "SEQ_LEN", "BATCH_SIZE", "STEPS", "DEVICE")}
+    settings.pop("PRETRAIN_CKPT_EVERY", None)
+    digest.update(json.dumps([settings, seed], sort_keys=True).encode())
+    directory = data_dir(profile)
+    manifest = directory / "manifest.json"
+    paths = [manifest, tokenizer_dir(profile) / "tokenizer.pkl"]
+    paths += [directory / name for name in json.loads(manifest.read_text()).get("shards", [])]
+    for path in paths:
+        with path.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                digest.update(chunk)
+    return digest.hexdigest()
 
 
-def _model(profile: str, values: dict, device):
+def _save_progress(path, payload):
+    """Replace a complete checkpoint atomically, retaining the previous on failure."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(".tmp")
+    with temporary.open("wb") as handle:
+        torch.save(payload, handle)
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(temporary, path)
+
+
+def _model(profile: str, values: dict, device, progress=None):
     from nanopipe.core import _prepare_loader
     from nanopipe.source import ensure_source
     ensure_source()
@@ -96,7 +100,7 @@ def _model(profile: str, values: dict, device):
     from nanochat.tokenizer import get_tokenizer
     _prepare_loader(profile)
     path = checkpoint_dir("pretrain", profile)
-    if path.is_dir() and list(path.glob("model_*.pt")):
+    if progress is None and path.is_dir() and list(path.glob("model_*.pt")):
         return load_checkpoint("pretrain", profile, device)
     tokenizer = get_tokenizer()
     depth = int(values["DEPTH"])
@@ -108,11 +112,13 @@ def _model(profile: str, values: dict, device):
                        vocab_size=tokenizer.get_vocab_size(), n_layer=depth,
                        n_head=heads, n_kv_head=heads, n_embd=width,
                        window_pattern="L")
+    if progress is not None:
+        config = GPTConfig(**progress["meta"]["model_config"])
     with torch.device("meta"):
         model = GPT(config)
     model.to_empty(device=device)
     model.init_weights()
-    return model, tokenizer, {"model_config": asdict(config)}
+    return model, tokenizer, progress["meta"] if progress else {"model_config": asdict(config)}
 
 
 def train(profile: str, seed: int | None = None) -> dict:
@@ -125,7 +131,16 @@ def train(profile: str, seed: int | None = None) -> dict:
     torch.manual_seed(seed)
     if device.type == "cuda":
         torch.cuda.reset_peak_memory_stats()
-    model, tokenizer, meta = _model(profile, values, device)
+    fingerprint = _fingerprint(profile, values, seed)
+    progress_path = checkpoint_dir("pretrain", profile) / "training.pt"
+    progress = None
+    if progress_path.is_file():
+        progress = torch.load(progress_path, map_location="cpu", weights_only=False)
+        if progress["fingerprint"] != fingerprint:
+            raise UsageError("pretrain: checkpoint inputs changed; use a fresh run directory")
+    model, tokenizer, meta = _model(profile, values, device, progress)
+    if progress:
+        model.load_state_dict(progress["model"])
     model.train()
     seq_len = min(int(values["SEQ_LEN"]), model.config.sequence_len)
     batch_size = int(values.get("PRETRAIN_MICRO_BATCH", values["BATCH_SIZE"]))
@@ -133,7 +148,10 @@ def train(profile: str, seed: int | None = None) -> dict:
     warmup = int(values.get("PRETRAIN_WARMUP_STEPS", max(1, steps // 10)))
     if min(seq_len, batch_size, steps, warmup) < 1:
         raise UsageError("pretrain: sequence, batch, steps and warmup must be positive")
-    tokens = _tokens(profile, tokenizer, seq_len, batch_size, device)
+    every = int(values.get("PRETRAIN_CKPT_EVERY", "1000"))
+    if every < 1:
+        raise UsageError("pretrain: checkpoint interval must be positive")
+    tokens = _tokens(profile, tokenizer, progress["data"] if progress else None)
     matrix = [p for p in model.transformer.h.parameters() if p.ndim == 2]
     matrix_ids = {id(p) for p in matrix}
     other = [p for p in model.parameters() if id(p) not in matrix_ids]
@@ -143,16 +161,28 @@ def train(profile: str, seed: int | None = None) -> dict:
     adamw_lr = float(values.get("PRETRAIN_ADAMW_LR", "0.003"))
     muon = Muon(matrix, lr=muon_lr)
     adamw = torch.optim.AdamW(other, lr=adamw_lr, weight_decay=0.01)
+    start_step = 0
+    if progress:
+        muon.load_state_dict(progress["muon"])
+        adamw.load_state_dict(progress["adamw"])
+        start_step = progress["step"]
+        torch.set_rng_state(progress["rng"])
+        if device.type == "cuda":
+            torch.cuda.set_rng_state_all(progress["cuda_rng"])
     started = time.perf_counter()
     with stage_run("pretrain", profile, seed, input_path, device.type) as metrics:
-        probe_x, probe_y = _batch(tokens, seq_len, batch_size, 0)
+        probe_x, probe_y = _tokens(profile, tokenizer).batch(seq_len, batch_size, device)
         with torch.no_grad():
             initial_loss = float(model(probe_x, probe_y))
-        for step in range(steps):
+        if progress:
+            initial_loss = progress["initial_loss"]
+        loss = torch.tensor(progress["loss"] if progress else initial_loss)
+        elapsed_before = progress["elapsed"] if progress else 0.0
+        for step in range(start_step, steps):
             multiplier = warmup_stable_multiplier(step, warmup)
             muon.param_groups[0]["lr"] = muon_lr * multiplier
             adamw.param_groups[0]["lr"] = adamw_lr * multiplier
-            x, y = _batch(tokens, seq_len, batch_size, step)
+            x, y = tokens.batch(seq_len, batch_size, device)
             muon.zero_grad(set_to_none=True)
             adamw.zero_grad(set_to_none=True)
             loss = model(x, y)
@@ -162,21 +192,33 @@ def train(profile: str, seed: int | None = None) -> dict:
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             muon.step()
             adamw.step()
+            if (step + 1) % every == 0 or step + 1 == steps:
+                _save_progress(progress_path, {
+                    "fingerprint": fingerprint, "model": model.state_dict(), "meta": meta,
+                    "muon": muon.state_dict(), "adamw": adamw.state_dict(),
+                    "step": step + 1, "data": tokens.state_dict(),
+                    "rng": torch.get_rng_state(),
+                    "cuda_rng": torch.cuda.get_rng_state_all() if device.type == "cuda" else [],
+                    "initial_loss": initial_loss, "loss": float(loss.detach()),
+                    "elapsed": elapsed_before + time.perf_counter() - started,
+                })
         if device.type == "cuda":
             torch.cuda.synchronize()
         with torch.no_grad():
             final_loss = float(model(probe_x, probe_y))
-        elapsed = time.perf_counter() - started
-        meta = dict(meta, pretrain_step=steps, schedule_phase="stable_end")
+        elapsed = elapsed_before + time.perf_counter() - started
+        meta = dict(meta, pretrain_step=steps, schedule_phase="stable_end", epochs=tokens.texts.epochs)
         save_checkpoint("pretrain", profile, model, meta)
         metrics.update({"initial_loss": initial_loss, "final_loss": final_loss,
-                        "train_loss": float(loss), "steps": steps,
+                        "train_loss": float(loss.detach()), "steps": steps,
                         "tokens": steps * batch_size * seq_len,
                         "tokens_per_s": steps * batch_size * seq_len / max(elapsed, 1e-9),
                         "warmup_steps": warmup, "stable_steps": max(0, steps - warmup),
                         "schedule_phase": "stable_end", "optimizer": "Muon+AdamW",
                         "attention": "SDPA", "dtype": str(compute_dtype(device)).removeprefix("torch."),
                         "modded_nanogpt_tricks": 0})
+        if profile != "tiny":
+            metrics["epochs"] = tokens.texts.epochs
     return metrics
 
 
