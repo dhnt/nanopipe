@@ -1,0 +1,138 @@
+{
+  "conform_version": "0.1.1",
+  "contract_sha256": "b5a49acb43e89d470c1f9e9ab5e624952734ee7fdd30b21d9724d86d94a9863e",
+  "candidate": {
+    "name": "nanopipe",
+    "digest": "sha256:8407b3a6f749028b6e34b6dfc92aaac9f76ded30a9fbf46ebc55a0cdfad69ef3"
+  },
+  "reference": {
+    "name": "nanopipe",
+    "digest": "sha256:8407b3a6f749028b6e34b6dfc92aaac9f76ded30a9fbf46ebc55a0cdfad69ef3"
+  },
+  "environment": {
+    "os": "darwin",
+    "arch": "arm64",
+    "go_version": "go1.27.4",
+    "shell": "sh"
+  },
+  "baseline": {
+    "runs": 3,
+    "noisy": [],
+    "reference_runs": [
+      {
+        "E-01": "PASS",
+        "E-02": "PASS",
+        "E-03": "PASS",
+        "E-04": "PASS",
+        "E-05": "PASS",
+        "E-06": "PASS",
+        "E-07": "PASS",
+        "E-08": "PASS",
+        "E-09": "PASS",
+        "E-10": "PASS"
+      },
+      {
+        "E-01": "PASS",
+        "E-02": "PASS",
+        "E-03": "PASS",
+        "E-04": "PASS",
+        "E-05": "PASS",
+        "E-06": "PASS",
+        "E-07": "PASS",
+        "E-08": "PASS",
+        "E-09": "PASS",
+        "E-10": "PASS"
+      },
+      {
+        "E-01": "PASS",
+        "E-02": "PASS",
+        "E-03": "PASS",
+        "E-04": "PASS",
+        "E-05": "PASS",
+        "E-06": "PASS",
+        "E-07": "PASS",
+        "E-08": "PASS",
+        "E-09": "PASS",
+        "E-10": "PASS"
+      }
+    ]
+  },
+  "layers": {
+    "cli": "PASS"
+  },
+  "verdict": "PASS",
+  "results": [
+    {
+      "layer": "cli",
+      "name": "E-01",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "E-02",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "E-03",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "E-04",
+      "status": "PASS",
+      "detail": "ok (exit matched; plain text open)",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "E-05",
+      "status": "PASS",
+      "detail": "ok (exit matched; plain text open)",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "E-06",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "E-07",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "E-08",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "E-09",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "E-10",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    }
+  ],
+  "timestamp": "2026-11-29T11:17:12Z",
+  "seal": "edb634553d60ec6822175554c960204c7a7f5329f34fe239a334767499677620"
+}

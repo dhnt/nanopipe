@@ -1,0 +1,12 @@
+KILLED cli E-01/output
+KILLED cli E-02/output
+KILLED cli E-03/output
+KILLED cli E-04/exit
+KILLED cli E-06/output
+KILLED cli E-07/output
+KILLED cli E-08/output
+KILLED cli E-09/output
+KILLED cli E-10/key/stage
+KILLED cli E-10/key/input
+shard 0/2 of 20 mutants
+strength 10/10

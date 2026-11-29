@@ -1,0 +1,2 @@
+This file stands for a wrong RUN_DIR argument: `nanopipe eval` takes a run
+directory (a folder that holds ckpt/model_*.pt), and a plain file is refused.

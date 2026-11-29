@@ -1,0 +1,76 @@
+# pipeline feature list (shapeware v0.1). Ids are stable across versions.
+# effort is relative size in Fibonacci points (1, 2, 3, 5, 8, 13 = split it).
+- id: stage-table
+  effort: 2
+  status: verified
+  intent: List the thirteen pipeline stages in order, as text and as one closed JSON object with each stage's number, name, input stage, outputs and requirements.
+  acceptance:
+    - P-01 lists the thirteen stages as `NN name` lines.
+    - P-02 gives the whole stage table as a closed JSON object.
+- id: status
+  effort: 2
+  status: verified
+  intent: Report, per stage and profile, whether the stage's run directory holds DONE, as text and as one closed JSON object.
+  acceptance:
+    - P-04 reports every stage pending on an empty home, with the profile defaulting to tiny.
+    - P-15 reports every stage DONE after the fixture.
+    - P-26 gives the closed status object after a partial chain (stages 01 to 04 done).
+- id: usage-errors
+  effort: 1
+  status: verified
+  intent: Refuse an unknown profile or an unknown stage with one `nanopipe:` line on standard error and exit 2.
+  acceptance:
+    - P-05 and P-08 refuse the unknown profile `nope` on status and on run.
+    - P-07 refuses the unknown stage `nope`.
+- id: fixture
+  effort: 3
+  status: verified
+  intent: Create tiny data, a tokenizer and a starting checkpoint for every stage, on the tiny profile only, so one stage can run without the stages before it.
+  acceptance:
+    - P-06 refuses the fixture for the profile `smoke`.
+    - P-14 creates the fixture and P-15 shows every stage DONE.
+    - P-16 seeds a real chain from the fixture with examples/seed-tiny.sh.
+- id: run-stage
+  effort: 5
+  status: verified
+  intent: Run one stage through its stage file with a profile and an optional seed, leaving metrics.json with the eleven shared keys, log.txt, the checkpoint pair and DONE written last.
+  acceptance:
+    - P-18 runs pretrain on the tiny profile with `--seed 7`.
+    - P-19 and P-20 list the run directory and the checkpoint pair.
+    - P-21 checks the eleven metrics.json keys and P-22 the recorded stage, profile, seed and device.
+    - P-23 checks that DONE holds `ok`.
+- id: order-rules
+  effort: 3
+  status: verified
+  intent: Refuse a stage whose input is missing (exit 2, nothing marked done) and accept it once the stage before it has succeeded.
+  acceptance:
+    - P-09, P-10 and P-12 refuse tokenizer, pretrain and data on an empty home.
+    - P-11 refuses midtrain without the pretrain DONE, and P-25 runs it after pretrain succeeded.
+    - P-24 refuses longctx while midtrain has not run.
+    - P-13 shows no stage done after the refusals.
+- id: dag-chain
+  effort: 3
+  status: verified
+  intent: Chain the stages in a dag file so that a target runs its requirements first, in order.
+  acceptance:
+    - P-17 runs the `tokenizer` target, which runs `data` and then `tokenizer`.
+    - P-27 lists `source` and one target per stage with their requirement lists.
+- id: source-pin
+  effort: 2
+  status: verified
+  intent: Check that the nanochat source the stages import is at the pinned commit, and fetch it when it is missing.
+  acceptance:
+    - P-03 exits 0 without output when the pinned source is present.
+- id: env-overrides
+  effort: 2
+  status: tbd
+  intent: Let an environment variable override a profile key of the same name or any stage-prefixed key for one run. Implemented in the reference; no assertion covers it yet.
+  acceptance:
+    - SEED=9 nanopipe run pretrain --profile tiny, then metrics.json `seed` => 9
+    - PRETRAIN_STEPS=3 nanopipe run pretrain --profile tiny, then metrics.json `metrics.steps` => 3
+- id: side-stage-status
+  effort: 2
+  status: tbd
+  intent: Show the side stage trajectories (05a) in `stages` and `status`, which today list only the thirteen numbered stages although `run trajectories` works.
+  acceptance:
+    - nanopipe status --profile tiny => a line for 05a trajectories with DONE or pending

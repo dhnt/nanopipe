@@ -1,0 +1,50 @@
+# eval feature list (shapeware v0.1). Ids are stable across versions.
+# effort is relative size in Fibonacci points (1, 2, 3, 5, 8, 13 = split it).
+- id: stage-form
+  effort: 3
+  status: verified
+  intent: Evaluate the profile's pretrain run (or the run named by NANOPIPE_EVAL_RUN) as pipeline stage 00, with an optional seed, printing nothing on standard output.
+  acceptance:
+    - E-01 refuses on an empty home, naming the missing pretrain run.
+    - E-05 evaluates the fixture's pretrain run with `--seed 7` and exits 0.
+    - E-08 shows the recorded stage, profile, seed, device and input.
+- id: command-form
+  effort: 2
+  status: verified
+  intent: Evaluate any checkpoint run directory given as an argument and print the record as one JSON object.
+  acceptance:
+    - E-10 evaluates the 06-sft run directory and prints the record with that input.
+- id: refuse-no-checkpoint
+  effort: 1
+  status: verified
+  intent: Refuse a path that is not a directory, and a directory that holds no checkpoint, with one `nanopipe:` line and exit 2.
+  acceptance:
+    - E-02 refuses examples/not-a-run-dir.txt, a plain file.
+    - E-03 refuses the folder `examples`, a directory without a checkpoint.
+- id: record-key-set
+  effort: 3
+  status: verified
+  intent: Write metrics.json with exactly the eleven shared keys and exactly the twenty eval metric keys, whatever suites ran.
+  acceptance:
+    - E-07 lists both key sets.
+    - E-08 shows the tiny profile's split, token limit and task counts, and the skipped general suite.
+- id: run-artifacts
+  effort: 1
+  status: verified
+  intent: Leave DONE (written last, holding `ok`), log.txt and metrics.json in the eval run directory, and no checkpoint.
+  acceptance:
+    - E-06 lists the three files.
+    - E-09 checks that DONE holds `ok`.
+- id: general-suites
+  effort: 5
+  status: tbd
+  intent: Run the general benchmarks core, gsm8k, humaneval and mbpp when EVAL_GENERAL names them, and record a suite that cannot run as skipped with its reason. Implemented in the reference; they need downloaded data, so no assertion on the tiny profile covers them.
+  acceptance:
+    - EVAL_GENERAL=bogus nanopipe eval RUN_DIR --json => ERROR 2 nanopipe: eval: unknown EVAL_GENERAL suites
+    - EVAL_GENERAL=gsm8k EVAL_GENERAL_LIMIT=2 nanopipe eval RUN_DIR --json, with the data cached => `gsm8k_n` is 2 and `gsm8k_score` is a number
+- id: todo-suite
+  effort: 5
+  status: tbd
+  intent: Judge the todo and sprint workflow tasks by running each answer in a throwaway HOME and reading the resulting store. Implemented in the reference, but the suite is skipped on the certification venue (KI-1), so no assertion covers it.
+  acceptance:
+    - nanopipe eval RUN_DIR --json on a venue where the todo preflight passes => `todo_n` is 3 and `skipped` has no `todo` entry

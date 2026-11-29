@@ -1,0 +1,18 @@
+# shapeware/apps: what this repository expects to be lifted, one app per line:
+#   <app> <surfaces> <note...>
+# Read by `bashy --bashsharp shapeware/index.bsh coverage`.
+pipeline      pipeline      the dag chain and the nanopipe CLI (stages, run, status, fixture, refusal and order rules)
+eval          eval          stage 00: benchmarks and held-out domain suites on any checkpoint
+data          data          stage 01: data mix, dedup, decontamination
+tokenizer     tokenizer     stage 02: BPE tokenizer
+pretrain      pretrain      stage 03: pretraining
+midtrain      midtrain      stage 04: mid-training anneal
+longctx       longctx       stage 05: long-context curriculum
+trajectories  trajectories  stage 05a: teacher trajectories (side stage)
+sft           sft           stage 06: supervised fine-tuning
+rm            rm            stage 07: Bradley-Terry reward model
+dpo           dpo           stage 08: DPO on preference pairs
+rlvr          rlvr          stage 09: RL with verifiable rewards
+agent-rl      agent-rl      stage 10: agentic RL in the sandbox
+distill       distill       stage 11: distill and merge
+release       release       stage 12: safety set, export, serve and stop

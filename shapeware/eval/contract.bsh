@@ -1,0 +1,4 @@
+# Shaping contract: the effect cap for this surface's lifecycle and checks.
+# Stages read and write under NANOPIPE_HOME and run python and bashy (exec);
+# only the source and build steps fetch (net): the pinned nanochat source and wheels.
+@effects("read,write,exec,net")
