@@ -3,11 +3,13 @@ id: 143605b01777
 kind: feature
 title: 'S10: Stage 09: RL with verifiable rewards (GRPO + DAPO fixes)'
 seq: 13
-status: todo
+status: assigned
 priority: p2
 labels:
     - nanopipe
 created: 2026-11-29T04:21:44.993393Z
+weave: 11
+assignee: codex-gpt6-astra
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
 sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'

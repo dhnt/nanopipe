@@ -3,11 +3,13 @@ id: d7369c5f090e
 kind: feature
 title: 'S7: Stage 06: supervised fine-tuning (instruct, reasoning, tool trajectories)'
 seq: 10
-status: todo
+status: assigned
 priority: p2
 labels:
     - nanopipe
 created: 2026-11-29T04:21:43.245662Z
+weave: 8
+assignee: codex-gpt5.6-sol
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
 sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'

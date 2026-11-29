@@ -3,11 +3,13 @@ id: fde52b1cc75a
 kind: feature
 title: 'S12: Stages 11-12: distill/merge, safety set, GGUF export, local serving'
 seq: 15
-status: todo
+status: assigned
 priority: p2
 labels:
     - nanopipe
 created: 2026-11-29T04:21:46.143431Z
+weave: 13
+assignee: muse-wonder
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
 sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'

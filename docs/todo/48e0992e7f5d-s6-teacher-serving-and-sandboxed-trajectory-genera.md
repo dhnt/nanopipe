@@ -3,11 +3,13 @@ id: 48e0992e7f5d
 kind: feature
 title: 'S6: Teacher serving and sandboxed trajectory generator'
 seq: 9
-status: todo
+status: assigned
 priority: p2
 labels:
     - nanopipe
 created: 2026-11-29T04:21:42.697279Z
+weave: 7
+assignee: claude-fable5.2
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
 sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'

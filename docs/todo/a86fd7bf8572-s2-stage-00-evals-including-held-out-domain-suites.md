@@ -3,11 +3,13 @@ id: a86fd7bf8572
 kind: feature
 title: 'S2: Stage 00: evals, including held-out domain suites'
 seq: 5
-status: todo
+status: assigned
 priority: p1
 labels:
     - nanopipe
 created: 2026-11-29T04:21:40.443075Z
+weave: 3
+assignee: claude-sonnet5.5
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
 sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'

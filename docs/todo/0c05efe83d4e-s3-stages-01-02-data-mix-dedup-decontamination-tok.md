@@ -3,11 +3,13 @@ id: 0c05efe83d4e
 kind: feature
 title: 'S3: Stages 01-02: data mix, dedup, decontamination, tokenizer'
 seq: 6
-status: todo
+status: assigned
 priority: p2
 labels:
     - nanopipe
 created: 2026-11-29T04:21:40.995971Z
+weave: 4
+assignee: codex-gpt6.2-astra
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
 sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
