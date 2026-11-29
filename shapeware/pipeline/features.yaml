@@ -64,7 +64,7 @@
 - id: env-overrides
   effort: 2
   status: tbd
-  intent: Let an environment variable override a profile key of the same name or any stage-prefixed key for one run. Implemented in the reference; no assertion covers it yet.
+  intent: Let an environment variable override a profile key of the same name or any stage-prefixed key for one run. Implemented in the reference and covered by `tests/test_overrides.py`; no contract assertion covers it, because the judge cannot mutate a command that starts with `KEY=value`.
   acceptance:
     - SEED=9 nanopipe run pretrain --profile tiny, then metrics.json `seed` => 9
     - PRETRAIN_STEPS=3 nanopipe run pretrain --profile tiny, then metrics.json `metrics.steps` => 3

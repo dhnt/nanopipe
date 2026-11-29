@@ -46,20 +46,26 @@ lives under `.nanopipe/` in the spec folder (gitignored).
 - `F-04`: checkpoint files, metrics, and `DONE` exist.
 - `F-05`: `run pretrain` without the tokenizer file exits 2.
 
+## Venue
+
+Smoke profile on the GPU host (`docs/report-phase1.md`, one clean run of the whole chain, 14.5 minutes): stage 03 pretrain took **26.9 s** on gpu (100 steps, loss 10.40 to 5.98, 7.6k tokens/s). These are smoke-scale observations, not a quality result; the contract itself is certified on the tiny CPU profile only.
+
 ## Known issues
 
-- KI-1 [open]
-  summary: the contract pins tiny-profile structure only; smoke-profile
-    values are unobserved while the GPU smoke run is still finishing.
-- KI-2 [open]
-  summary: the shapeware runbooks named by the lift story are absent from
-    this repo and machine, so the folder layout follows the story text
-    and the conform sources; the owner confirms the layout, especially
-    the contract.bsh effect-cap form.
-- KI-3 [open]
-  summary: cert uses the same binary as reference and candidate because
-    there is a single implementation; cross-implementation grading waits
-    for the shaping rounds.
+- KI-1 [closed 2026-11-29]
+  summary: the smoke run has run (`docs/report-phase1.md`); its per-stage
+    wall time is in the Venue section. The contract still pins tiny-profile
+    structure only, by design.
+- KI-2 [closed 2026-11-29]
+  summary: the runbooks ship with bashy (`bashy kb show shapeware-lift-app`);
+    they were not reachable from the repo checkout when the folder was
+    written (the repo's own kb has no such page), so the layout followed the
+    story text and the conform sources. The layout was accepted at owner
+    review gate 1.
+- KI-3 [open, note]
+  summary: cert still uses the same binary as reference and candidate
+    because there is a single implementation; cross-implementation grading
+    waits for a second implementation.
 
 ## Open questions
 

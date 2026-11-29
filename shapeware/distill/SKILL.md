@@ -18,6 +18,10 @@ Stage 11 compares a weight merge and sequence-level distillation, records their 
 
 From this folder, run `bashy dag -f dag.md source|build|test|install|run`. The implementation comes from the containing repository or a clone at the certified commit recorded in `.shapeware/impl`; subsequent steps use `${IMPL:-$(cat .shapeware/impl)}`. The reference uses `./nanopipe run distill --profile tiny` after `./nanopipe fixture --profile tiny`.
 
+## Venue
+
+Smoke profile on the GPU host (`docs/report-phase1.md`, one clean run of the whole chain, 14.5 minutes): stage 11 distill took **6.4 s** on gpu (merge beat sequence distillation on held-out loss). These are smoke-scale observations, not a quality result; the contract itself is certified on the tiny CPU profile only.
+
 ## Open questions for owner review
 
 - Should the contract require the distill checkpoint metadata schema beyond file presence?

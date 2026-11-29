@@ -49,6 +49,10 @@ a private fixture and start every trial from the same state. Gate reports
 are written to .shapeware/evidence/. Set CANDIDATE to a prepared launcher
 to certify a separate implementation.
 
+## Venue
+
+Smoke profile on the GPU host (`docs/report-phase1.md`, one clean run of the whole chain, 14.5 minutes): stage 10 agent-rl took **162.3 s** on gpu + sandbox (16 tasks, 24 eval episodes). These are smoke-scale observations, not a quality result; the contract itself is certified on the tiny CPU profile only.
+
 ## Open questions
 
 Which episode fields should downstream consumers rely on, and should local-backend use require explicit opt-in beyond selecting tiny?

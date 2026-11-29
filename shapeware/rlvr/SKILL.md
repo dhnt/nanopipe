@@ -47,6 +47,10 @@ a private fixture and start every trial from the same state. Gate reports
 are written to .shapeware/evidence/. Set CANDIDATE to a prepared launcher
 to certify a separate implementation.
 
+## Venue
+
+Smoke profile on the GPU host (`docs/report-phase1.md`, one clean run of the whole chain, 14.5 minutes): stage 09 rlvr took **184.6 s** on gpu + sandbox (1 update, then no prompt with a learning signal). These are smoke-scale observations, not a quality result; the contract itself is certified on the tiny CPU profile only.
+
 ## Open questions
 
 Should downstream consumers rely on the row schema of reward_curve.json?

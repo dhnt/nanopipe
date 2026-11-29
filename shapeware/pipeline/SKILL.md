@@ -58,10 +58,10 @@ Everything below describes operating **this reference build**. It is not a requi
 - Always set `NANOPIPE_HOME` to an absolute path (KI-3).
 - The dag chain is `dag.md` in the repository root and must be run from there: `bashy dag --list`, `bashy dag chain`, with `PROFILE=<name>` to pick a profile (default `tiny`).
 - A real chain on the tiny profile: `PIPELINE=minimal ./nanopipe chain --profile tiny` (or choose `chat`, `aligned`, `reasoning`, `full`). The repository's `tests/test_chain.py` exercises every rung.
-- Timings on the certification venue: one contract run about 10 seconds; the whole tiny chain about 50 seconds, of which `eval` is about 22.
+- Timings on the certification venue (tiny CPU profile): one contract run about 10 seconds; the whole tiny chain about 50 seconds, of which `eval` is about 22.
 
 ## Venue
-Certified on macOS (Darwin, arm64), CPU only, with bashy 5.3.0 dev build 345f01d, uv 0.10.7, Python 3.11.14, PyTorch 2.9.1 and jq 1.7.1. The network is needed only by `source` and `build` (the nanochat clone and the wheels). `jq`, `ls`, `grep` and `sh` are used by the contract to read what a step wrote; they are not part of the surface. No GPU, no `smoke`, `pass1` or `target` profile was used.
+Certified on macOS (Darwin, arm64), CPU only, with bashy 5.3.0 dev build 345f01d, uv 0.10.7, Python 3.11.14, PyTorch 2.9.1 and jq 1.7.1. The network is needed only by `source` and `build` (the nanochat clone and the wheels). `jq`, `ls`, `grep` and `sh` are used by the contract to read what a step wrote; they are not part of the surface. No GPU, no `smoke`, `pass1` or `target` profile was used for certification. Smoke profile on the GPU host (`docs/report-phase1.md`): the whole thirteen-stage chain ran in about 870 s (14.5 minutes), per-stage times in each stage's Venue section.
 
 ## Open questions (for the owner review, L1)
 1. **The repository URL.** The folder cannot name a public URL for the implementation: this checkout has no remote. The `source` step needs `NANOPIPE_REPO` when the folder stands alone. Which URL should `metadata.implementation` and the step pin? The standalone proof (runbook step 13) was not run for the same reason.

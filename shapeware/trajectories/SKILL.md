@@ -43,6 +43,10 @@ model service or large model download. `IMPL` identifies the implementation root
 The effect cap covers local reads, writes and execution. Source acquisition is
 a separate lifecycle operation with declared net effect; it is not part of tests.
 
+## Venue
+
+Smoke profile on the GPU host (`docs/report-phase1.md`, one clean run of the whole chain, 14.5 minutes): stage 05a trajectories took **68.2 s** on cpu + sandbox (22 teacher episodes, 9 passed, 3 ranked pairs). These are smoke-scale observations, not a quality result; the contract itself is certified on the tiny CPU profile only.
+
 ## Known issues
 
 None observed in the certified tiny scope. Exact coverage and omissions are in

@@ -47,6 +47,10 @@ a private fixture and start every trial from the same state. Gate reports
 are written to .shapeware/evidence/. Set CANDIDATE to a prepared launcher
 to certify a separate implementation.
 
+## Venue
+
+Smoke profile on the GPU host (`docs/report-phase1.md`, one clean run of the whole chain, 14.5 minutes): stage 08 dpo took **0.1 s** on gpu (2 pairs, loss 0.69 to about 0). These are smoke-scale observations, not a quality result; the contract itself is certified on the tiny CPU profile only.
+
 ## Open questions
 
 Should a fixture run that only has degenerate self-pairs continue to publish a completed checkpoint?
