@@ -3,12 +3,14 @@ id: 2ce386d2a1d4
 kind: task
 title: 'P1: Pass-1 run on AWS g6e (Bash# runner, USD 40 stop) + report'
 seq: 29
-status: todo
+status: assigned
 priority: p1
 labels:
     - nanopipe
     - cloud
 created: 2026-11-29T17:31:31.865133Z
+weave: 27
+assignee: claude-fable5.2
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
 sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'

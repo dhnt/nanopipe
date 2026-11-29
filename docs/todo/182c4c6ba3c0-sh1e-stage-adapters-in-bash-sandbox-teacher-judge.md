@@ -3,12 +3,14 @@ id: 182c4c6ba3c0
 kind: refactor
 title: 'SH1e: Stage adapters in Bash# (sandbox, teacher, judge, container calls)'
 seq: 27
-status: todo
+status: assigned
 priority: p2
 labels:
     - nanopipe
     - shapeware
 created: 2026-11-29T15:25:12.77032Z
+weave: 26
+assignee: codex-gpt6-astra
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
 sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'

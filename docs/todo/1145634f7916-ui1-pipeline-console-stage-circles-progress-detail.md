@@ -3,12 +3,14 @@ id: 1145634f7916
 kind: feature
 title: 'UI1: Pipeline console: stage circles, progress, details (one-way CLI parity)'
 seq: 28
-status: todo
+status: assigned
 priority: p2
 labels:
     - nanopipe
     - ui
 created: 2026-11-29T15:48:49.576506Z
+weave: 25
+assignee: codex-gpt6-sol
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
 sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
