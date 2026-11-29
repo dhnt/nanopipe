@@ -48,8 +48,8 @@ def eval_loss(model, tokenizer, texts, seq_len: int) -> float:
             if len(ids) < 4:
                 continue
             ids = ids[: seq_len + 1]
-            x = torch.tensor([ids[:-1]])
-            y = torch.tensor([ids[1:]])
+            x = torch.tensor([ids[:-1]], device=model.get_device())
+            y = torch.tensor([ids[1:]], device=model.get_device())
             losses.append(float(model(x, targets=y)))
     if not losses:
         raise ValueError("no held-out text long enough to score")
@@ -107,8 +107,8 @@ def distill_student(student, teacher, tokenizer, texts, seq_len: int, steps: int
     for _ in range(max(1, steps)):
         idx = int(torch.randint(len(sequences), (1,), generator=generator))
         ids = sequences[idx]
-        x = torch.tensor([ids[:-1]])
-        y = torch.tensor([ids[1:]])
+        x = torch.tensor([ids[:-1]], device=student.get_device())
+        y = torch.tensor([ids[1:]], device=student.get_device())
         loss = student(x, targets=y)
         opt.zero_grad()
         loss.backward()

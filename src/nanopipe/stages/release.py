@@ -189,7 +189,8 @@ def run_release(profile: str, seed: int | None = None) -> int:
             sft_loss = 0.0
             for step in range(max(1, steps) * 2):
                 ids = examples[step % len(examples)]
-                loss = model(torch.tensor([ids[:-1]]), targets=torch.tensor([ids[1:]]))
+                dev = model.get_device()
+                loss = model(torch.tensor([ids[:-1]], device=dev), targets=torch.tensor([ids[1:]], device=dev))
                 opt.zero_grad()
                 loss.backward()
                 opt.step()
