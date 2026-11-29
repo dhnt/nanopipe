@@ -1,0 +1,258 @@
+{
+  "heldout_prompt_sha256": [
+    "0673c707a8a783e3f0f8ca157e1f48123395920b51ae911fd74857c224fad150",
+    "0730d0654d13466de34b741a3b8bd612f965ca3ef70f30ea7292c8ab82be0f54",
+    "0d7e591e7afbd32cc6bdece2afbe9bdf59e94b61a48c2d4fbb564ecf86e47df7",
+    "17a733236fd46d2d20460538bf7ca70fd37a8f134158c917134f0f476c9ac624",
+    "1affd0ff951565dff39fc5764c5bbb1559085e511f1988bd1da45998b0dd629c",
+    "22972393d4e97c45b6dfcf3d24abe8d9421d352ee71a27fcc4c44176523c4cd0",
+    "540eee344f48cf811f2ed945e1ac9cf65303e063e5abc8ab7d155aa8d6c0f131",
+    "62c8dab1aafaa3e7eb8463f7517371560b1f8d8897be9f223d43be0926e99697",
+    "6edde5a519d230b896d67df0ee202a12df7928014a4ea4ceff95462794b87898",
+    "774192405eb69665469c458c445cefe5365963c9d17be55000d2a165f56267c4",
+    "b6ed9046074b72dcd69076ba0bb2e442a7fcc1863f3e7b0d9b07afcaf9efc0cd",
+    "de9e32f9373229bc80d03298fa9a6add5479eb3f5062503d30fb85f44e83009c",
+    "e36fa6131551d22d5a12501d941cfc88919ec2279adcede07a4d67ee1e591307",
+    "e3f9b2a745bb2c82f41ec69d3820f5cc1f90a80108b3565f430e1a06ab51e878",
+    "e46da8f7193ccd9b3804648a3295f32f57b40e49dd9f1d2d3c0e3ac70aeb0511"
+  ],
+  "heldout_sha256": "33391f3bba061e2bb008371ea98b563e22fcf3f5085b937bcddd7d4ea3ffda11",
+  "normalization": "lowercase, collapse whitespace, strip",
+  "sets": {
+    "bash": {
+      "counts": {
+        "heldout": 6,
+        "train": 8
+      },
+      "file": "bash.jsonl",
+      "file_sha256": "088b87598127ecc4631dd7d951d30881cab267fdd88110009ae297d98c7d2e10",
+      "tasks": [
+        {
+          "id": "bash-01",
+          "prompt_sha256": "588b93838df9f00f9f6a1a18ce5e52ad6cc1b0ba2ee0382962fb71ee79d7ced2",
+          "solution_sha256": "ad57a5c6d492ecddc96204441993ce0623abd115fde244992bebc6714a3ab9f2",
+          "split": "train"
+        },
+        {
+          "id": "bash-02",
+          "prompt_sha256": "f629415dc5c7860e2a472cc192745db6957062dd84c448a5e012ab8a4a41c10e",
+          "solution_sha256": "c8f6f388c73fd572b5274e8f9d7af8af09833e7c7bee17aea9644e34e80918d7",
+          "split": "train"
+        },
+        {
+          "id": "bash-03",
+          "prompt_sha256": "9adc10303fe3983237eec1eb42ebb371ff2a4225ee5cf4b9d00665644537a6ce",
+          "solution_sha256": "9a71369e400e0f3fb27fc43afeba951673caed27636fe56cce227ece031d142a",
+          "split": "train"
+        },
+        {
+          "id": "bash-04",
+          "prompt_sha256": "49148bb7db2e3454d0f079a3371716228c2fa801849122c9b66e5c75fd3a1b2a",
+          "solution_sha256": "66eb879a51914ce9169575e03b23e334d9908ee83aa813e1539034128bfa86fe",
+          "split": "train"
+        },
+        {
+          "id": "bash-05",
+          "prompt_sha256": "b1af6a4858fc82d2def044410881453a235cf8fe07a9f02f3c68609afbe9b202",
+          "solution_sha256": "9f9aeaa3f2bedc71e6c21b398868e2edf2c2d65008c79039ff649e4cfcd359df",
+          "split": "train"
+        },
+        {
+          "id": "bash-06",
+          "prompt_sha256": "3627a7edb57482dd6baf50ddd92a243e28081325f3c6e3ae8c374f77c94483e8",
+          "solution_sha256": "3307b5ae5b130667a6aa4188a2770a98b732871a8720fb9752b25aa43d41920f",
+          "split": "train"
+        },
+        {
+          "id": "bash-07",
+          "prompt_sha256": "4fb60a3ea1066f45e9142223167dcd5a806ad92be6cb898eac9d2835be551f06",
+          "solution_sha256": "774b57634a5a1fdbbe6ceb7593fb145b811a6cbebc74648d43a363cd8816b991",
+          "split": "train"
+        },
+        {
+          "id": "bash-08",
+          "prompt_sha256": "3ba4f23bcb974cfaa0f4c36146dd6ea18ee6a1105d89f32c06ee7422d109f9da",
+          "solution_sha256": "d86408a550b83ce8833be63c00f5c2b62b656490d4d5963bb8efd7685f1208b4",
+          "split": "train"
+        },
+        {
+          "id": "bash-09",
+          "prompt_sha256": "0d7e591e7afbd32cc6bdece2afbe9bdf59e94b61a48c2d4fbb564ecf86e47df7",
+          "solution_sha256": "8379561af83b6857461a13b3853b033a4344cd0e58413f09096455947ac97533",
+          "split": "heldout"
+        },
+        {
+          "id": "bash-10",
+          "prompt_sha256": "62c8dab1aafaa3e7eb8463f7517371560b1f8d8897be9f223d43be0926e99697",
+          "solution_sha256": "7b4b291a8d9418bc2db7e914c9453fb874410967c69b8da9fb0993fbcea407cb",
+          "split": "heldout"
+        },
+        {
+          "id": "bash-11",
+          "prompt_sha256": "e46da8f7193ccd9b3804648a3295f32f57b40e49dd9f1d2d3c0e3ac70aeb0511",
+          "solution_sha256": "246609e8e2e5646bc86dadf1bb2346d0c873ce2e036cf78b888a5f01044cd0eb",
+          "split": "heldout"
+        },
+        {
+          "id": "bash-12",
+          "prompt_sha256": "1affd0ff951565dff39fc5764c5bbb1559085e511f1988bd1da45998b0dd629c",
+          "solution_sha256": "aef2abb5b3afd9fd7cb8dc0b70b492620df45fd9a8266bc476a311aac335c145",
+          "split": "heldout"
+        },
+        {
+          "id": "bash-13",
+          "prompt_sha256": "e3f9b2a745bb2c82f41ec69d3820f5cc1f90a80108b3565f430e1a06ab51e878",
+          "solution_sha256": "9cc79697aa8e2540cd0d1db6b1773fd75068aaef4b33ffb29c4d6e4cf3f65bd4",
+          "split": "heldout"
+        },
+        {
+          "id": "bash-14",
+          "prompt_sha256": "6edde5a519d230b896d67df0ee202a12df7928014a4ea4ceff95462794b87898",
+          "solution_sha256": "a019726365970c28dbe14f1218610cf93ebec9857806aadf86439d66f5500b8b",
+          "split": "heldout"
+        }
+      ]
+    },
+    "bashsharp": {
+      "counts": {
+        "heldout": 5,
+        "train": 6
+      },
+      "file": "bashsharp.jsonl",
+      "file_sha256": "e80e4307a036265ad595744fc882186258ff991ba34c2bdd3b12e5e89b33b306",
+      "tasks": [
+        {
+          "id": "bashsharp-01",
+          "prompt_sha256": "f01dd24eabaa80d8bb355ddab8f79a8e27b14034cdf93be93f50673e5db82285",
+          "solution_sha256": "d34a0be71f149783c0504da61e4a5b82363912360aa179a05eb0bac00b533091",
+          "split": "train"
+        },
+        {
+          "id": "bashsharp-02",
+          "prompt_sha256": "f78e5167f86e54562a507046ec38e9b217fbd857e9e1370e5fc2260114d9107e",
+          "solution_sha256": "9a9ba8c597c526ec76f1a2195884758f7ac220caa7f3909cfc2f8ed70af9f870",
+          "split": "train"
+        },
+        {
+          "id": "bashsharp-03",
+          "prompt_sha256": "cae5b990a99362d71615b6a0ae9a0289c41565ff3e304c6b3803abe6c3b0a5fc",
+          "solution_sha256": "1b399361c2b9b13b15e3ad5474b9dbb935e98266a3c11116dff2963e9843bd5a",
+          "split": "train"
+        },
+        {
+          "id": "bashsharp-04",
+          "prompt_sha256": "bce21780ea223d9033622fed1a6e960c58fad5efb940141bc0110e4d1f596f2e",
+          "solution_sha256": "0ef82f08ec1480296cb9c7d65e54910820ab279e27bfb6f5f726f2f18b27dd2b",
+          "split": "train"
+        },
+        {
+          "id": "bashsharp-05",
+          "prompt_sha256": "a41b2ad2323dde1c2dca7f8c3249ca552994788a5df7da4541707fdb34b57c27",
+          "solution_sha256": "849f453b5eea8592621506e90007b25e1bef2b61e795cbfe34d678e8f3ac0f54",
+          "split": "train"
+        },
+        {
+          "id": "bashsharp-06",
+          "prompt_sha256": "21e9660aada190b9e716082b1750f59b340acc3cab40e60f464c33c24d394c14",
+          "solution_sha256": "eb42e2ddca85158e1be29476743e3a626a9ec6973bd59637692da13994c85223",
+          "split": "train"
+        },
+        {
+          "id": "bashsharp-07",
+          "prompt_sha256": "0730d0654d13466de34b741a3b8bd612f965ca3ef70f30ea7292c8ab82be0f54",
+          "solution_sha256": "c4201875df3c8680f76be18aa068e7bc3895e2189e844d4d56308bb3f32ed492",
+          "split": "heldout"
+        },
+        {
+          "id": "bashsharp-08",
+          "prompt_sha256": "0673c707a8a783e3f0f8ca157e1f48123395920b51ae911fd74857c224fad150",
+          "solution_sha256": "d7b3325dc1d44413d11d1ceeff4fb59e332d667fc47c48c0541b96f2f5335ccd",
+          "split": "heldout"
+        },
+        {
+          "id": "bashsharp-09",
+          "prompt_sha256": "b6ed9046074b72dcd69076ba0bb2e442a7fcc1863f3e7b0d9b07afcaf9efc0cd",
+          "solution_sha256": "51d3274c4132cd699454127f2bec1c95840817de9fa2923d6ad1d726b10240cf",
+          "split": "heldout"
+        },
+        {
+          "id": "bashsharp-10",
+          "prompt_sha256": "e36fa6131551d22d5a12501d941cfc88919ec2279adcede07a4d67ee1e591307",
+          "solution_sha256": "a2e8712172f76c3962c1ba456f445a3e3096783707faf83e9620d5e97d5c1a6f",
+          "split": "heldout"
+        },
+        {
+          "id": "bashsharp-11",
+          "prompt_sha256": "17a733236fd46d2d20460538bf7ca70fd37a8f134158c917134f0f476c9ac624",
+          "solution_sha256": "6465886736e28885291f7d1615c6fbacc89a7522e7d4a5b47dadbfd0ae99c27c",
+          "split": "heldout"
+        }
+      ]
+    },
+    "todo": {
+      "counts": {
+        "heldout": 4,
+        "train": 5
+      },
+      "file": "todo.jsonl",
+      "file_sha256": "a2506d33743379855ffbcf7619403b05379c903bd1b5cb98b57f553c89999b7e",
+      "tasks": [
+        {
+          "id": "todo-01",
+          "prompt_sha256": "21dd125981ba4406dd3c197bdf3cee92d279eb19dae8eca65597593eca46274d",
+          "solution_sha256": "e4197c67d3c5f8cc039c03169099e5c59ebcb6bf0f5cec32478ac7e7f0d972c5",
+          "split": "train"
+        },
+        {
+          "id": "todo-02",
+          "prompt_sha256": "bb18ffe29e70ab43605f5c8a3957783b20672e22f566ddc62d0deeae936b8444",
+          "solution_sha256": "971772ce2044d299a83292430f2a2db2fbe34408fe023a236d6f5c306e2eb055",
+          "split": "train"
+        },
+        {
+          "id": "todo-03",
+          "prompt_sha256": "255a62502dac20cc9870df2af253d883a792a308c0aa5672ac1b43e1e7636595",
+          "solution_sha256": "836a1cd3643719a706274c4fb62cc8df8ddc46890cef6892ad884e3007140653",
+          "split": "train"
+        },
+        {
+          "id": "todo-04",
+          "prompt_sha256": "76b12636f30c9505fc404eba4adddd4c39659600749b8a47e429ccb7c4544ed2",
+          "solution_sha256": "c06c5a5483a21d6041e76581f56212050f1da4b71cde37b393ecad3fb10570e5",
+          "split": "train"
+        },
+        {
+          "id": "todo-05",
+          "prompt_sha256": "6d3ac5a1b32cfea16db34dbc250efe652e948d9ebcec25cc357bcac0458a7480",
+          "solution_sha256": "341a2b20cf21bd422a66b710fcc1c675088335a93f6cd37191534f578c67147e",
+          "split": "train"
+        },
+        {
+          "id": "todo-06",
+          "prompt_sha256": "de9e32f9373229bc80d03298fa9a6add5479eb3f5062503d30fb85f44e83009c",
+          "solution_sha256": "48ce17d81cbb2d3317a35f5d3bf9f3361a66443557398a74e9ac2004cbb1f12b",
+          "split": "heldout"
+        },
+        {
+          "id": "todo-07",
+          "prompt_sha256": "22972393d4e97c45b6dfcf3d24abe8d9421d352ee71a27fcc4c44176523c4cd0",
+          "solution_sha256": "f9929e6940ad82c5e227eb178108a9a147b7626859777b14ec7c480632bcad10",
+          "split": "heldout"
+        },
+        {
+          "id": "todo-08",
+          "prompt_sha256": "540eee344f48cf811f2ed945e1ac9cf65303e063e5abc8ab7d155aa8d6c0f131",
+          "solution_sha256": "945dd8cbbe0e5a0efc58c2cf765faa623aaf38589bf09038adcd1087d0732e0a",
+          "split": "heldout"
+        },
+        {
+          "id": "todo-09",
+          "prompt_sha256": "774192405eb69665469c458c445cefe5365963c9d17be55000d2a165f56267c4",
+          "solution_sha256": "5292728298357585a24c7874142a3c522402002fe1d50660c0ac697f332304a3",
+          "split": "heldout"
+        }
+      ]
+    }
+  },
+  "version": 1
+}

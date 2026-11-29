@@ -1,5 +1,5 @@
 #!/usr/bin/env -S bashy --bashsharp
-# Stage 00-eval; implementation follows in its story.
+# Stage 00-eval: evaluate a checkpoint run (NANOPIPE_EVAL_RUN, else the profile pretrain run); see nanopipe.stages.eval.
 ~~~py as py
 def run(profile: str, seed: str, home_path: str) -> int:
     import os

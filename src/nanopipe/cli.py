@@ -23,6 +23,7 @@ def main(argv=None):
     ev = sub.add_parser("eval")
     ev.add_argument("run_dir")
     ev.add_argument("--json", action="store_true")
+    ev.add_argument("--profile", default="tiny")
     chat_p = sub.add_parser("chat")
     chat_p.add_argument("prompt", nargs="?", default="")
     chat_p.add_argument("--profile", default="tiny")
@@ -74,6 +75,9 @@ def main(argv=None):
             from .stages.release import stop as release_stop
             print(json.dumps(release_stop(args.profile)))
             return 0
+        if args.command == "eval":
+            from .stages.eval import run as eval_run
+            return eval_run(args.profile, run_dir=args.run_dir, quiet=not args.json)
         raise UsageError(f"{args.command}: not implemented")
     except (UsageError, RuntimeError) as exc:
         print(f"nanopipe: {exc}", file=sys.stderr)

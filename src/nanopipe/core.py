@@ -181,6 +181,9 @@ def _stage_handler(name):
 
 
 def run_stage(name: str, profile: str, seed: int | None = None) -> int:
+    if name == "eval":  # S2: the eval stage lives in nanopipe.stages.eval
+        from .stages.eval import run
+        return run(profile, seed, quiet=True)
     try:
         if name not in BY_NAME:
             raise UsageError(f"unknown stage: {name}")
