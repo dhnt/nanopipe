@@ -24,7 +24,7 @@ def prompt_hash(prompt: str) -> str:
 
 
 def _entries(path: Path) -> list:
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     try:
         data = json.loads(text)
         if isinstance(data, dict):

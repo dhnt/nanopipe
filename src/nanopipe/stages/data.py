@@ -56,7 +56,7 @@ def heldout(profile, size):
 
 
 def write_json(path, value):
-    path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n")
+    path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def run_stage(*, profile, seed, device, input_path, values, metrics):

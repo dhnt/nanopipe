@@ -142,11 +142,11 @@ class Sandbox:
     def write_file(self, rel_path: str, content: str) -> None:
         path = self.work / rel_path
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(content)
+        path.write_text(content, encoding="utf-8")
 
     def read_file(self, rel_path: str) -> str | None:
         path = self.work / rel_path
-        return path.read_text() if path.is_file() else None
+        return path.read_text(encoding="utf-8") if path.is_file() else None
 
     def close(self) -> None:
         if not self.config.keep and self.root.exists():

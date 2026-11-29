@@ -46,7 +46,7 @@ class Pair:
 
 def read_jsonl(path: Path) -> list[dict]:
     rows = []
-    for number, line in enumerate(path.read_text().splitlines(), start=1):
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
         line = line.strip()
         if not line:
             continue
@@ -173,4 +173,4 @@ def dedupe(pairs: list[Pair]) -> list[Pair]:
 
 
 def write_jsonl(path: Path, pairs: list[Pair]) -> None:
-    path.write_text("".join(json.dumps(pair.as_dict()) + "\n" for pair in pairs))
+    path.write_text("".join(json.dumps(pair.as_dict()) + "\n" for pair in pairs), encoding="utf-8")

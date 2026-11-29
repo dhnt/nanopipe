@@ -57,7 +57,7 @@ class Muon(torch.optim.Optimizer):
 
 
 def _tokens(profile: str, tokenizer, seq_len: int, batch_size: int, device):
-    manifest = json.loads((data_dir(profile) / "manifest.json").read_text())
+    manifest = json.loads((data_dir(profile) / "manifest.json").read_text(encoding="utf-8"))
     shards = manifest.get("shards", [])
     if not shards:
         raise UsageError("pretrain: data manifest has no shards")

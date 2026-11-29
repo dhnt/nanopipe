@@ -13,7 +13,7 @@ from pathlib import Path
 
 from .source import ROOT, ensure_source
 
-STAGES = json.loads((ROOT / "stages/stages.yaml").read_text())["stages"]
+STAGES = json.loads((ROOT / "stages/stages.yaml").read_text(encoding="utf-8"))["stages"]
 BY_NAME = {stage["name"]: stage for stage in STAGES}
 
 
@@ -42,7 +42,7 @@ def profile_values(name: str) -> dict[str, str]:
     if not path.is_file():
         raise UsageError(f"unknown profile: {name}")
     values = {}
-    for line in path.read_text().splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if line and not line.startswith("#"):
             if "=" not in line:
@@ -126,9 +126,9 @@ def stage_run(name: str, profile: str, seed: int, input_path: Path, device: str)
         }
         if not (directory / "log.txt").is_file():  # a stage implementation may write its own
             summary = "contract stub completed" if metrics.get("stub") else "completed"
-            (directory / "log.txt").write_text(f"{name} {summary}\n")
-        (directory / "metrics.json").write_text(json.dumps(record, indent=2) + "\n")
-        (directory / "DONE").write_text("ok\n")
+            (directory / "log.txt").write_text(f"{name} {summary}\n", encoding="utf-8")
+        (directory / "metrics.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+        (directory / "DONE").write_text("ok\n", encoding="utf-8")
     except BaseException:
         (directory / "DONE").unlink(missing_ok=True)
         raise
@@ -157,7 +157,7 @@ def fixture(profile: str) -> None:
     data.mkdir(parents=True, exist_ok=True)
     for i, rows in enumerate((FIXTURE_TEXT[:-4], FIXTURE_TEXT[-4:])):
         pq.write_table(pa.table({"text": rows}), data / f"shard_{i:05d}.parquet")
-    (data / "manifest.json").write_text(json.dumps({"shards": ["shard_00000.parquet", "shard_00001.parquet"], "fixture": True}) + "\n")
+    (data / "manifest.json").write_text(json.dumps({"shards": ["shard_00000.parquet", "shard_00001.parquet"], "fixture": True}) + "\n", encoding="utf-8")
     tok = RustBPETokenizer.train_from_iterator(iter(FIXTURE_TEXT), 512)
     tok.save(str(tokenizer_dir(profile)))
     # A small real GPT, initialized and saved through nanochat's checkpoint manager.
@@ -182,7 +182,7 @@ def fixture(profile: str) -> None:
             from .rm.model import RewardHeadSpec, RewardModel
             from .stages.rm import save_reward_model
             save_reward_model(profile, RewardModel(model, RewardHeadSpec(n_embd=config.n_embd)), meta)
-        (directory / "DONE").write_text("fixture\n")
+        (directory / "DONE").write_text("fixture\n", encoding="utf-8")
 
 
 def stage_handler(name: str):

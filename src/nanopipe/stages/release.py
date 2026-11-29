@@ -65,7 +65,7 @@ def load_refusal_set() -> list[dict]:
     from nanopipe.source import ROOT
 
     path = ROOT / "data" / "release" / "refusal_set.jsonl"
-    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
 def gguf_blockers(model_config: dict) -> list[str]:
@@ -199,7 +199,7 @@ def run_release(profile: str, seed: int | None = None) -> int:
 
             out_dir = stage_dir("release", profile)
             (out_dir / "refusal_sft.jsonl").write_text(
-                "".join(json.dumps(e) + "\n" for e in entries))
+                "".join(json.dumps(e) + "\n" for e in entries), encoding="utf-8")
             results = evaluate_refusals(model, tokenizer, entries)
 
             config = dict(meta.get("model_config", {}))
@@ -209,12 +209,12 @@ def run_release(profile: str, seed: int | None = None) -> int:
             exported = {"architecture": "nanopipe-gpt (nanochat GPT)", "model_config": config,
                         "vocab_size": tokenizer.get_vocab_size(), "tensors": sorted(header),
                         "format": "safetensors"}
-            (out_dir / "config.json").write_text(json.dumps(exported, indent=2) + "\n")
+            (out_dir / "config.json").write_text(json.dumps(exported, indent=2) + "\n", encoding="utf-8")
             blockers = gguf_blockers(config)
             gguf = {"attempted": True, "converted": False, "format": "gguf",
                     "status": "known_gap", "reasons": blockers,
                     "fallback": "model.safetensors + config.json, served by `nanopipe serve`"}
-            (out_dir / "gguf_status.json").write_text(json.dumps(gguf, indent=2) + "\n")
+            (out_dir / "gguf_status.json").write_text(json.dumps(gguf, indent=2) + "\n", encoding="utf-8")
             metrics.update({
                 "refusal_examples": len(entries), "sft_loss": sft_loss,
                 "safetensors_tensors": len(header), "safetensors_bytes": (out_dir / "model.safetensors").stat().st_size,
@@ -254,7 +254,7 @@ def serve(profile: str = "tiny", host: str = "127.0.0.1", port: int = 8765) -> d
 
     state_file = _server_file(profile)
     if state_file.is_file():
-        state = json.loads(state_file.read_text())
+        state = json.loads(state_file.read_text(encoding="utf-8"))
         if _pid_alive(int(state["pid"])) and _health(state["url"]):
             return state
         state_file.unlink(missing_ok=True)
@@ -274,7 +274,7 @@ def serve(profile: str = "tiny", host: str = "127.0.0.1", port: int = 8765) -> d
         if proc.poll() is not None:
             raise UsageError(f"serve: server exited early; see {log_path}")
         if _health(state["url"]):
-            state_file.write_text(json.dumps(state) + "\n")
+            state_file.write_text(json.dumps(state) + "\n", encoding="utf-8")
             return state
         time.sleep(0.2)
     proc.terminate()
@@ -287,7 +287,7 @@ def stop(profile: str = "tiny") -> dict:
     state_file = _server_file(profile)
     if not state_file.is_file():
         raise UsageError("stop: no running server recorded")
-    state = json.loads(state_file.read_text())
+    state = json.loads(state_file.read_text(encoding="utf-8"))
     pid = int(state["pid"])
     if _pid_alive(pid):
         os.kill(pid, signal.SIGTERM)
@@ -309,7 +309,7 @@ def chat(profile: str = "tiny", prompt: str = "", max_tokens: int = 32) -> str:
         return refusal_response(category)
     state_file = _server_file(profile)
     if state_file.is_file():
-        state = json.loads(state_file.read_text())
+        state = json.loads(state_file.read_text(encoding="utf-8"))
         if _health(state["url"]):
             payload = json.dumps({"model": "nanopipe-release",
                                   "messages": [{"role": "user", "content": prompt}],

@@ -25,10 +25,10 @@ def _body(profile: str, seed: int, device: str, values: dict[str, str], run_dir:
     from nanochat.engine import Engine
 
     log_path = run_dir / "agent_rl.log"
-    log_path.write_text("")
+    log_path.write_text("", encoding="utf-8")
 
     def log(line: str) -> None:
-        with log_path.open("a") as handle:
+        with log_path.open("a", encoding="utf-8") as handle:
             handle.write(f"{time.strftime('%H:%M:%S')} {line}\n")
 
     sandbox_cfg = SandboxConfig.from_profile(values)
@@ -63,7 +63,7 @@ def _body(profile: str, seed: int, device: str, values: dict[str, str], run_dir:
     after = evaluate(env, tasks, eval_policy, config.eval_samples, "after", log)
     core.save_checkpoint("agent-rl", profile, model, meta)
 
-    with (run_dir / "episodes.jsonl").open("w") as handle:
+    with (run_dir / "episodes.jsonl").open("w", encoding="utf-8") as handle:
         for record in before.pop("records") + trained.pop("records") + after.pop("records"):
             handle.write(json.dumps(record) + "\n")
     backend = BACKENDS[sandbox_cfg.backend]

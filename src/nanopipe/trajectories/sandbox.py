@@ -29,7 +29,7 @@ class Result:
 
 def _run(argv: list[str], timeout: float, cwd: str | None = None, env: dict | None = None) -> Result:
     process = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                               stderr=subprocess.PIPE, text=True, errors="replace", start_new_session=True)
+                               stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", start_new_session=True)
     try:
         out, err = process.communicate(timeout=timeout)
         return Result(process.returncode, out, err)

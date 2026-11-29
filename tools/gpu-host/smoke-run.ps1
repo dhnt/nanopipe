@@ -28,13 +28,16 @@ L "teacher pid=$($srv.Id) healthy=$ok"
 # --- sandbox: the gate machine only ---
 $env:CONTAINER_CONNECTION = "gate-root"   # rootful on the separate gate machine: cgroup limits (memory, pids) work there
 & bashy oci machine start gate 2>&1 | Select-Object -Last 3 | ForEach-Object { L "machine: $_" }
-# Proof of target: the default machine runs the live service's container; the gate machine has none.
-$names = (& bashy oci ps -a --format '{{.Names}}' 2>&1) -join ','
-$dflt = (& bashy oci --connection podman-machine-default-root ps -a --format '{{.Names}}' 2>&1) -join ','
-$dfltu = (& bashy oci --connection podman-machine-default ps -a --format '{{.Names}}' 2>&1) -join ','
-L "oci containers via gate-root: [$names]; via default-root: [$dflt]; via default: [$dfltu]"
+# Proof of target: a marker volume created through CONTAINER_CONNECTION must exist there and be
+# absent from both connections of the default machine (which runs the live service).
+& bashy oci volume create nanopipe-target-proof 2>&1 | Out-Null
+& bashy oci volume exists nanopipe-target-proof; $here = $LASTEXITCODE
+& bashy oci --connection podman-machine-default-root volume exists nanopipe-target-proof; $d1 = $LASTEXITCODE
+& bashy oci --connection podman-machine-default volume exists nanopipe-target-proof; $d2 = $LASTEXITCODE
+& bashy oci volume rm nanopipe-target-proof 2>&1 | Out-Null
+L "oci target proof: here=$here default-root=$d1 default=$d2 (want 0,1,1)"
 $sandbox = "oci"
-if ($names -eq $dfltu -or $names -eq $dflt -or $LASTEXITCODE -ne 0) { L "WARNING: cannot prove oci targets the gate machine; sandboxed stages disabled"; $sandbox = "none" }
+if ($here -ne 0 -or $d1 -eq 0 -or $d2 -eq 0) { L "WARNING: cannot prove oci targets the gate machine; sandboxed stages disabled"; $sandbox = "none" }
 else {
   & bashy oci build -t localhost/nanopipe-sandbox:latest -f "$base\sandbox\Containerfile" "$base\sandbox" 2>&1 | Select-Object -Last 4 | ForEach-Object { L "build: $_" }
   & bashy oci run --rm --network none localhost/nanopipe-sandbox:latest bashy --version 2>&1 | Select-Object -Last 1 | ForEach-Object { L "image: $_" }
@@ -52,7 +55,10 @@ $env:TRAJ_DOMAINS = "bash,bashsharp"          # todo/sprint off (bashy issue 471
 $env:TRAJ_SANDBOX = $sandbox
 $env:AGENT_RL_SANDBOX = $sandbox
 $env:AGENT_RL_IMAGE = "localhost/nanopipe-sandbox:latest"
-$env:RLVR_SANDBOX_IMAGE = "localhost/nanopipe-sandbox:latest"
+$dig = (& bashy oci image inspect --format '{{.Digest}}' localhost/nanopipe-sandbox:latest 2>&1 | Select-Object -Last 1)
+$env:RLVR_SANDBOX_IMAGE = "localhost/nanopipe-sandbox@$dig"   # RLVR requires a digest-pinned image
+L "rlvr image: $env:RLVR_SANDBOX_IMAGE"
+$env:RLVR_CONTAINER_CMD = "bashy oci"          # no podman.exe on this host
 $env:AGENT_RL_MAX_LEVEL = "2"                 # level 3 = todo/sprint store tasks (off)
 $env:RM_JUDGE_BACKEND = "local"
 $env:RM_JUDGE_URL = "http://127.0.0.1:8080"
@@ -62,7 +68,9 @@ $stages = @("data","tokenizer","pretrain","midtrain","longctx","trajectories","s
 $budget = [TimeSpan]::FromMinutes(60)
 $t0 = Get-Date
 $result = @()
+$skip = @(); if ($env:S13_SKIP) { $skip = $env:S13_SKIP -split ',' }
 foreach ($s in $stages) {
+  if ($skip -contains $s) { L "SKIP ${s} (already done in this home; S13_SKIP)"; $result += "$s skipped"; continue }
   if (((Get-Date) - $t0) -gt $budget) { L "STOP: 60-minute budget used before ${s}"; break }
   $st = Get-Date
   $p = Start-Process -PassThru -NoNewWindow -WorkingDirectory $repo -FilePath "bashy" `

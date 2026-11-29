@@ -43,7 +43,7 @@ class Task:
 
 def load_tasks(path: Path = TASK_FILE) -> list[Task]:
     tasks = []
-    for line in path.read_text().splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if line and not line.startswith("#"):
             tasks.append(Task.from_json(json.loads(line)))

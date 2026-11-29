@@ -30,7 +30,7 @@ def parquet_rows(file, columns=None):
 
 
 def shard_paths(directory):
-    manifest = json.loads((directory / "manifest.json").read_text())
+    manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
     shards = manifest.get("shards") if isinstance(manifest, dict) else None
     if not isinstance(shards, list) or not shards:
         raise UsageError("empty or invalid data manifest")
@@ -44,16 +44,16 @@ def fixture_rows(profile):
     # The fixture installs its input at the same location as the published mix.
     # Retain its rows for subsequent runs after stage 01 replaces that manifest.
     directory = data_dir(profile)
-    manifest = json.loads((directory / "manifest.json").read_text())
+    manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
     snapshot = stage_dir("data", profile) / "fixture-input.json"
     if not isinstance(manifest, dict):
         raise UsageError("invalid fixture manifest")
     if manifest.get("fixture") is True:
         rows = [r.get("text") for p in shard_paths(directory) for r in parquet_rows(p, ["text"])]
         temp = snapshot.with_suffix(".tmp")
-        temp.write_text(json.dumps(rows))
+        temp.write_text(json.dumps(rows), encoding="utf-8")
         temp.replace(snapshot)
-    for row in json.loads(snapshot.read_text()):
+    for row in json.loads(snapshot.read_text(encoding="utf-8")):
         yield "fixture", row, {}
 
 
@@ -107,7 +107,7 @@ def training_rows(profile, values):
             raise UsageError("DATA_CODE_SOURCE=cleared-repos needs `nanopipe source` first")
         for path in islice(files, int(values.get("DATA_CODE_ROWS", 2048))):
             rel = path.relative_to(SOURCE).as_posix()
-            yield CODE_SMOKE, path.read_text(errors="replace"), {
+            yield CODE_SMOKE, path.read_text(errors="replace", encoding="utf-8"), {
                 "repo_name": "karpathy/nanochat", "revision_id": NANOCHAT_COMMIT, "path": rel,
                 "blob_id": "git:" + rel, "licenses": ["MIT"]}
         yield from _web_math_rows(values)
@@ -137,6 +137,6 @@ def training_rows(profile, values):
     # Reviewed, scrubbed excerpts. Only these pinned texts enter training.
     for name in ("hello.bsh", "hello_island.bsh", "quickstart.md"):
         path = ROOT / "data/data" / (name + ".txt")
-        _, text = path.read_text().split("\n", 1)  # Exclude the origin header from the corpus.
+        _, text = path.read_text(encoding="utf-8").split("\n", 1)  # Exclude the origin header from the corpus.
         upstream = "README.md" if name == "quickstart.md" else name
         yield DOMAIN, text, {"file": f"examples/quickstart/{upstream}"}

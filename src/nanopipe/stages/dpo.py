@@ -133,7 +133,7 @@ def _greedy_continuation(model, tokenizer, prompt: str, max_new: int) -> str:
 def _read_jsonl(path: Path):
     rows = []
     try:
-        with path.open() as handle:
+        with path.open(encoding="utf-8") as handle:
             for line in handle:
                 line = line.strip()
                 if not line:

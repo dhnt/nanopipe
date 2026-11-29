@@ -52,7 +52,7 @@ def reward(task, completion, tiny=False, image=None):
         root.chmod(0o755)
         code = task.get('prefix', '') + completion + '\n' + task.get('tests', '')
         filename = 'solution.py' if task['domain'] == 'code' else 'solution.bsh'
-        (root / filename).write_text(code)
+        (root / filename).write_text(code, encoding="utf-8")
         commands = ([[sys.executable if tiny else 'python', filename]] if task['domain'] == 'code'
                     else [['bashy', '--bashsharp', '--check', filename],
                           ['bashy', '--bashsharp', filename]])
@@ -158,12 +158,12 @@ def run_stage(*, profile, seed, device, input_path, values, metrics):
         # No RLVR task builder yet (a pass-1 gap): the committed smoke task set stands in.
         tasks_path = seed_tasks.with_name('smoke.json')
     metrics['tasks_source'] = 'input' if tasks_path.parent == input_path else 'seed'
-    tasks = json.loads(tasks_path.read_text())
+    tasks = json.loads(tasks_path.read_text(encoding="utf-8"))
     image = os.environ.get('RLVR_SANDBOX_IMAGE')
     if not tiny and (not image or '@sha256:' not in image):
         raise UsageError('set RLVR_SANDBOX_IMAGE to a pinned image with python and bashy')
     eval_path = input_path / 'rlvr_eval_tasks.json'
-    eval_tasks = json.loads(eval_path.read_text()) if not tiny and eval_path.is_file() else tasks
+    eval_tasks = json.loads(eval_path.read_text(encoding="utf-8")) if not tiny and eval_path.is_file() else tasks
     for task in tasks + eval_tasks:
         if task.get('domain') not in ('code', 'bashsharp', 'gsm8k') or not task.get('prompt'):
             raise UsageError('invalid RLVR task domain or prompt')
@@ -239,7 +239,7 @@ def run_stage(*, profile, seed, device, input_path, values, metrics):
         metrics.update({f'{domain}_pass_before': before[domain], f'{domain}_pass_after': after[domain],
                         f'{domain}_pass_delta': after[domain] - before[domain]})
     directory = stage_dir('rlvr', profile)
-    (directory / 'reward_curve.json').write_text(json.dumps(curve, indent=2) + '\n')
+    (directory / 'reward_curve.json').write_text(json.dumps(curve, indent=2) + '\n', encoding="utf-8")
     save_checkpoint('rlvr', profile, model, {**meta, 'rlvr': {'updates': steps, 'constrained_policy': tiny}})
 
 

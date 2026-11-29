@@ -73,7 +73,7 @@ def _display(path: Path) -> str:
 
 
 def _write_jsonl(path: Path, rows: list[dict]) -> None:
-    path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows))
+    path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8")
 
 
 def generate(profile: str, seed: int | None = None, overrides: dict[str, str] | None = None) -> dict:
@@ -169,16 +169,16 @@ def generate(profile: str, seed: int | None = None, overrides: dict[str, str] | 
     _write_jsonl(directory / "trajectories.jsonl", trajectories)
     _write_jsonl(directory / "sft.jsonl", sft)
     _write_jsonl(directory / "pairs.jsonl", pairs)
-    (directory / "card.json").write_text(json.dumps(info, indent=2) + "\n")
-    (directory / "dataset_card.md").write_text(dataset_card(info))
-    (directory / "log.txt").write_text("\n".join(log) + "\n")
+    (directory / "card.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
+    (directory / "dataset_card.md").write_text(dataset_card(info), encoding="utf-8")
+    (directory / "log.txt").write_text("\n".join(log) + "\n", encoding="utf-8")
     record = {
         "stage": NAME, "profile": profile, "seed": seed, "input": _display(tasks_path),
         "started": stamp(started), "finished": stamp(finished), "wall_s": finished - started,
         "device": "cpu", "torch": torch.__version__, "peak_mem_bytes": 0, "metrics": metrics,
     }
-    (directory / "metrics.json").write_text(json.dumps(record, indent=2) + "\n")
-    (directory / "DONE").write_text("ok\n")
+    (directory / "metrics.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    (directory / "DONE").write_text("ok\n", encoding="utf-8")
     return record
 
 

@@ -20,15 +20,15 @@ def _git(args: list[str], cwd: Path | None = None) -> None:
 
 def _head(repo: Path) -> str:
     """The checked-out commit, read from .git without needing a git executable."""
-    head = (repo / ".git" / "HEAD").read_text().strip()
+    head = (repo / ".git" / "HEAD").read_text(encoding="utf-8").strip()
     if not head.startswith("ref: "):
         return head
     ref = head[5:]
     loose = repo / ".git" / ref
     if loose.is_file():
-        return loose.read_text().strip()
+        return loose.read_text(encoding="utf-8").strip()
     packed = repo / ".git" / "packed-refs"
-    for line in packed.read_text().splitlines() if packed.is_file() else []:
+    for line in packed.read_text(encoding="utf-8").splitlines() if packed.is_file() else []:
         if line.endswith(" " + ref):
             return line.split()[0]
     raise RuntimeError(f"cannot resolve {ref} in {repo}")

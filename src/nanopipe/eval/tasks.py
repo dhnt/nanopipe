@@ -23,7 +23,7 @@ def sha256_text(text: str) -> str:
 
 
 def load_set(name: str, split: str | None = None, directory: Path = DATA) -> list[dict]:
-    rows = [json.loads(line) for line in (directory / f"{name}.jsonl").read_text().splitlines() if line.strip()]
+    rows = [json.loads(line) for line in (directory / f"{name}.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
     for row in rows:
         if row["split"] not in SPLITS:
             raise ValueError(f"{name}/{row['id']}: bad split {row['split']!r}")
@@ -45,13 +45,13 @@ def build_manifest(directory: Path = DATA) -> dict:
 
 def write_manifest(directory: Path = DATA) -> Path:
     path = directory / "manifest.json"
-    path.write_text(json.dumps(build_manifest(directory), indent=2, sort_keys=True) + "\n")
+    path.write_text(json.dumps(build_manifest(directory), indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return path
 
 
 def verify_manifest(directory: Path = DATA) -> dict:
     """Return the manifest after checking it matches the task files byte for byte."""
-    recorded = json.loads((directory / "manifest.json").read_text())
+    recorded = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
     if recorded != build_manifest(directory):
         raise ValueError("data/eval/manifest.json is stale; run `python -m nanopipe.eval.tasks`")
     return recorded

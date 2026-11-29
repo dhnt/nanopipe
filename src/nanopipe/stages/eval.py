@@ -118,9 +118,9 @@ def run(profile: str, seed: int | None = None, run_dir: str | None = None, quiet
             evaluate(input_path, profile, values, device, metrics)
         directory = core.stage_dir("eval", profile)
         (directory / "log.txt").write_text(f"eval of {input_path.name}: " + json.dumps(
-            {k: v for k, v in metrics.items() if k.endswith("_score")}) + "\n")
+            {k: v for k, v in metrics.items() if k.endswith("_score")}) + "\n", encoding="utf-8")
         if not quiet:
-            print(json.dumps(json.loads((directory / "metrics.json").read_text())))
+            print(json.dumps(json.loads((directory / "metrics.json").read_text(encoding="utf-8"))))
         return 0
     except (core.UsageError, ValueError, RuntimeError, FileNotFoundError, ImportError, OSError) as exc:
         __import__("nanopipe.core", fromlist=["report_error"]).report_error(exc)

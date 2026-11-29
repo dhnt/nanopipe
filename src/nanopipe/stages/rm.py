@@ -75,7 +75,7 @@ def constitution_text() -> str:
     path = SEED_DIR / "constitution.md"
     if not path.is_file():
         raise FileNotFoundError(f"rm: the constitution is missing: {path}")
-    return path.read_text()
+    return path.read_text(encoding="utf-8")
 
 
 def verifier_sources(input_path: Path) -> list[tuple[Path, callable]]:
@@ -240,7 +240,7 @@ def copy_policy(profile: str) -> dict:
     step = find_last_step(str(source))
     shutil.copy2(source / f"model_{step:06d}.pt", target / "model_000000.pt")
     shutil.copy2(source / f"meta_{step:06d}.json", target / "meta_000000.json")
-    return json.loads((target / "meta_000000.json").read_text())
+    return json.loads((target / "meta_000000.json").read_text(encoding="utf-8"))
 
 
 def save_reward_model(profile: str, model, meta: dict) -> None:
@@ -358,7 +358,7 @@ def run_stage(profile: str, seed: int, device: str, input_path: Path, values: di
     log.append(f"held-out pairwise accuracy {heldout_accuracy:.3f} over {len(heldout_pairs)} pairs")
     log.append("probes: " + ", ".join(
         f"{kind} {probe_results[f'probe_{kind}_pass_rate']:.3f}" for kind in ("length", "formatting", "refusal")))
-    (directory / "log.txt").write_text("\n".join(log) + "\n")
+    (directory / "log.txt").write_text("\n".join(log) + "\n", encoding="utf-8")
 
 
 __all__ = ["load_reward_model", "run_stage", "settings", "collect_pairs", "reward_dir"]

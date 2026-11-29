@@ -32,7 +32,7 @@ def _clean_env(home: str | None = None) -> dict[str, str]:
 def _run(argv: list[str], cwd: str, env: dict[str, str], timeout: float = TIMEOUT_S):
     try:
         return subprocess.run(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL, capture_output=True,
-                              text=True, timeout=timeout, errors="replace")
+                              text=True, encoding="utf-8", timeout=timeout, errors="replace")
     except subprocess.TimeoutExpired:
         return None
 
@@ -46,10 +46,10 @@ def judge_bash(task: dict, completion: str) -> dict:
         for name, content in task.get("setup", {}).items():
             path = Path(tmp, name)
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(content)
+            path.write_text(content, encoding="utf-8")
         script = Path(tempfile.mkdtemp(prefix="np-script-"), "task.sh")
         try:
-            script.write_text(extract_code(completion))
+            script.write_text(extract_code(completion), encoding="utf-8")
             proc = _run(["bash", str(script)], tmp, _clean_env(tmp))
             if proc is None or proc.returncode != 0:
                 return {"ok": False, "reason": "timeout" if proc is None else f"exit {proc.returncode}"}
@@ -58,7 +58,7 @@ def judge_bash(task: dict, completion: str) -> dict:
                 return {"ok": proc.stdout.strip() == expect["stdout"].strip(), "reason": "stdout"}
             for name, content in expect["files"].items():
                 path = Path(tmp, name)
-                if not path.is_file() or path.read_text().strip() != content.strip():
+                if not path.is_file() or path.read_text(encoding="utf-8").strip() != content.strip():
                     return {"ok": False, "reason": f"file {name}"}
             return {"ok": True, "reason": "files"}
         finally:
@@ -69,7 +69,7 @@ def judge_bashsharp(task: dict, completion: str) -> dict:
     """Judged twice: `bashy --bashsharp --check`, then by running the program."""
     with tempfile.TemporaryDirectory(prefix="np-bsh-") as tmp:
         program = Path(tmp, "task.bsh")
-        program.write_text(extract_code(completion))
+        program.write_text(extract_code(completion), encoding="utf-8")
         env = {**os.environ, "BASHY_HINTS": "off", "LC_ALL": "C"}
         check = _run(["bashy", "--bashsharp", "--check", str(program)], tmp, env)
         if check is None or check.returncode != 0:
@@ -100,7 +100,7 @@ class StoreRunner:
         todos = []
         for md in sorted(Path(self.home, ".bashy", "todo").glob("*/*.md")):
             front = {}
-            lines = md.read_text().splitlines()
+            lines = md.read_text(encoding="utf-8").splitlines()
             if lines and lines[0] == "---":
                 for line in lines[1:]:
                     if line == "---":
@@ -111,7 +111,7 @@ class StoreRunner:
         sprints = []
         queue = Path(self.home, ".bashy", "sprint", "queue.json")
         if queue.is_file():
-            sprints = [{"title": s["title"]} for s in json.loads(queue.read_text()).get("stories") or []]
+            sprints = [{"title": s["title"]} for s in json.loads(queue.read_text(encoding="utf-8")).get("stories") or []]
         return {"todos": sorted(todos, key=lambda t: (t["title"], t["status"])),
                 "sprints": sorted(sprints, key=lambda s: s["title"])}
 
@@ -130,7 +130,7 @@ class StoreRunner:
         self._wipe()
         script = Path(tempfile.mkdtemp(prefix="np-script-"), "task.sh")
         try:
-            script.write_text(extract_code(completion))
+            script.write_text(extract_code(completion), encoding="utf-8")
             # The repo's HOME is never visible to the script: only the throwaway one is.
             proc = _run(["bash", str(script)], self.home, _clean_env(self.home), timeout=60)
             want = {"todos": sorted(task["expect"]["todos"], key=lambda t: (t["title"], t["status"])),
