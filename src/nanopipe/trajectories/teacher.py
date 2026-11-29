@@ -12,6 +12,12 @@ CLEARED_TEACHERS = {
         "licence": "Apache-2.0",
         "source": "https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct",
     },
+    "qwen2.5-coder-1.5b-instruct": {  # smoke profile only (THIRD_PARTY.md section 3)
+        "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+        "revision": "2e1fd397ee46",
+        "licence": "Apache-2.0",
+        "source": "https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct",
+    },
     "gpt-oss-20b": {
         "model": "openai/gpt-oss-20b",
         "revision": "6cee5e81ee83",
