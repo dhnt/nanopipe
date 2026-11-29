@@ -65,3 +65,12 @@ Your work is preserved in the WIP commit 946d6cf, and the conductor ran the suit
 1. shapeware/sft F-03 now FAILS (`$.metric_keys: expected 12 items, got 14`): you added two sft metric keys, and F-03 is an EXISTING assertion you may not edit. Keep the key set as it was: report "trajectories optional" through the existing `examples_trajectories` value (0) and log.txt (the reason), not new top-level metric keys. If you think F-03 must change, stop and say why instead.
 2. Commit sealed evidence: cert (3 runs, no noisy assertion) and mutate (every mutant killed) for shapeware/pipeline and shapeware/sft, with BASHY_HINTS=off. Shard mutate if one surface would take more than about 15 minutes.
 Then commit (no wip prefix). Keep runs short: you have at most 48 minutes of runtime.
+
+## Owner decision (2026-11-29 ~08:45 PST): pipeline spec v2 approved
+
+The conflict you recorded in shapeware/pipeline/evidence/sh1a-blocked.md is resolved by the owner: revise EXACTLY the eight assertions P-01, P-02, P-04, P-12, P-13, P-15, P-26 and P-27 to the new behaviour:
+- `stages` and `status` show the effective chain for the profile and selection, with trajectories (05a) listed;
+- tiny `run data` works on an empty home;
+- the dag has the `chain` target.
+Record the change in SKILL.md under Decisions ("spec v2, owner approved 2026-11-29: the eight assertions above revised for stage selection"), and bump the spec version where the surface records one. Leave every other assertion as is.
+Then produce sealed evidence for shapeware/pipeline: cert PASS over 3 runs with no noisy assertion, and mutate with every mutant killed (BASHY_HINTS=off). Remove sh1a-blocked.md and sh1a-inconclusive-cert.json once superseded. Commit (no wip prefix).
