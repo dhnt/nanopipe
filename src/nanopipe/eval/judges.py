@@ -87,10 +87,30 @@ class StoreRunner:
     """
 
     def __init__(self):
+        import atexit
         self.home = tempfile.mkdtemp(prefix="np-home-")
+        atexit.register(self.close)  # also when the caller never reaches close()
 
     def close(self):
-        shutil.rmtree(self.home, ignore_errors=True)
+        # The todo/sprint preflight can leave read-only files (a Go module cache) in this HOME;
+        # make them writable before removing, or rmtree silently leaves the folder (KI-2).
+        if not self.home or not os.path.isdir(self.home):
+            return
+
+        def _writable(func, path, _exc_info):
+            try:
+                os.chmod(path, 0o700)
+                func(path)
+            except OSError:
+                pass
+
+        for root, dirs, _files in os.walk(self.home):
+            for d in dirs:
+                try:
+                    os.chmod(os.path.join(root, d), 0o700)
+                except OSError:
+                    pass
+        shutil.rmtree(self.home, onerror=_writable)
 
     def _wipe(self):
         for sub in ("todo", "sprint"):

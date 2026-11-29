@@ -97,3 +97,18 @@ def test_eval_refuses_without_checkpoint(tmp_path):
     assert result.returncode == 2 and result.stderr and not result.stdout
     result = invoke("./nanopipe", "eval", str(tmp_path / "nowhere"), "--json", home=tmp_path)
     assert result.returncode == 2 and not result.stdout
+
+
+def test_store_runner_removes_read_only_home():
+    import os
+    import stat
+    from nanopipe.eval.judges import StoreRunner
+    runner = StoreRunner()
+    locked = os.path.join(runner.home, "go", "pkg", "mod")
+    os.makedirs(locked)
+    with open(os.path.join(locked, "f"), "w", encoding="utf-8") as handle:
+        handle.write("x")
+    os.chmod(os.path.join(locked, "f"), stat.S_IRUSR)
+    os.chmod(locked, stat.S_IRUSR | stat.S_IXUSR)
+    runner.close()
+    assert not os.path.exists(runner.home)
