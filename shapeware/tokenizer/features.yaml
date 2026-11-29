@@ -1,0 +1,17 @@
+- id: tiny-tokenizer-train
+  status: verified
+  acceptance:
+    - F-01 trains the tokenizer on the published mix with exit 0
+    - F-04 publishes the tokenizer file and the run records
+- id: metrics-key-set
+  status: verified
+  acceptance:
+    - F-02 reports the fixed metrics.json key set with open values
+- id: status-and-order
+  status: verified
+  acceptance:
+    - F-03 shows data and tokenizer done and later stages pending
+- id: refusal-without-input
+  status: verified
+  acceptance:
+    - F-05 refuses with exit 2 when the data manifest is missing

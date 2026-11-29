@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Effect cap for this surface contract (the folder holding this file).
+#
+# Contract runs are offline on the tiny profile: only these verbs may
+# start a `$ ` command in CONTRACT.md. `nanopipe fixture` and
+# `nanopipe run` stay under NANOPIPE_HOME; nothing here may use the
+# network (fetching the pinned source is the dag `source` step, not a
+# contract step).
+#
+# Usage: bashy --bashsharp shapeware/data/contract.bsh --check
+# (also runs under plain bash). Exits 0 when the cap holds, 1 otherwise.
+allow="nanopipe python3 rm"
+fail=0
+while IFS= read -r line; do
+    case "$line" in
+        '$ '*) cmd=${line#'$ '} ;;
+        *) continue ;;
+    esac
+    ok=0
+    for word in $allow; do
+        [ "${cmd%% *}" = "$word" ] && ok=1
+    done
+    if [ "$ok" -ne 1 ]; then
+        echo "contract.bsh: verb outside the cap: $cmd" >&2
+        fail=1
+    fi
+done < "$(dirname "$0")/CONTRACT.md"
+[ "$1" = "--check" ] || { echo "usage: contract.bsh --check" >&2; exit 2; }
+exit "$fail"

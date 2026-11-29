@@ -1,0 +1,17 @@
+- id: tiny-mix-build
+  status: verified
+  acceptance:
+    - F-01 builds the mix from the seed fixture with exit 0
+    - F-04 publishes the manifest, the data card, and the run records
+- id: metrics-key-set
+  status: verified
+  acceptance:
+    - F-02 reports the fixed metrics.json key set with open values
+- id: status-and-order
+  status: verified
+  acceptance:
+    - F-03 shows the data stage done and later stages pending
+- id: refusal-without-input
+  status: verified
+  acceptance:
+    - F-05 refuses with exit 2 when the seed manifest is missing
