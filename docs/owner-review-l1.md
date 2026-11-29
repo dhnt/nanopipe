@@ -2,7 +2,7 @@
 
 Sprint 750, phase 2. Each surface in `shapeware/` is lint-clean (`index.bsh check` passes on all 15) and certified on the tiny CPU profile (`conform cert` 3 runs, `conform mutate` all mutants killed; evidence in each surface or in its story).
 This page collects every open question the specs raise, so the owner can settle them in one pass. Answer per item (or "accept the spec's current rule"); the shaping round (SH1) turns the answers into spec changes.
-**53 questions across 15 surfaces.**
+**54 questions across 15 surfaces.**
 
 
 ## agent-rl (0)

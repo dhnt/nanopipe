@@ -210,6 +210,7 @@ def run_stage(*, profile, seed, device, input_path, values, metrics):
     before = evaluate()
     curve = []
     rejected = 0
+    exhausted = False
     for step in range(steps):
         for attempt in range(attempts):
             task = tasks[(step + attempt) % len(tasks)]
@@ -218,7 +219,13 @@ def run_stage(*, profile, seed, device, input_path, values, metrics):
                 break
             rejected += 1
         else:
-            raise UsageError('dynamic sampling exhausted: no prompt in pass-rate range 0.1-0.8')
+            # No prompt with a learning signal (every group all-pass or all-fail). The default refuses
+            # to publish a checkpoint RL never touched; RLVR_ON_EXHAUSTED=pass (the smoke profile) stops
+            # updating, records it, and hands the checkpoint on.
+            if os.environ.get('RLVR_ON_EXHAUSTED', values.get('RLVR_ON_EXHAUSTED', 'fail')) != 'pass':
+                raise UsageError('dynamic sampling exhausted: no prompt in pass-rate range 0.1-0.8')
+            exhausted = True
+            break
         advantages = torch.tensor(rewards, device=device)
         advantages -= advantages.mean()
         old = log_probs(model, tokens, allowed).detach()
@@ -233,14 +240,16 @@ def run_stage(*, profile, seed, device, input_path, values, metrics):
             optimizer.step()
         curve.append({'step': step, 'reward': sum(rewards) / group, 'loss': loss.item()})
     after = evaluate()
-    metrics.update(updates=steps, rejected_groups=rejected, reward_start=curve[0]['reward'],
-                   reward_end=curve[-1]['reward'], loss=curve[-1]['loss'], constrained_policy=int(tiny))
+    metrics.update(updates=len(curve), rejected_groups=rejected, dynamic_sampling_exhausted=int(exhausted),
+                   reward_start=curve[0]['reward'] if curve else None,
+                   reward_end=curve[-1]['reward'] if curve else None,
+                   loss=curve[-1]['loss'] if curve else None, constrained_policy=int(tiny))
     for domain in before:
         metrics.update({f'{domain}_pass_before': before[domain], f'{domain}_pass_after': after[domain],
                         f'{domain}_pass_delta': after[domain] - before[domain]})
     directory = stage_dir('rlvr', profile)
     (directory / 'reward_curve.json').write_text(json.dumps(curve, indent=2) + '\n', encoding="utf-8")
-    save_checkpoint('rlvr', profile, model, {**meta, 'rlvr': {'updates': steps, 'constrained_policy': tiny}})
+    save_checkpoint('rlvr', profile, model, {**meta, 'rlvr': {'updates': len(curve), 'constrained_policy': tiny}})
 
 
 

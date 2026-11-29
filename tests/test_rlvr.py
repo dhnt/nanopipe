@@ -99,3 +99,24 @@ def test_sandbox_timeout_is_failure_and_removed(monkeypatch):
     monkeypatch.setattr(subprocess, 'run', execute)
     assert reward({'domain': 'code'}, 'while True: pass', image='sandbox@sha256:test') == 0
     assert calls[-1][1:3] == ['rm', '-f']
+
+
+def test_exhausted_dynamic_sampling_still_writes_checkpoint(tmp_path, monkeypatch):
+    """With RLVR_ON_EXHAUSTED=pass, a policy with no learnable prompt records it and hands the checkpoint on."""
+    import json
+    import subprocess
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    env = dict(__import__("os").environ, NANOPIPE_HOME=str(tmp_path), RLVR_STEPS="1", RLVR_MAX_ATTEMPTS="1")
+    subprocess.run([str(root / "nanopipe"), "fixture", "--profile", "tiny"], cwd=root, env=env, check=True,
+                   capture_output=True)
+    import nanopipe.stages.rlvr as rlvr
+    monkeypatch.setenv("NANOPIPE_HOME", str(tmp_path))
+    monkeypatch.setenv("RLVR_STEPS", "1")
+    monkeypatch.setenv("RLVR_MAX_ATTEMPTS", "1")
+    monkeypatch.setenv("RLVR_ON_EXHAUSTED", "pass")
+    monkeypatch.setattr(rlvr, "reward", lambda *a, **k: 0.0)  # every sample fails: no learning signal
+    assert rlvr.run("tiny") == 0
+    metrics = json.loads((tmp_path / "runs/tiny/09-rlvr/metrics.json").read_text())
+    assert metrics["metrics"]["dynamic_sampling_exhausted"] == 1
+    assert (tmp_path / "runs/tiny/09-rlvr/DONE").is_file()
