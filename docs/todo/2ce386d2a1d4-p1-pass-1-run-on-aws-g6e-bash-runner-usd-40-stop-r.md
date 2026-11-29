@@ -44,3 +44,7 @@ Pass 1 proves the whole pipeline runs end to end at pass-1 scale; benchmark qual
 - The paid run no longer waits for UI1 and SH1e (console and stage adapters): it depends on SH1a and SH1c accepted plus the GPU-host smoke re-run on that code. UI1 and SH1e continue in parallel; if they land first, they are included.
 - Code data stays on the cleared-repos default; the code-benchmark scores are reported but not judged.
 - Acceptance for the run: every selected stage of the full rung finishes with DONE and metrics on CUDA, within the USD 40 stop; every non-pass is classified by cause.
+
+## Worker scope for this assignment (2026-11-29 ~10:10 PST): Part 1 only, no AWS calls
+
+Build Part 1 without credentials: tools/cloud/pass1.bsh with --dry-run and the cost projection, profiles/pass1.env, the cleared-repos code source extended to the R0 repositories with DATA_CODE_MAX_EPOCHS, and unit tests that run the runner against a fake `aws` on PATH (launch, poll, stop conditions incl. projected spend >= USD 40, sync, terminate). Do not call AWS or any network service; the conductor runs the real dry run and the paid run. Commit and stop; Part 2 is not yours.
