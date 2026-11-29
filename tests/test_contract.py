@@ -46,8 +46,10 @@ def test_fixture_is_loadable_and_every_stub_runs(tmp_path, monkeypatch):
         assert metrics["stage"] == name
         assert metrics["device"] == "cpu"
         if stage["number"] >= 3:
+            # Stages now train, so weights may change; the contract is that every
+            # checkpoint-producing stage writes a loadable nanochat checkpoint of the same shape.
             loaded, _, _ = load_checkpoint(name, "tiny")
-            assert torch.equal(loaded.state_dict()["lm_head.weight"], model.state_dict()["lm_head.weight"])
+            assert loaded.state_dict()["lm_head.weight"].shape == model.state_dict()["lm_head.weight"].shape
 
 
 def test_each_stage_refuses_missing_input(tmp_path):
