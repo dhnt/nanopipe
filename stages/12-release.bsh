@@ -1,13 +1,13 @@
 #!/usr/bin/env -S bashy --bashsharp
-# Stage 12-release; implementation follows in its story.
+# Stage 12-release: refusal SFT, safetensors export (GGUF known gap), serving (src/nanopipe/stages/release.py).
 ~~~py as py
 def run(profile: str, seed: str, home_path: str) -> int:
     import os
     import sys
     sys.path.insert(0, os.path.join(os.getcwd(), "src"))
     os.environ["NANOPIPE_HOME"] = home_path
-    from nanopipe.core import run_stage
-    return run_stage("release", profile, int(seed) if seed else None)
+    from nanopipe.stages.release import run_release
+    return run_release(profile, int(seed) if seed else None)
 ~~~
 source "$(dirname "$0")/common.bsh" || exit 2
 status := py.run(profile, seed, home_path)

@@ -23,8 +23,16 @@ def main(argv=None):
     ev = sub.add_parser("eval")
     ev.add_argument("run_dir")
     ev.add_argument("--json", action="store_true")
-    for name in ("chat", "serve", "stop"):
-        sub.add_parser(name)
+    chat_p = sub.add_parser("chat")
+    chat_p.add_argument("prompt", nargs="?", default="")
+    chat_p.add_argument("--profile", default="tiny")
+    chat_p.add_argument("--max-tokens", type=int, default=32)
+    serve_p = sub.add_parser("serve")
+    serve_p.add_argument("--profile", default="tiny")
+    serve_p.add_argument("--host", default="127.0.0.1")
+    serve_p.add_argument("--port", type=int, default=8765)
+    stop_p = sub.add_parser("stop")
+    stop_p.add_argument("--profile", default="tiny")
     args = parser.parse_args(argv)
     try:
         if args.command == "source":
@@ -54,6 +62,18 @@ def main(argv=None):
             if args.stage not in {s["name"] for s in STAGES}:
                 raise UsageError(f"unknown stage: {args.stage}")
             return run_stage(args.stage, args.profile, args.seed)
+        if args.command == "chat":
+            from .stages.release import chat as release_chat
+            print(release_chat(args.profile, args.prompt, args.max_tokens))
+            return 0
+        if args.command == "serve":
+            from .stages.release import serve as release_serve
+            print(json.dumps(release_serve(args.profile, args.host, args.port)))
+            return 0
+        if args.command == "stop":
+            from .stages.release import stop as release_stop
+            print(json.dumps(release_stop(args.profile)))
+            return 0
         raise UsageError(f"{args.command}: not implemented")
     except (UsageError, RuntimeError) as exc:
         print(f"nanopipe: {exc}", file=sys.stderr)
