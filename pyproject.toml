@@ -3,14 +3,25 @@ name = "nanopipe"
 version = "0.1.0"
 description = "A small staged language model pipeline"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+  "filelock>=3.19.0", "kernels>=0.11.7", "numpy>=1.26.0",
+  "psutil>=7.1.0", "pyarrow>=21.0.0", "requests>=2.32",
+  "rustbpe>=0.1.0", "tiktoken>=0.11.0", "torch==2.9.1", "wandb>=0.21.3",
+]
 
 [project.optional-dependencies]
 test = ["pytest>=8"]
+cpu = ["torch==2.9.1"]
 upstream = ["nanochat"]
 
 [tool.uv.sources]
-nanochat = { git = "https://github.com/karpathy/nanochat.git", rev = "92d63d4e" }
+nanochat = { git = "https://github.com/karpathy/nanochat.git", rev = "92d63d4e8bb4df75c3b71618f31ddde2378b2bcd" }
+torch = [{ index = "pytorch-cpu", extra = "cpu" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

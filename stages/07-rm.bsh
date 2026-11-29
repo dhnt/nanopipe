@@ -1,5 +1,5 @@
 #!/usr/bin/env -S bashy --bashsharp
-# Contract stub for stage 07 rm; stage implementation follows in its story.
+# Stage 07-rm; implementation follows in its story.
 ~~~py as py
 def run(profile: str, seed: str, home_path: str) -> int:
     import os
@@ -9,18 +9,6 @@ def run(profile: str, seed: str, home_path: str) -> int:
     from nanopipe.core import run_stage
     return run_stage("rm", profile, int(seed) if seed else None)
 ~~~
-profile=""
-seed=""
-while [ "$#" -gt 0 ]; do
-    case "$1" in
-        --profile) [ "$#" -ge 2 ] || { echo "nanopipe: --profile requires a value" >&2; exit 2; }; profile=$2; shift 2 ;;
-        --seed) [ "$#" -ge 2 ] || { echo "nanopipe: --seed requires a value" >&2; exit 2; }; seed=$2; shift 2 ;;
-        *) echo "nanopipe: unexpected argument: $1" >&2; exit 2 ;;
-    esac
-done
-[ -n "$profile" ] || { echo "nanopipe: --profile is required" >&2; exit 2; }
-home_path=${NANOPIPE_HOME:-./.nanopipe}
-input_done="$home_path/runs/$profile/06-sft/DONE"
-[ -f "$input_done" ] || { echo "nanopipe: rm: missing input DONE: $input_done" >&2; exit 2; }
+source "$(dirname "$0")/common.bsh" || exit 2
 status := py.run(profile, seed, home_path)
 exit "$status"

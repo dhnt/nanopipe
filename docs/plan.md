@@ -84,10 +84,10 @@ training other models. Datasets are licence-checked before download.
 ## 5. Repository shape (phase 1)
 
 ```
-dag.md                 one target per stage, chained by Requires:/Generates:
+dag.md                 source target plus one target per stage, chained by Requires:/Generates:
 stages/NN-<name>.bsh   one Bash# file per stage, Python in ~~~py fences
-nanopipe               small CLI: stages | run STAGE | eval CKPT | status | chat | serve | stop
-profiles/              smoke | pass1 | target (depth, tokens, steps, seed)
+nanopipe               small CLI: source | stages | run STAGE | eval CKPT | status | fixture | chat | serve | stop
+profiles/              tiny | smoke | pass1 | target (depth, tokens, steps, seed)
 NOTICE, THIRD_PARTY.md origins and licences of every fence
 shapeware/             added in phase 2
 ```
@@ -98,8 +98,8 @@ So that stages can be built **in parallel** and tested in isolation, every stage
 implements it and its test fixture; later stories may extend it only through the conductor.
 
 - **Home:** `NANOPIPE_HOME` (default `./.nanopipe`). Everything a run writes lives under it:
-  - `data/<profile>/`: training shards (nanochat parquet layout) plus `manifest.json`;
-  - `tokenizer/<profile>/`: the nanochat tokenizer files;
+  - `data/<profile>/`: training shards (`shard_*.parquet`, with a `text` column) plus `manifest.json`;
+  - `tokenizer/<profile>/`: the nanochat tokenizer files (`tokenizer.pkl`);
   - `runs/<profile>/<NN>-<stage>/`, which holds:
     - `ckpt/`: nanochat `checkpoint_manager` format;
     - `metrics.json`;
@@ -109,22 +109,22 @@ implements it and its test fixture; later stories may extend it only through the
   `device`, `torch`, `peak_mem_bytes` and `metrics` (an object of stage-specific numbers). The `input` key is the
   run directory or data the stage read.
 - **Stage inputs** come from a static table in `stages/stages.yaml`: name, number, input stage, outputs and
-  `Requires:`. A stage refuses to run (exit 2, message on stderr) when its input has no `DONE`. Exceptions:
+  `Requires:`. A checkpoint-consuming stage refuses to run (exit 2, message on stderr) when its input has no `DONE`. Exceptions:
   - `eval` runs on any checkpoint;
-  - `data` and `tokenizer` take no checkpoint.
+  - `data` has no input; `tokenizer` requires a data manifest; `pretrain` requires data and tokenizer files.
 - **Profiles:** `profiles/<name>.env` holds `KEY=value` lines: depth, sequence length, tokens or steps per stage,
   batch size, seed and `DEVICE=auto|cpu|cuda`. `cuda` also means ROCm.
   - `tiny`: CPU, depth 2, a few steps, every stage under ~60 s; used by unit tests.
   - `smoke`: the GPU host, the whole pipeline in under 1 hour.
   - `pass1` and `target`.
-- **Fixture:** `nanopipe fixture --profile tiny` writes a random-init tokenizer, data shard and checkpoint for every
-  stage's input. Any stage can then be developed and tested without running the earlier stages.
+- **Fixture:** `nanopipe fixture --profile tiny` trains a 512-target-vocabulary rustbpe tokenizer on built-in text, writes tiny parquet shards, and saves a random-init GPT checkpoint for every
+  checkpoint-producing stage's input using nanochat's checkpoint manager. Any stage can then be developed and tested without running the earlier stages.
 - **Stage files:** `stages/NN-<name>.bsh`, Bash#, with the Python in a `~~~py as py` fence. The shell part parses
   the profile and checks inputs; the fence does the work.
   - Python shared by several stages lives in the `nanopipe/` package (models, checkpoint I/O, metrics writer)
     instead of being copied between fences.
-  - nanochat is an installed dependency and is imported, not copied, unless a stage changes it.
-- **CLI:** `nanopipe stages [--json]`, `run STAGE --profile P [--seed S]`, `eval RUN_DIR [--json]`,
+  - nanochat is fetched at the pinned commit by `nanopipe source` into ignored `third_party/nanochat` and imported, not copied, unless a stage changes it. Its upstream commit has no build backend, so uv cannot install it as a package.
+- **CLI:** `nanopipe source`, `nanopipe stages [--json]`, `run STAGE --profile P [--seed S]`, `eval RUN_DIR [--json]`,
   `status [--profile P] [--json]`, `fixture --profile P`, `chat`, `serve`, `stop`.
   - Errors go to stderr with exit 2.
   - `--json` prints one JSON object.

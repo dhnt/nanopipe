@@ -8,6 +8,7 @@ from .core import STAGES, UsageError, fixture, profile_values, run_stage, stage_
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="nanopipe")
     sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("source")
     stages = sub.add_parser("stages")
     stages.add_argument("--json", action="store_true")
     status = sub.add_parser("status")
@@ -26,6 +27,10 @@ def main(argv=None):
         sub.add_parser(name)
     args = parser.parse_args(argv)
     try:
+        if args.command == "source":
+            from .source import ensure_source
+            ensure_source(fetch=True)
+            return 0
         if args.command == "stages":
             if args.json:
                 print(json.dumps({"stages": STAGES}))
@@ -50,6 +55,10 @@ def main(argv=None):
                 raise UsageError(f"unknown stage: {args.stage}")
             return run_stage(args.stage, args.profile, args.seed)
         raise UsageError(f"{args.command}: not implemented")
-    except UsageError as exc:
+    except (UsageError, RuntimeError) as exc:
         print(f"nanopipe: {exc}", file=sys.stderr)
         return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

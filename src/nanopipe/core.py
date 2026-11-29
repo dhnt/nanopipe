@@ -1,15 +1,18 @@
-"""The stable stage, profile, fixture and metrics contract."""
+"""Shared stage paths, fixture, checkpoint and run artifact contract."""
 from __future__ import annotations
 
 import json
 import os
-import random
+import shutil
 import sys
 import time
+from contextlib import contextmanager
+from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+from .source import ROOT, ensure_source
+
 STAGES = json.loads((ROOT / "stages/stages.yaml").read_text())["stages"]
 BY_NAME = {stage["name"]: stage for stage in STAGES}
 
@@ -47,71 +50,155 @@ def stage_dir(name: str, profile: str) -> Path:
     return home() / "runs" / profile / f'{stage["number"]:02d}-{name}'
 
 
+def data_dir(profile: str) -> Path:
+    return home() / "data" / profile
+
+
+def tokenizer_dir(profile: str) -> Path:
+    return home() / "tokenizer" / profile
+
+
+def checkpoint_dir(name: str, profile: str) -> Path:
+    return stage_dir(name, profile) / "ckpt"
+
+
+def _prepare_loader(profile: str) -> None:
+    # nanochat's loader gets its tokenizer from NANOCHAT_BASE_DIR/tokenizer.
+    base = home().resolve() / "nanochat" / profile
+    target = base / "tokenizer"
+    target.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(tokenizer_dir(profile) / "tokenizer.pkl", target / "tokenizer.pkl")
+    os.environ["NANOCHAT_BASE_DIR"] = str(base)
+
+
+def load_checkpoint(name: str, profile: str, device="cpu"):
+    ensure_source()
+    import torch
+    from nanochat.checkpoint_manager import build_model, find_last_step
+    _prepare_loader(profile)
+    path = checkpoint_dir(name, profile)
+    return build_model(str(path), find_last_step(str(path)), torch.device(device), "eval")
+
+
+def save_checkpoint(name: str, profile: str, model, meta: dict) -> None:
+    ensure_source()
+    from nanochat.checkpoint_manager import save_checkpoint as nanochat_save
+    nanochat_save(str(checkpoint_dir(name, profile)), 0, model.state_dict(), None, meta)
+
+
+@contextmanager
+def stage_run(name: str, profile: str, seed: int, input_path: Path, device: str):
+    import torch
+    directory = stage_dir(name, profile)
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "DONE").unlink(missing_ok=True)
+    started_ts = time.time()
+    metrics = {}
+    try:
+        yield metrics
+        finished_ts = time.time()
+        record = {
+            "stage": name, "profile": profile, "seed": seed, "input": str(input_path),
+            "started": datetime.fromtimestamp(started_ts, timezone.utc).isoformat(),
+            "finished": datetime.fromtimestamp(finished_ts, timezone.utc).isoformat(),
+            "wall_s": finished_ts - started_ts, "device": device,
+            "torch": torch.__version__,
+            "peak_mem_bytes": torch.cuda.max_memory_allocated() if device == "cuda" else 0,
+            "metrics": metrics,
+        }
+        (directory / "log.txt").write_text(f"{name} contract stub completed\n")
+        (directory / "metrics.json").write_text(json.dumps(record, indent=2) + "\n")
+        (directory / "DONE").write_text("ok\n")
+    except BaseException:
+        (directory / "DONE").unlink(missing_ok=True)
+        raise
+
+
+FIXTURE_TEXT = [
+    "A small model reads a short document and predicts the next word.",
+    "The bash shell runs commands. A test checks the output of a command.",
+    "A pipeline has data, tokenizer, model, evaluation, and release stages.",
+    "A good program reports errors clearly and records its results.",
+] * 16
+
+
 def fixture(profile: str) -> None:
-    profile_values(profile)
-    base = home()
-    data = base / "data" / profile
+    if profile != "tiny":
+        raise UsageError("fixture is limited to the tiny CPU profile")
+    values = profile_values(profile)
+    ensure_source()
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    import torch
+    from nanochat.gpt import GPT, GPTConfig
+    from nanochat.tokenizer import RustBPETokenizer
+
+    data = data_dir(profile)
     data.mkdir(parents=True, exist_ok=True)
-    (data / "shard-000.jsonl").write_text('{"text":"tiny fixture"}\n')
-    (data / "manifest.json").write_text(json.dumps({"shards": ["shard-000.jsonl"], "fixture": True}) + "\n")
-    tokenizer = base / "tokenizer" / profile
-    tokenizer.mkdir(parents=True, exist_ok=True)
-    rng = random.Random(int(profile_values(profile)["SEED"]))
-    (tokenizer / "tokenizer.json").write_text(json.dumps({"vocab": {"<pad>": 0, "<eos>": 1}, "init": rng.randrange(2**32), "fixture": True}) + "\n")
+    for i, rows in enumerate((FIXTURE_TEXT[:-4], FIXTURE_TEXT[-4:])):
+        pq.write_table(pa.table({"text": rows}), data / f"shard_{i:05d}.parquet")
+    (data / "manifest.json").write_text(json.dumps({"shards": ["shard_00000.parquet", "shard_00001.parquet"], "fixture": True}) + "\n")
+    tok = RustBPETokenizer.train_from_iterator(iter(FIXTURE_TEXT), 512)
+    tok.save(str(tokenizer_dir(profile)))
+    # A small real GPT, initialized and saved through nanochat's checkpoint manager.
+    torch.manual_seed(int(values["SEED"]))
+    config = GPTConfig(sequence_len=int(values["SEQ_LEN"]), vocab_size=tok.get_vocab_size(),
+                       n_layer=int(values["DEPTH"]), n_head=2, n_kv_head=2, n_embd=48,
+                       window_pattern="L")
+    with torch.device("meta"):
+        model = GPT(config)
+    model.to_empty(device="cpu")
+    model.init_weights()
+    meta = {"model_config": asdict(config), "fixture": True}
     for stage in STAGES:
-        directory = stage_dir(stage["name"], profile)
-        checkpoint = directory / "ckpt"
-        checkpoint.mkdir(parents=True, exist_ok=True)
-        (checkpoint / "model.pt").write_bytes(bytes(rng.randrange(256) for _ in range(16)))
+        name = stage["name"]
+        directory = stage_dir(name, profile)
+        directory.mkdir(parents=True, exist_ok=True)
+        if stage["number"] >= 3:
+            save_checkpoint(name, profile, model, meta)
         (directory / "DONE").write_text("fixture\n")
+
+
+def _input_path(name: str, profile: str) -> Path:
+    if name == "data":
+        return home()
+    if name == "tokenizer":
+        return data_dir(profile)
+    if name == "pretrain":
+        return tokenizer_dir(profile)
+    stage = BY_NAME[name]
+    return stage_dir(stage["input_stage"], profile) if stage["input_stage"] else home()
 
 
 def run_stage(name: str, profile: str, seed: int | None = None) -> int:
     try:
-        stage = BY_NAME[name]
+        if name not in BY_NAME:
+            raise UsageError(f"unknown stage: {name}")
         values = profile_values(profile)
         seed = int(values["SEED"]) if seed is None else int(seed)
-        input_name = stage["input_stage"]
-        input_path = stage_dir(input_name, profile) if input_name else home() / ("data" if name == "tokenizer" else "runs") / profile
-        if input_name and not (input_path / "DONE").is_file():
+        input_path = _input_path(name, profile)
+        if name == "tokenizer":
+            if not (input_path / "manifest.json").is_file():
+                raise UsageError(f"{name}: missing input manifest: {input_path / 'manifest.json'}")
+        elif name == "pretrain":
+            if not (input_path / "tokenizer.pkl").is_file() or not (data_dir(profile) / "manifest.json").is_file():
+                raise UsageError(f"{name}: missing tokenizer or data input")
+        elif BY_NAME[name]["input_stage"] and not (input_path / "DONE").is_file():
             raise UsageError(f"{name}: missing input DONE: {input_path / 'DONE'}")
-        if name == "tokenizer" and not (home() / "data" / profile / "manifest.json").is_file():
-            raise UsageError(f"tokenizer: missing input manifest: {input_path / 'manifest.json'}")
-        if name == "pretrain" and not (home() / "tokenizer" / profile / "tokenizer.json").is_file():
-            raise UsageError("pretrain: missing tokenizer files")
-        # Device selection is strict for explicit CUDA, including ROCm's torch.cuda API.
-        device = values["DEVICE"]
-        torch_version = None
-        if device != "cpu":
-            try:
-                import torch
-                available = torch.cuda.is_available()
-                torch_version = torch.__version__
-            except ImportError:
-                available = False
-            if device == "cuda" and not available:
-                raise UsageError("CUDA/ROCm device requested but unavailable")
-            device = "cuda" if available else "cpu"
-        directory = stage_dir(name, profile)
-        directory.mkdir(parents=True, exist_ok=True)
-        (directory / "DONE").unlink(missing_ok=True)
-        started_ts = time.time()
-        started = datetime.fromtimestamp(started_ts, timezone.utc).isoformat()
-        (directory / "ckpt").mkdir(exist_ok=True)
-        # S1 is a contract stub. Later stories replace this with real stage work.
-        rng = random.Random(seed)
-        (directory / "ckpt" / "model.pt").write_bytes(bytes(rng.randrange(256) for _ in range(16)))
-        (directory / "log.txt").write_text(f"{name} contract stub\n")
-        finished_ts = time.time()
-        metrics = {
-            "stage": name, "profile": profile, "seed": seed, "input": str(input_path),
-            "started": started, "finished": datetime.fromtimestamp(finished_ts, timezone.utc).isoformat(),
-            "wall_s": finished_ts - started_ts, "device": device,
-            "torch": torch_version, "peak_mem_bytes": 0, "metrics": {"stub": 1},
-        }
-        (directory / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
-        (directory / "DONE").write_text("ok\n")
+        if name not in ("eval", "data", "tokenizer"):
+            ensure_source()
+        from .device import resolve_device
+        device = str(resolve_device(values["DEVICE"]))
+        with stage_run(name, profile, seed, input_path, device) as metrics:
+            if name == "pretrain":
+                # A real initialization; training is implemented in S4.
+                model, _, meta = load_checkpoint("pretrain", profile, device)
+                save_checkpoint(name, profile, model, meta)
+            elif BY_NAME[name]["number"] >= 4:
+                model, _, meta = load_checkpoint(BY_NAME[name]["input_stage"], profile, device)
+                save_checkpoint(name, profile, model, meta)
+            metrics["stub"] = 1
         return 0
-    except (UsageError, ValueError) as exc:
+    except (UsageError, ValueError, RuntimeError, FileNotFoundError, ImportError, OSError) as exc:
         print(f"nanopipe: {exc}", file=sys.stderr)
         return 2

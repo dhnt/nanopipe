@@ -8,6 +8,15 @@ default: release
 
 ## Tasks
 
+### source
+Fetch pinned nanochat source.
+Generates: third_party/nanochat/nanochat/gpt.py
+Effects: net, read, write
+
+```bash
+./nanopipe source
+```
+
 ### eval
 Stage 00: eval.
 Generates: .nanopipe/runs/tiny/00-eval/DONE
@@ -19,7 +28,6 @@ Effects: read, write
 
 ### data
 Stage 01: data.
-Requires: eval
 Generates: .nanopipe/runs/tiny/01-data/DONE
 Effects: read, write
 
@@ -39,7 +47,7 @@ Effects: read, write
 
 ### pretrain
 Stage 03: pretrain.
-Requires: tokenizer
+Requires: data, tokenizer, source
 Generates: .nanopipe/runs/tiny/03-pretrain/DONE
 Effects: read, write
 

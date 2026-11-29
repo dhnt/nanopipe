@@ -1,6 +1,7 @@
-#!/usr/bin/env python3
-from pathlib import Path
-import sys
-sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
-from nanopipe.cli import main
-raise SystemExit(main())
+#!/usr/bin/env bash
+# Run with the local uv environment when present.
+root=$(cd "$(dirname "$0")" && pwd)
+if [ -x "$root/.venv/bin/python" ]; then
+    exec "$root/.venv/bin/python" -m nanopipe.cli "$@"
+fi
+exec python3 -m nanopipe.cli "$@"

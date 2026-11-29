@@ -1,9 +1,13 @@
+"""CPU contract checks for the stage fixture and Bash# entry points."""
 import json
 import os
 import subprocess
 from pathlib import Path
 
-from nanopipe.core import STAGES
+import pyarrow.parquet as pq
+import torch
+
+from nanopipe.core import STAGES, load_checkpoint
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -21,15 +25,16 @@ def test_stages_and_status(tmp_path):
     assert not any(s["done"] for s in json.loads(result.stdout)["stages"])
 
 
-def test_each_stage_requires_input_and_fixture_runs(tmp_path):
-    for stage in STAGES:
-        name = stage["name"]
-        if stage["input_stage"] or name == "tokenizer":
-            result = invoke("bashy", "--bashsharp", f'stages/{stage["number"]:02d}-{name}.bsh', "--profile", "tiny", home=tmp_path)
-            assert result.returncode == 2, (name, result.stdout, result.stderr)
-            assert result.stderr
+def test_fixture_is_loadable_and_every_stub_runs(tmp_path, monkeypatch):
     result = invoke("./nanopipe", "fixture", "--profile", "tiny", home=tmp_path)
     assert result.returncode == 0, result.stderr
+    assert pq.read_table(tmp_path / "data/tiny/shard_00000.parquet").column("text").to_pylist()
+    monkeypatch.setenv("NANOPIPE_HOME", str(tmp_path))
+    model, tokenizer, meta = load_checkpoint("pretrain", "tiny")
+    assert meta["model_config"]["vocab_size"] == tokenizer.get_vocab_size()
+    with torch.no_grad():
+        output = model(torch.tensor([tokenizer.encode("a small test")[:4]]))
+    assert output.shape[-1] == tokenizer.get_vocab_size()
     for stage in STAGES:
         name = stage["name"]
         result = invoke("bashy", "--bashsharp", f'stages/{stage["number"]:02d}-{name}.bsh', "--profile", "tiny", home=tmp_path)
@@ -40,6 +45,18 @@ def test_each_stage_requires_input_and_fixture_runs(tmp_path):
         assert set(metrics) == {"stage", "profile", "seed", "input", "started", "finished", "wall_s", "device", "torch", "peak_mem_bytes", "metrics"}
         assert metrics["stage"] == name
         assert metrics["device"] == "cpu"
+        if stage["number"] >= 3:
+            loaded, _, _ = load_checkpoint(name, "tiny")
+            assert torch.equal(loaded.state_dict()["lm_head.weight"], model.state_dict()["lm_head.weight"])
+
+
+def test_each_stage_refuses_missing_input(tmp_path):
+    for stage in STAGES:
+        if stage["name"] in ("eval", "data"):
+            continue
+        result = invoke("bashy", "--bashsharp", f'stages/{stage["number"]:02d}-{stage["name"]}.bsh', "--profile", "tiny", home=tmp_path)
+        assert result.returncode == 2, (stage["name"], result.stdout, result.stderr)
+        assert result.stderr and not result.stdout
 
 
 def test_stubbed_commands_error(tmp_path):
