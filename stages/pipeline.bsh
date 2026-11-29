@@ -20,9 +20,13 @@ pipeline_select() {
     [ -f "$pipeline_ladders" ] || { pipeline_error "missing pipeline registry: $pipeline_ladders"; return 2; }
     selected=()
     if [ -n "${STAGES:-}" ]; then
+        pipeline_selection_mode=stages
+        pipeline_selection_value=$STAGES
         IFS=, read -r -a selected <<< "$STAGES"
     else
         local rung=${PIPELINE:-$(jq -r '.default' "$pipeline_ladders")}
+        pipeline_selection_mode=pipeline
+        pipeline_selection_value=$rung
         PIPELINE_RUNG=$rung jq -e '.pipelines[env.PIPELINE_RUNG] | type == "array"' "$pipeline_ladders" >/dev/null || { pipeline_error "unknown pipeline: $rung"; return 2; }
         mapfile -t selected < <(PIPELINE_RUNG=$rung jq -r '.pipelines[env.PIPELINE_RUNG][]' "$pipeline_ladders")
     fi
@@ -76,7 +80,7 @@ pipeline_select() {
         else
             [ -f "$pipeline_root/stages/$file" ] || { pipeline_error "$name: missing stage file: $file"; return 2; }
         fi
-        row=$(NAME=$name INPUT=$input IMPL=$impl FILE=$file ORDER=$order NUMBER="$(pipeline_field "$name" number)" jq -cn '{name:env.NAME,order:(env.ORDER|tonumber),number:env.NUMBER,input:(env.INPUT|if .=="" then null else . end),impl:env.IMPL,file:env.FILE}')
+        row=$(NAME=$name INPUT=$input IMPL=$impl FILE=$file ORDER=$order NUMBER="$(pipeline_field "$name" number)" DESCRIPTION="$(pipeline_field "$name" description)" KIND=$kind jq -cn '{name:env.NAME,order:(env.ORDER|tonumber),number:env.NUMBER,input:(env.INPUT|if .=="" then null else . end),impl:env.IMPL,file:env.FILE,description:env.DESCRIPTION,kind:env.KIND}')
         resolved+=("$row")
         if [ "$kind" = checkpoint ]; then last_checkpoint=$name; fi
     done
@@ -84,22 +88,64 @@ pipeline_select() {
 
 pipeline_stages() {
     pipeline_select || return 2
-    if [ "$pipeline_json" = 1 ]; then pipeline_json_array "${resolved[@]}" | jq -c '{stages:.}'
-    else printf '%s\n' "${resolved[@]}" | jq -r '.number + " " + .name'; fi
+    pipeline_display_rows
+    if [ "$pipeline_json" = 1 ]; then pipeline_json_array "${display[@]}" | MODE=$pipeline_selection_mode VALUE=$pipeline_selection_value jq -c '{selection:{mode:env.MODE,value:env.VALUE},stages:.}'
+    else printf '%s\n' "${display[@]}" | jq -r '.number + " " + .name'; fi
+}
+
+pipeline_display_rows() {
+    display=("${resolved[@]}")
+    [ "$pipeline_all" = 1 ] || return 0
+    display=()
+    local name row selected_row kind impl key file
+    while IFS= read -r name; do
+        selected_row=""
+        for row in "${resolved[@]}"; do
+            if [ "$(printf '%s' "$row" | jq -r .name)" = "$name" ]; then selected_row=$row; break; fi
+        done
+        [ "$name" != eval ] || [ -n "$selected_row" ] || continue
+        if [ -n "$selected_row" ]; then
+            display+=("$(printf '%s' "$selected_row" | jq -c '. + {selected:true}')")
+        else
+            kind=$(pipeline_field "$name" kind)
+            key=$(printf '%s' "$name" | tr '[:lower:]-' '[:upper:]_')_IMPL
+            impl=${!key:-default}
+            file=$(NAME=$name IMPL=$impl jq -r '.stages[] | select(.name == env.NAME) | .implementations[env.IMPL] // empty' "$pipeline_registry")
+            row=$(NAME=$name KIND=$kind IMPL=$impl FILE=$file DESCRIPTION="$(pipeline_field "$name" description)" NUMBER="$(pipeline_field "$name" number)" ORDER="$(pipeline_field "$name" order)" jq -cn '{name:env.NAME,number:env.NUMBER,order:(env.ORDER|tonumber),kind:env.KIND,description:env.DESCRIPTION,impl:env.IMPL,file:env.FILE,input:null,selected:false}')
+            display+=("$row")
+        fi
+    done < <(jq -r '.stages[].name' "$pipeline_registry")
 }
 
 pipeline_status() {
     pipeline_select || return 2
-    local rows=() row number name done
-    for row in "${resolved[@]}"; do
+    pipeline_display_rows
+    local rows=() row number name done run_dir state state_record metrics_record state_json metrics_json is_selected
+    for row in "${display[@]}"; do
         number=$(printf '%s' "$row" | jq -r .number)
         name=$(printf '%s' "$row" | jq -r .name)
-        done=false
-        [ -f "$NANOPIPE_HOME/runs/$pipeline_profile_name/$number-$name/DONE" ] && done=true
-        rows+=("$(NAME=$name NUMBER=$number DONE=$done jq -cn '{name:env.NAME,number:env.NUMBER,done:(env.DONE=="true")}')")
+        is_selected=$(printf '%s' "$row" | jq -r 'if has("selected") then .selected else true end')
+        run_dir="$NANOPIPE_HOME/runs/$pipeline_profile_name/$number-$name"
+        done=false; state=not_run
+        [ -f "$run_dir/DONE" ] && { done=true; state=done; }
+        [ "$is_selected" = true ] || state=skipped
+        state_record="$NANOPIPE_HOME/ui-state/$pipeline_profile_name/$number-$name.json"
+        metrics_record="$run_dir/metrics.json"
+        state_json='{}'; metrics_json='{}'
+        if [ "$is_selected" = true ] && [ -d "$run_dir" ] && [ -f "$state_record" ]; then
+            state=$(jq -r '.state // "not_run"' "$state_record")
+            [ "$state" != running ] || done=false
+            if [ "$state" = done ] && [ "$done" = false ]; then state=not_run; fi
+        fi
+        if [ "$is_selected" = true ] && [ -d "$run_dir" ] && [ -f "$state_record" ] && [ "$state" != not_run ]; then state_json=$(cat "$state_record"); fi
+        [ ! -f "$metrics_record" ] || metrics_json=$(jq -c '{started,finished,wall_s,device,input}' "$metrics_record")
+        if [ "$state" = running ]; then
+            state_json=$(NOW="$(date +%s)" jq -c '.wall_s = ((env.NOW|tonumber) - .started_epoch)' <<< "$state_json") || state_json=$(cat "$state_record")
+        fi
+        rows+=("$(NAME=$name NUMBER=$number DONE=$done STATE=$state SELECTED=$is_selected ALL=$pipeline_all RUN_DIR=$run_dir RUN_JSON=$state_json METRICS_JSON=$metrics_json jq -cn '{name:env.NAME,number:env.NUMBER,done:(env.DONE=="true"),state:env.STATE,run_dir:env.RUN_DIR,started:null,finished:null,wall_s:null,device:null,input:null} + (if env.SELECTED=="true" then (env.RUN_JSON|fromjson|{started,finished,wall_s}) else {} end) + (if env.DONE=="true" and env.SELECTED=="true" then (env.METRICS_JSON|fromjson|{started,finished,wall_s,device,input}) else {} end) + (if env.ALL=="1" then {selected:(env.SELECTED=="true")} else {} end)')")
     done
-    if [ "$pipeline_json" = 1 ]; then pipeline_json_array "${rows[@]}" | PROFILE=$pipeline_profile_name jq -c '{profile:env.PROFILE,stages:.}'
-    else printf '%s\n' "${rows[@]}" | jq -r '.number + " " + .name + ": " + (if .done then "DONE" else "pending" end)'; fi
+    if [ "$pipeline_json" = 1 ]; then pipeline_json_array "${rows[@]}" | PROFILE=$pipeline_profile_name HOME_PATH=$NANOPIPE_HOME jq -c '{profile:env.PROFILE,home:env.HOME_PATH,stages:.}'
+    else printf '%s\n' "${rows[@]}" | jq -r '.number + " " + .name + ": " + (if .state == "done" then "DONE" elif .state == "not_run" then "pending" else .state end)'; fi
 }
 
 pipeline_stage_run() {
@@ -110,6 +156,10 @@ pipeline_stage_run() {
         if [ "$(printf '%s' "$candidate" | jq -r .name)" = "$name" ]; then row=$candidate; break; fi
     done
     [ -n "$row" ] || { pipeline_error "unknown stage: $name"; return 2; }
+    number=$(printf '%s' "$row" | jq -r .number)
+    pipeline_run_dir="$NANOPIPE_HOME/runs/$pipeline_profile_name/$number-$name"
+    pipeline_state_file="$NANOPIPE_HOME/ui-state/$pipeline_profile_name/$number-$name.json"
+    pipeline_mark_state running
     file=$(printf '%s' "$row" | jq -r .file)
     input=$(printf '%s' "$row" | jq -r '.input // empty')
     if [ -n "$input" ]; then
@@ -117,7 +167,7 @@ pipeline_stage_run() {
         elif [ "$input" = tokenizer ]; then input_dir=$token_dir
         elif [ "$input" = "${INIT_FROM:-}" ] && [ -n "${INIT_FROM:-}" ]; then
             input_dir=$input
-            pipeline_validate_init "$name" "$input_dir" || return 2
+            pipeline_validate_init "$name" "$input_dir" || { pipeline_mark_state refused; return 2; }
             input_name=$(ORDER="$(pipeline_field "$name" order)" jq -r '[.stages[] | select(.kind == "checkpoint" and .order < (env.ORDER|tonumber))][-1].name // empty' "$pipeline_registry")
         else
             number=$(pipeline_field "$input" number)
@@ -129,15 +179,15 @@ pipeline_stage_run() {
     kind=$(pipeline_field "$name" kind)
     consumes=$(pipeline_field "$name" consumes)
     if [ "$kind" = tokenizer ] && [ ! -f "$NANOPIPE_HOME/data/$pipeline_profile_name/manifest.json" ]; then
-        pipeline_error "$name: missing data input"; return 2
+        pipeline_error "$name: missing data input"; pipeline_mark_state refused; return 2
     fi
     if [ "$kind" = checkpoint ] && [[ "$consumes" != *checkpoint* ]] && {
         [ ! -f "$token_dir/tokenizer.pkl" ] || [ ! -f "$NANOPIPE_HOME/data/$pipeline_profile_name/manifest.json" ];
     }; then
-        pipeline_error "$name: missing tokenizer or data input"; return 2
+        pipeline_error "$name: missing tokenizer or data input"; pipeline_mark_state refused; return 2
     fi
     if [[ "$consumes" == *checkpoint* ]] && [ ! -f "$input_dir/DONE" ]; then
-        pipeline_error "$name: missing input DONE: $input_dir/DONE"; return 2
+        pipeline_error "$name: missing input DONE: $input_dir/DONE"; pipeline_mark_state refused; return 2
     fi
     export NANOPIPE_CURRENT_STAGE=$name NANOPIPE_RESOLVED_INPUT=$input_dir NANOPIPE_INPUT_STAGE=$input_name
     export NANOPIPE_SELECTED_STAGES=",$(IFS=,; printf '%s' "${selected[*]}"),"
@@ -146,6 +196,27 @@ pipeline_stage_run() {
     [ -z "$pipeline_seed" ] || args+=(--seed "$pipeline_seed")
     if [[ "$file" != /* ]]; then file="stages/$file"; fi
     (cd "$pipeline_root" && bashy --bashsharp "$file" "${args[@]}")
+    local result=$?
+    if [ "$result" -eq 0 ]; then pipeline_mark_state done
+    elif [ "$result" -eq 2 ]; then pipeline_mark_state refused
+    else pipeline_mark_state failed; fi
+    return "$result"
+}
+
+pipeline_mark_state() {
+    local state=$1 file="$pipeline_state_file" temp_file="$pipeline_state_file.tmp.$$" started now started_epoch now_epoch
+    mkdir -p "$(dirname "$file")"
+    [ "$state" != running ] || mkdir -p "$pipeline_run_dir"
+    now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    now_epoch=$(date +%s)
+    if [ "$state" = running ]; then
+        STATE=$state STARTED=$now EPOCH=$now_epoch jq -cn '{state:env.STATE,started:env.STARTED,started_epoch:(env.EPOCH|tonumber),finished:null,wall_s:null}' > "$temp_file"
+    else
+        started=$(jq -r '.started // empty' "$file" 2>/dev/null)
+        started_epoch=$(jq -r '.started_epoch // 0' "$file" 2>/dev/null)
+        STATE=$state STARTED=$started FINISHED=$now WALL=$((now_epoch-started_epoch)) jq -cn '{state:env.STATE,started:env.STARTED,finished:env.FINISHED,wall_s:(env.WALL|tonumber)}' > "$temp_file"
+    fi
+    mv "$temp_file" "$file"
 }
 
 pipeline_validate_init() {

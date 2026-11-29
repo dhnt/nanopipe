@@ -1,0 +1,18 @@
+- id: inventory
+  effort: 3
+  status: verified
+  intent: Render one labeled circle for every selected stage, mark omitted stages skipped, and show details and commands.
+  acceptance:
+    - UI-01 observes thirteen circles, three selected, and an accessible side stage on the minimal ladder.
+- id: run-states
+  effort: 2
+  status: verified
+  intent: Surface running, failed, refused and selection-skipped states from CLI JSON.
+  acceptance:
+    - UI-02 observes all four states through status --json --all.
+- id: cli-parity
+  effort: 2
+  status: verified
+  intent: Map every page field and action to CLI JSON or a CLI command in docs/ui.md.
+  acceptance:
+    - UI-03 checks every mapped field and action.

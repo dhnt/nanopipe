@@ -1,0 +1,2 @@
+# Local CLI, static page and subprocess observation on the CPU tiny profile.
+@effects("read,write,exec")

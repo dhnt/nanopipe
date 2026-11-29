@@ -12,7 +12,8 @@
       "file": "01-data.bsh",
       "implementations": {
         "default": "01-data.bsh"
-      }
+      },
+      "description": "Prepare and inspect the training corpus for this profile."
     },
     {
       "name": "tokenizer",
@@ -28,7 +29,8 @@
       "file": "02-tokenizer.bsh",
       "implementations": {
         "default": "02-tokenizer.bsh"
-      }
+      },
+      "description": "Build the tokenizer used by later stages."
     },
     {
       "name": "pretrain",
@@ -45,7 +47,8 @@
       "file": "03-pretrain.bsh",
       "implementations": {
         "default": "03-pretrain.bsh"
-      }
+      },
+      "description": "Train the base model on the prepared corpus."
     },
     {
       "name": "midtrain",
@@ -63,7 +66,8 @@
       "file": "04-midtrain.bsh",
       "implementations": {
         "default": "04-midtrain.bsh"
-      }
+      },
+      "description": "Continue base training with the midtraining schedule."
     },
     {
       "name": "longctx",
@@ -81,7 +85,8 @@
       "file": "05-longctx.bsh",
       "implementations": {
         "default": "05-longctx.bsh"
-      }
+      },
+      "description": "Extend the checkpoint for longer context windows."
     },
     {
       "name": "trajectories",
@@ -97,7 +102,8 @@
       "file": "05a-trajectories.bsh",
       "implementations": {
         "default": "05a-trajectories.bsh"
-      }
+      },
+      "description": "Generate teacher trajectories for supervised training."
     },
     {
       "name": "sft",
@@ -116,7 +122,8 @@
       "file": "06-sft.bsh",
       "implementations": {
         "default": "06-sft.bsh"
-      }
+      },
+      "description": "Teach the checkpoint to follow examples and dialogue."
     },
     {
       "name": "rm",
@@ -135,7 +142,8 @@
       "fixture_hook": "nanopipe.stages.rm:fixture_reward",
       "implementations": {
         "default": "07-rm.bsh"
-      }
+      },
+      "description": "Train a reward model from ranked response pairs."
     },
     {
       "name": "dpo",
@@ -152,7 +160,8 @@
       "file": "08-dpo.bsh",
       "implementations": {
         "default": "08-dpo.bsh"
-      }
+      },
+      "description": "Align the model with preference pairs using DPO."
     },
     {
       "name": "rlvr",
@@ -168,7 +177,8 @@
       "file": "09-rlvr.bsh",
       "implementations": {
         "default": "09-rlvr.bsh"
-      }
+      },
+      "description": "Improve verifiable reasoning with reinforcement learning."
     },
     {
       "name": "agent-rl",
@@ -184,7 +194,8 @@
       "file": "10-agent-rl.bsh",
       "implementations": {
         "default": "10-agent-rl.bsh"
-      }
+      },
+      "description": "Train agent behavior using sandboxed task feedback."
     },
     {
       "name": "distill",
@@ -200,7 +211,8 @@
       "file": "11-distill.bsh",
       "implementations": {
         "default": "11-distill.bsh"
-      }
+      },
+      "description": "Transfer behavior into a smaller student checkpoint."
     },
     {
       "name": "release",
@@ -216,7 +228,8 @@
       "file": "12-release.bsh",
       "implementations": {
         "default": "12-release.bsh"
-      }
+      },
+      "description": "Package the final checkpoint and release artifacts."
     },
     {
       "name": "eval",
@@ -232,7 +245,8 @@
       "file": "00-eval.bsh",
       "implementations": {
         "default": "00-eval.bsh"
-      }
+      },
+      "description": "Score a checkpoint on benchmark and held out suites."
     }
   ]
 }

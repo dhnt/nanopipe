@@ -1,0 +1,135 @@
+#!/usr/bin/env -S bashy --bashsharp
+# UI bridge. The Bash# verb owns lifecycle; its embedded Python supplies HTTP plumbing.
+~~~py as py
+def start(profile: str, port_text: str, root: str, home: str, selection: str, stages: str, init_from: str, user_home: str, search_path: str, bashy_path: str) -> int:
+    import json, os, secrets, subprocess, sys, time, urllib.request
+    from pathlib import Path
+    try: port = int(port_text)
+    except ValueError:
+        print('nanopipe: invalid UI port', file=sys.stderr); return 2
+    if not 1 <= port <= 65535:
+        print('nanopipe: invalid UI port', file=sys.stderr); return 2
+    record = Path(home) / 'ui.json'
+    record.parent.mkdir(parents=True, exist_ok=True)
+    if record.exists():
+        try:
+            old = json.loads(record.read_text())
+            with urllib.request.urlopen(f"http://127.0.0.1:{old['port']}/health", timeout=1) as response:
+                if json.load(response).get('instance') == old['instance']:
+                    if (old['port'],old['profile'],old.get('selection',''),old.get('stages',''),old.get('init_from','')) != (port,profile,selection,stages,init_from):
+                        print('nanopipe: UI is already running; stop it before changing settings', file=sys.stderr); return 2
+                    print(f"http://127.0.0.1:{old['port']}/"); return 0
+        except Exception:
+            record.unlink(missing_ok=True)
+    instance = secrets.token_hex(16)
+    command = [bashy_path, '--bashsharp', str(Path(root) / 'stages/ui.bsh'), 'serve', profile, str(port), root, home, selection, stages, init_from, instance]
+    child_env = os.environ.copy()
+    child_env.update({'HOME':user_home,'PATH':search_path,'BASHPP_PYTHON':sys.executable})
+    log = open(Path(home) / 'ui.log', 'ab')
+    proc = subprocess.Popen(command, cwd=root, env=child_env, stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
+    log.close()
+    for _ in range(40):
+        if proc.poll() is not None: break
+        try:
+            with urllib.request.urlopen(f'http://127.0.0.1:{port}/health', timeout=.3) as response:
+                if json.load(response).get('instance') == instance:
+                    record.write_text(json.dumps({'pid':proc.pid,'port':port,'instance':instance,'profile':profile,'selection':selection,'stages':stages,'init_from':init_from}))
+                    print(f'http://127.0.0.1:{port}/')
+                    return 0
+        except Exception:
+            time.sleep(.1)
+    print('nanopipe: UI server did not start', file=sys.stderr)
+    return 2
+
+def stop(home: str) -> int:
+    import json, os, signal, sys, urllib.request
+    from pathlib import Path
+    record = Path(home) / 'ui.json'
+    if not record.exists():
+        print('nanopipe: UI is not running', file=sys.stderr); return 2
+    info = json.loads(record.read_text())
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{info['port']}/health", timeout=1) as response:
+            if json.load(response).get('instance') != info['instance']:
+                raise RuntimeError('UI instance changed')
+        os.killpg(info['pid'], signal.SIGTERM)
+    except Exception as exc:
+        print(f'nanopipe: UI stop refused: {exc}', file=sys.stderr); return 2
+    record.unlink()
+    return 0
+
+def serve(profile: str, port_text: str, root: str, home: str, selection: str, stages: str, init_from: str, instance: str, user_home: str, search_path: str, python_path: str, bashy_path: str) -> int:
+    import json, os, subprocess, sys
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from pathlib import Path
+    page = (Path(root) / 'ui/index.html').read_bytes()
+    env = os.environ.copy()
+    env['NANOPIPE_HOME'] = home
+    env.update({'HOME':user_home,'PATH':search_path,'BASHPP_PYTHON':python_path})
+    for key, value in (('PIPELINE',selection),('STAGES',stages),('INIT_FROM',init_from)):
+        if value: env[key] = value
+        else: env.pop(key, None)
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path == '/health':
+                self.respond(200, 'application/json', json.dumps({'instance':instance}).encode()); return
+            if self.path in ('/', '/index.html'):
+                self.respond(200, 'text/html; charset=utf-8', page); return
+            if self.path == '/api/state':
+                try:
+                    result = subprocess.run([bashy_path,'--bashsharp',str(Path(root)/'stages/ui.bsh'),'state',profile,root,home,selection,stages,init_from], cwd=root, env=env, capture_output=True, text=True)
+                    if result.returncode:
+                        self.respond(502,'application/json',json.dumps({'error':result.stderr.strip()}).encode()); return
+                    payload = json.loads(result.stdout)
+                    for row in payload['status']['stages']:
+                        row['metrics'] = None
+                        if row['state'] == 'done' and row.get('selected', True):
+                            metric_file = Path(row['run_dir']) / 'metrics.json'
+                            if metric_file.is_file():
+                                row['metrics'] = json.loads(metric_file.read_text()).get('metrics')
+                    self.respond(200,'application/json',json.dumps(payload).encode()); return
+                except Exception as exc:
+                    self.respond(500,'application/json',json.dumps({'error':str(exc)}).encode()); return
+            self.respond(404,'text/plain',b'Not found')
+        def respond(self, code, mime, body):
+            self.send_response(code)
+            self.send_header('Content-Type',mime)
+            self.send_header('Cache-Control','no-store')
+            self.send_header('Content-Length',str(len(body)))
+            self.end_headers(); self.wfile.write(body)
+        def log_message(self, *args): pass
+    ThreadingHTTPServer(('127.0.0.1',int(port_text)),Handler).serve_forever()
+    return 0
+~~~
+mode=$1; shift
+if [ "$mode" = serve ]; then
+    profile=$1; port=$2; root=$3; home=$4; selection=$5; stages=$6; init_from=$7; instance=$8
+    user_home=$HOME; search_path=$PATH; python_path=${BASHPP_PYTHON:-python3}; bashy_path=$(command -v bashy)
+    status := py.serve(profile, port, root, home, selection, stages, init_from, instance, user_home, search_path, python_path, bashy_path)
+    exit "${status:-2}"
+fi
+if [ "$mode" = state ]; then
+    profile=$1; root=$2; NANOPIPE_HOME=$3; selection=$4; stages=$5; init_from=$6
+    export NANOPIPE_HOME
+    if [ -n "$selection" ]; then export PIPELINE=$selection; else unset PIPELINE; fi
+    if [ -n "$stages" ]; then export STAGES=$stages; else unset STAGES; fi
+    if [ -n "$init_from" ]; then export INIT_FROM=$init_from; else unset INIT_FROM; fi
+    stage_json=$("$root/nanopipe" stages --profile "$profile" --json --all) || exit 2
+    status_json=$("$root/nanopipe" status --profile "$profile" --json --all) || exit 2
+    STAGE_JSON=$stage_json STATUS_JSON=$status_json jq -cn '{stages:(env.STAGE_JSON|fromjson),status:(env.STATUS_JSON|fromjson)}'
+    exit $?
+fi
+profile=$1; port=$2; root=$3; home=$4
+if [ "$mode" = 1 ]; then
+    status := py.stop(home)
+    [ "${status:-2}" -eq 0 ] && bashy app rm nanopipe
+    exit "${status:-2}"
+fi
+selection=${PIPELINE:-}; stages=${STAGES:-}; init_from=${INIT_FROM:-}
+user_home=$HOME; search_path=$PATH; bashy_path=$(command -v bashy)
+status := py.start(profile, port, root, home, selection, stages, init_from, user_home, search_path, bashy_path)
+[ "${status:-2}" -eq 0 ] || exit "${status:-2}"
+if ! bashy app add nanopipe --port "$port" --label Nanopipe --icon '⚗️' --start "$root/nanopipe" --start ui --start --profile --start "$profile" --start --port --start "$port"; then
+    status := py.stop(home)
+    exit 2
+fi

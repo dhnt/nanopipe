@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""Observe the public CLI and the page's rendered accessible inventory."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+impl = Path(os.environ.get('IMPL', Path(__file__).resolve().parents[2]))
+mode = sys.argv[1] if len(sys.argv) > 1 else 'inventory'
+with tempfile.TemporaryDirectory(prefix='nanopipe-ui-spec-') as temporary:
+    home = Path(temporary) / 'home'
+    env = os.environ.copy()
+    env.update(NANOPIPE_HOME=str(home), PIPELINE='minimal', BASHY_HINTS='off')
+    def cli(verb):
+        result = subprocess.run(['nanopipe', verb, '--profile', 'tiny', '--json', '--all'], env=env, cwd=impl, capture_output=True, text=True)
+        if result.returncode:
+            raise RuntimeError(result.stderr)
+        return json.loads(result.stdout)
+    stages = cli('stages')
+    if mode == 'states':
+        for number, name, state in [('01','data','running'),('02','tokenizer','failed'),('03','pretrain','refused')]:
+            target = home / 'ui-state/tiny' / f'{number}-{name}.json'
+            target.parent.mkdir(parents=True, exist_ok=True)
+            (home / 'runs/tiny' / f'{number}-{name}').mkdir(parents=True, exist_ok=True)
+            target.write_text(json.dumps({'state':state,'started':'2026-01-01T00:00:00Z','started_epoch':1767225600,'finished':None,'wall_s':None}))
+    status = cli('status')
+    if mode == 'inventory':
+        data = json.dumps({'stages':stages,'status':status})
+        run = subprocess.run(['node', str(impl / 'tests/ui_dom.cjs')], input=data, text=True, capture_output=True, cwd=impl)
+        if run.returncode: raise RuntimeError(run.stderr)
+        dom = json.loads(run.stdout)
+        result = {'buttons':dom['buttons'], 'selected':dom['selected'], 'side':dom['side'], 'skipped':sum(r['state']=='skipped' for r in dom['actual']), 'labels':all(bool(r['label']) for r in dom['actual']), 'fields':sorted(dom['fields']), 'commands':sorted(x.split(' nanopipe ')[1].split(' ')[0] for x in dom['codes']), 'clicked':dom['clicked']['heading']=='01 · data' and not any(' eval ' in x for x in dom['clicked']['commands'])}
+    elif mode == 'states':
+        result = {'states':[s['state'] for s in status['stages'][:3]], 'skipped':sum(s['state']=='skipped' for s in status['stages']), 'started':all(s['started'] for s in status['stages'][:3])}
+    elif mode == 'parity':
+        stage_keys = {'name','number','order','selected','description','impl','file','kind','input'}
+        status_keys = {'name','number','selected','done','state','started','finished','wall_s','device','input','run_dir'}
+        docs = (impl / 'docs/ui.md').read_text()
+        fields = ['Stage order and selection','Pipeline or STAGES label','Circle number, name and side branch','Description','Implementation and checkpoint eligibility','Resolved input before a run','Profile and run home','Circle state and completed count','Current stage and elapsed time','Started, finished, wall time','Device and actual input','Key metrics','Run directory for checkpoint evaluation']
+        actions = ['Select a circle / inspect details','Refresh every two seconds','Run a selected stage (shown for copying)','Show stage status (shown for copying)','Evaluate a checkpoint (shown for copying)','Start and stop UI']
+        result = {'stage_keys':stage_keys <= stages['stages'][0].keys(), 'selection':stages.get('selection')=={'mode':'pipeline','value':'minimal'}, 'status_keys':status_keys <= status['stages'][0].keys(), 'home':bool(status.get('home')), 'table':all(f'| {row} |' in docs for row in fields+actions), 'fields':len(fields), 'actions':len(actions)}
+    else:
+        raise SystemExit(f'unknown probe: {mode}')
+    print(json.dumps(result,sort_keys=True))

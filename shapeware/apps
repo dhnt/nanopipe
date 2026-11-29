@@ -2,6 +2,7 @@
 #   <app> <surfaces> <note...>
 # Read by `bashy --bashsharp shapeware/index.bsh coverage`.
 pipeline      pipeline      the dag chain and the nanopipe CLI (stages, run, status, fixture, refusal and order rules)
+ui            ui            loopback pipeline console, accessible inventory and CLI parity
 eval          eval          stage 00: benchmarks and held-out domain suites on any checkpoint
 data          data          stage 01: data mix, dedup, decontamination
 tokenizer     tokenizer     stage 02: BPE tokenizer
