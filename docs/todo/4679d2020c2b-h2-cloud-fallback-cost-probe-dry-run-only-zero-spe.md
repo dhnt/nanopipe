@@ -3,14 +3,17 @@ id: 4679d2020c2b
 kind: spike
 title: 'H2: Cloud fallback cost probe (dry run only, zero spend)'
 seq: 3
-status: todo
+status: done
 priority: p3
 labels:
     - nanopipe
 created: 2026-11-29T04:21:39.263706Z
+assignee: claude-opus5.5
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
 sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
+closed: 2026-11-29T04:37:20.246198Z
+closed_by: claude-opus5.5
 ---
 
 Phase 0. Depends on: none.

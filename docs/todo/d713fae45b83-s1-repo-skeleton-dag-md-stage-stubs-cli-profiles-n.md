@@ -3,11 +3,13 @@ id: d713fae45b83
 kind: task
 title: 'S1: Repo skeleton: dag.md, stage stubs, CLI, profiles, nanochat pin'
 seq: 4
-status: todo
+status: assigned
 priority: p1
 labels:
     - nanopipe
 created: 2026-11-29T04:21:39.863049Z
+weave: 1
+assignee: codex-gpt6-sol
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
 sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'

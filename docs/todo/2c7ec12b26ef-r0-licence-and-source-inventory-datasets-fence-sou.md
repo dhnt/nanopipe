@@ -3,11 +3,13 @@ id: 2c7ec12b26ef
 kind: doc
 title: 'R0: Licence and source inventory: datasets, fence sources, teacher models'
 seq: 1
-status: todo
+status: assigned
 priority: p1
 labels:
     - nanopipe
 created: 2026-11-29T04:21:38.104543Z
+weave: 2
+assignee: muse-conductor
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
 sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
