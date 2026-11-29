@@ -3,16 +3,17 @@ id: 99007cbed53f
 kind: feature
 title: 'S8: Stage 07: reward model (Bradley-Terry, AI feedback + verifier pairs)'
 seq: 11
-status: assigned
+status: done
 priority: p2
 labels:
     - nanopipe
 created: 2026-11-29T04:21:43.871451Z
-weave: 9
 assignee: claude-opus5
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
 sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
+closed: 2026-11-29T05:54:48.298207Z
+closed_by: claude-opus5.5
 ---
 
 Phase 1. Depends on: S7, S6.

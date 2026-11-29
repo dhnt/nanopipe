@@ -3,16 +3,17 @@ id: 9df99f62b4c7
 kind: feature
 title: 'S9: Stage 08: DPO on delta-learning pairs'
 seq: 12
-status: assigned
+status: done
 priority: p2
 labels:
     - nanopipe
 created: 2026-11-29T04:21:44.427852Z
-weave: 10
 assignee: muse-ember
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
 sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
+closed: 2026-11-29T05:25:52.308709Z
+closed_by: claude-opus5.5
 ---
 
 Phase 1. Depends on: S8.

@@ -3,16 +3,17 @@ id: 4ffc2fefe147
 kind: feature
 title: 'S4: Stage 03: pretraining on ROCm (Muon, WSD schedule)'
 seq: 7
-status: assigned
+status: done
 priority: p2
 labels:
     - nanopipe
 created: 2026-11-29T04:21:41.587359Z
-weave: 5
 assignee: codex-gpt6-sol
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
 sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
+closed: 2026-11-29T05:25:46.498472Z
+closed_by: claude-opus5.5
 ---
 
 Phase 1. Depends on: S3, H1 (accepted). Venue: GPU host per H1 rules.

@@ -3,16 +3,17 @@ id: 5b13b5e96b93
 kind: feature
 title: 'S11: Stage 10: agentic RL in the sandbox (multi-turn)'
 seq: 14
-status: assigned
+status: done
 priority: p2
 labels:
     - nanopipe
 created: 2026-11-29T04:21:45.575404Z
-weave: 12
 assignee: claude-fable5.1
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
 sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
+closed: 2026-11-29T06:05:29.490527Z
+closed_by: claude-opus5.5
 ---
 
 Phase 1. Depends on: S10, S8, S6.

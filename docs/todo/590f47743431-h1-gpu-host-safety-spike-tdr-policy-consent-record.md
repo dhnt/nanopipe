@@ -3,7 +3,7 @@ id: 590f47743431
 kind: spike
 title: 'H1: GPU host safety spike: TDR policy, consent record, bounded ROCm probe'
 seq: 2
-status: assigned
+status: done
 priority: p1
 labels:
     - nanopipe
@@ -12,6 +12,8 @@ assignee: claude-opus5.5
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
 sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
+closed: 2026-11-29T08:13:49.449265Z
+closed_by: claude-opus5.5
 ---
 
 Phase 0. Depends on: none. Venue: the Strix Halo class GPU host (native Windows PyTorch-ROCm first, WSL second). Claim the host before any step; release after.
