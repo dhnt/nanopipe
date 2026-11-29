@@ -3,12 +3,13 @@ id: 6df3b4198ded
 kind: feature
 title: 'SH1a: Pipeline: stage selection (PIPELINE ladder minimal..full, STAGES, INIT_FROM) + CLI fixes'
 seq: 24
-status: todo
+status: assigned
 priority: p1
 labels:
     - nanopipe
     - shapeware
 created: 2026-11-29T15:18:12.64912Z
+weave: 21
 assignee: codex-gpt6-sol
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
@@ -38,6 +39,11 @@ C. A reusable rod, not a fish (owner, 2026-11-29): the pipeline must be reconfig
 - INIT_FROM for ANY single stage: `STAGES=<stage> INIT_FROM=<run dir>` runs any checkpoint-consuming stage alone from that checkpoint (same tokenizer required; refuse with exit 2 when the tokenizer or model config does not match). Test every checkpoint stage alone this way on the tiny profile.
 - Adding a stage needs no core edit: a stage file + a registry entry (+ an optional module). Test: a test adds a dummy checkpoint stage through a temporary registry, runs it inside a chain between two existing stages, and runs the chain again with it skipped.
 - docs/extending.md: how to add a stage, swap an implementation, skip stages, start from a checkpoint; keep it short and concrete.
+D. Composition is data + Bash#, not hard-coded (owner, 2026-11-29): nothing about WHICH stages exist, their order, inputs, ladder rungs or implementations may be hard-coded in Python.
+- Declarative files (YAML or JSON): the stage registry (`stages/stages.yaml`), the ladder rungs (`stages/pipelines.yaml`), and the implementations each stage offers.
+- Orchestration in Bash#: one script (e.g. `stages/pipeline.bsh`) reads those files, applies PIPELINE / STAGES / INIT_FROM / <STAGE>_IMPL, resolves each selected stage's input, refuses impossible selections, and runs the stage files in order. `nanopipe stages`, `nanopipe chain` (or `run` over a selection) and the dag call this script; the GPU-host runner gets the list from it.
+- Python stays inside each stage's own work (its ~~~py fence and src/nanopipe/stages/<stage>.py) plus small shared helpers (checkpoint I/O, metrics). core.py loses its hard-coded per-stage branches (pretrain/midtrain/longctx special cases); a stage that needs special input handling declares it in the registry.
+- Acceptance adds: grep shows no stage name list or ladder in Python outside tests; adding the dummy stage in the test touches only YAML and a stage file.
 B. CLI fixes from the pipeline spec's known issues: KI-1 (run data/tokenizer without a manifest prints a raw system error -> a clear refusal), KI-2 (tiny data on an empty home), KI-3 (one rule for relative or unset NANOPIPE_HOME across commands), KI-4 + feature side-stage-status (05a in stages and status). Close each KI in SKILL.md when fixed.
 Part of SH1 (9c029a5d, phase 2, shaping round 1). The owner accepted all 15 specs as written (docs/owner-review-l1.md, gate 1 passed). This is a SHAPING pass on an existing app:
 1. Spec first: add or adjust features in the surface's features.yaml and new numbered assertions in CONTRACT.md for the behaviour you add; `bashy conform spec check` stays clean. Never edit or delete an existing assertion; a needed change to one is reported to the conductor.
