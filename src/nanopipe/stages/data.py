@@ -12,7 +12,7 @@ import pyarrow.parquet as pq
 
 from nanopipe.core import UsageError, data_dir, stage_dir
 from nanopipe.data.minhash import MinHash, windows
-from nanopipe.data.sources import CODE, DOMAIN, LICENSES, MATH, PINS, WEB, training_rows
+from nanopipe.data.sources import CODE, CODE_SMOKE, DOMAIN, LICENSES, MATH, PINS, WEB, training_rows
 from nanopipe.source import ROOT
 
 
@@ -100,7 +100,8 @@ def run_stage(*, profile, seed, device, input_path, values, metrics):
         rows.append({"text": text, "source": source, "provenance": json.dumps(provenance, sort_keys=True)})
         counts["rows"] += 1
         counts["bytes"] += len(raw)
-    required = {"fixture", DOMAIN} if profile == "tiny" else {WEB, CODE, MATH, DOMAIN}
+    code = CODE_SMOKE if values.get("DATA_CODE_SOURCE", "stack-v2") == "cleared-repos" else CODE
+    required = {"fixture", DOMAIN} if profile == "tiny" else {WEB, code, MATH, DOMAIN}
     if any(not stats[s]["rows"] for s in required):
         raise UsageError("at least one source has no usable training documents")
     random.Random(seed).shuffle(rows)

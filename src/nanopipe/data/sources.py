@@ -13,12 +13,14 @@ from nanopipe.source import ROOT
 WEB = "HuggingFaceTB/smollm-corpus"
 MATH = "openai/gsm8k"
 CODE = "bigcode/the-stack-v2"
+CODE_SMOKE = "karpathy/nanochat"  # smoke-profile code source (pinned checkout, MIT)
 DOMAIN = "qiangli/bashy"
 PINS = {WEB: "3ba9d605774198c5868892d7a8deda78031a781f",
         MATH: "740312add88f781978c0658806c59bc2815b9866",
         CODE: "e565caa3a78c2423bd374333a472b049eb090e47",
-        DOMAIN: "5715541607b6cbed79375451c761097dabbdd926"}
-LICENSES = {WEB: "ODC-By-1.0", MATH: "MIT", DOMAIN: "BSD-3-Clause", CODE: "per-file"}
+        DOMAIN: "5715541607b6cbed79375451c761097dabbdd926",
+        CODE_SMOKE: "92d63d4e8bb4df75c3b71618f31ddde2378b2bcd"}
+LICENSES = {WEB: "ODC-By-1.0", MATH: "MIT", DOMAIN: "BSD-3-Clause", CODE: "per-file", CODE_SMOKE: "MIT"}
 PERMITTED = {"MIT", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0"}
 
 
@@ -83,9 +85,32 @@ def code_content(row):
     return gzip.decompress(result.stdout).decode(row.get("src_encoding") or "utf-8")
 
 
+def _web_math_rows(values):
+    web = hub_rows(WEB, "fineweb-edu-dedup/train-00000-of-00234.parquet", ["text"], "odc-by")
+    for row in islice(web, int(values.get("DATA_WEB_ROWS", 4096))):
+        yield WEB, row["text"], {}
+    math = hub_rows(MATH, "main/train-00000-of-00001.parquet", ["question", "answer"], "mit")
+    for row in islice(math, int(values.get("DATA_MATH_ROWS", 1024))):
+        yield MATH, row["question"] + "\n" + row["answer"], {}
+
+
 def training_rows(profile, values):
     if profile == "tiny":
         yield from fixture_rows(profile)
+    elif values.get("DATA_CODE_SOURCE", "stack-v2") == "cleared-repos":
+        # Smoke profile: code rows from the pinned, licence-cleared nanochat checkout (MIT) that
+        # `nanopipe source` already fetched. No gated dataset, no object-store client, no extra download.
+        from nanopipe.source import SOURCE
+        from nanopipe.source import PIN as NANOCHAT_COMMIT
+        files = sorted(p for p in SOURCE.rglob("*.py") if ".git" not in p.parts)
+        if not files:
+            raise UsageError("DATA_CODE_SOURCE=cleared-repos needs `nanopipe source` first")
+        for path in islice(files, int(values.get("DATA_CODE_ROWS", 2048))):
+            rel = path.relative_to(SOURCE).as_posix()
+            yield CODE_SMOKE, path.read_text(errors="replace"), {
+                "repo_name": "karpathy/nanochat", "revision_id": NANOCHAT_COMMIT, "path": rel,
+                "blob_id": "git:" + rel, "licenses": ["MIT"]}
+        yield from _web_math_rows(values)
     else:
         # Hydrated Stack v2 files come from the operator's approved source cache.
         cache = home() / "sources" / CODE / PINS[CODE]
@@ -108,12 +133,7 @@ def training_rows(profile, values):
                 raise UsageError("missing Stack v2 per-file provenance")
             provenance["licenses"] = sorted(licences)
             yield CODE, code_content(row), provenance
-        web = hub_rows(WEB, "fineweb-edu-dedup/train-00000-of-00234.parquet", ["text"], "odc-by")
-        for row in islice(web, int(values.get("DATA_WEB_ROWS", 4096))):
-            yield WEB, row["text"], {}
-        math = hub_rows(MATH, "main/train-00000-of-00001.parquet", ["question", "answer"], "mit")
-        for row in islice(math, int(values.get("DATA_MATH_ROWS", 1024))):
-            yield MATH, row["question"] + "\n" + row["answer"], {}
+        yield from _web_math_rows(values)
     # Reviewed, scrubbed excerpts. Only these pinned texts enter training.
     for name in ("hello.bsh", "hello_island.bsh", "quickstart.md"):
         path = ROOT / "data/data" / (name + ".txt")

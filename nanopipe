@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Run with the local uv environment when present.
+# Run with the local uv environment when present (POSIX or Windows venv layout).
 root=$(cd "$(dirname "$0")" && pwd)
-if [ -x "$root/.venv/bin/python" ]; then
-    exec "$root/.venv/bin/python" -m nanopipe.cli "$@"
-fi
+for py in "$root/.venv/bin/python" "$root/.venv/Scripts/python.exe"; do
+    if [ -x "$py" ] || [ -f "$py" ]; then
+        exec "$py" -m nanopipe.cli "$@"
+    fi
+done
 exec python3 -m nanopipe.cli "$@"
