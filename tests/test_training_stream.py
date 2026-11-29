@@ -62,7 +62,8 @@ def test_pretrain_resume_matches_uninterrupted(monkeypatch, tmp_path):
     torch.set_num_threads(1)
     fixture("tiny")
     pretrain.train("tiny")
-    path = checkpoint_dir("pretrain", "tiny") / "training.pt"
+    path = checkpoint_dir("pretrain", "tiny").parent / ".resume" / "training.pt"
+    assert sorted(p.name for p in checkpoint_dir("pretrain", "tiny").iterdir()) == ["meta_000000.json", "model_000000.pt"]
     expected = torch.load(path, weights_only=False)
     # Rebuild identical inputs and initialization, then fail AFTER a durable save.
     fixture("tiny")

@@ -132,7 +132,9 @@ def train(profile: str, seed: int | None = None) -> dict:
     if device.type == "cuda":
         torch.cuda.reset_peak_memory_stats()
     fingerprint = _fingerprint(profile, values, seed)
-    progress_path = checkpoint_dir("pretrain", profile) / "training.pt"
+    # Resumable progress lives beside the checkpoint, never inside ckpt/ (that
+    # folder holds only the exported model files the later stages load).
+    progress_path = checkpoint_dir("pretrain", profile).parent / ".resume" / "training.pt"
     progress = None
     if progress_path.is_file():
         progress = torch.load(progress_path, map_location="cpu", weights_only=False)
