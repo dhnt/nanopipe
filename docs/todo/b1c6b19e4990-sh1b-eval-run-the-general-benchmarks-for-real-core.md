@@ -29,3 +29,9 @@ Part of SH1 (9c029a5d, phase 2, shaping round 1). The owner accepted all 15 spec
 Venue: this machine, CPU, tiny profile only. No GPU, no large downloads.
 Report: commits, the features and assertions added, cert/mutate numbers per surface, and any bashy shapeware or conform defect (stop and tell the conductor if one blocks you or a missing feature would clearly speed you up).
 Common rules: start from origin/main; commit trailers Sprint: #750, Story: #<seq>, Story-ID: <id>, Agent: <your agent name>; public repo: no host names, addresses, home paths, personal names or credentials.
+
+## Conductor review 1 (2026-11-29 ~07:45 PST): one fix before acceptance
+
+Integrated on main as 2d5f938; the benchmarks work, and cert PASS 3 runs with no noisy assertion was reproduced.
+But acceptance requires EVERY mutant killed, and your own evidence/eval-mutate.log shows `SURVIVED cli E-17/exit` (24 killed, 1 survived). The conductor reproduced that survivor.
+E-17 (`test -z "$(find "$TMPDIR" -name 'np-home-*' -print)"`) does not observe anything when TMPDIR is empty or unset in the judge's fresh HOME (find then searches elsewhere or errors silently), so flipping its exit expectation goes unnoticed. Make the assertion observe the real location (for example, point TMPDIR at a known folder in the assertion setup and check both that an evaluation ran and that no np-home-* folder remains there), then rerun mutate until it reports 0 survivors. Commit the new sealed evidence. Do not change E-01..E-16.
