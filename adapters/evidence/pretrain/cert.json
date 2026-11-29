@@ -1,0 +1,90 @@
+{
+  "conform_version": "0.1.1",
+  "contract_sha256": "089fcc5ff420d98082225a7ee647b72021dcb1174b1e4f7ce7d936b8d7af6ad3",
+  "candidate": {
+    "name": "nanopipe",
+    "digest": "sha256:22ef08ac981b3127abcdcdd9da58ae0f077af8cd9af258debc385c7f5de3566e"
+  },
+  "reference": {
+    "name": "nanopipe",
+    "digest": "sha256:22ef08ac981b3127abcdcdd9da58ae0f077af8cd9af258debc385c7f5de3566e"
+  },
+  "environment": {
+    "os": "darwin",
+    "arch": "arm64",
+    "go_version": "go1.27.4",
+    "shell": "sh"
+  },
+  "baseline": {
+    "runs": 3,
+    "noisy": [
+      "F-03"
+    ],
+    "reference_runs": [
+      {
+        "F-01": "PASS",
+        "F-02": "PASS",
+        "F-03": "FAIL",
+        "F-04": "PASS",
+        "F-05": "PASS"
+      },
+      {
+        "F-01": "PASS",
+        "F-02": "PASS",
+        "F-03": "FAIL",
+        "F-04": "PASS",
+        "F-05": "PASS"
+      },
+      {
+        "F-01": "PASS",
+        "F-02": "PASS",
+        "F-03": "FAIL",
+        "F-04": "PASS",
+        "F-05": "PASS"
+      }
+    ]
+  },
+  "layers": {
+    "cli": "INCONCLUSIVE"
+  },
+  "verdict": "INCONCLUSIVE",
+  "results": [
+    {
+      "layer": "cli",
+      "name": "F-01",
+      "status": "PASS",
+      "detail": "ok (exit matched; plain text open)",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "F-02",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "F-03",
+      "status": "INCONCLUSIVE",
+      "detail": "flaky on reference-vs-reference baseline ($.stages[0].done: expected false, got true)",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "F-04",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "F-05",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    }
+  ],
+  "timestamp": "2026-11-29T18:11:08Z",
+  "seal": "e88c358245a09f794100c81c389c55b6cd8d3f3ae421c7ee0e5851304dc0b4d7"
+}

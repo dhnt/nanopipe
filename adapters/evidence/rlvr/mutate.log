@@ -1,0 +1,87 @@
+2026-11-29 10:14:21,482 - rustbpe - [32m[1mINFO[0m - Processing sequences from iterator (buffer_size: 8192)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Processed 64 sequences total, 40 unique
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Starting BPE training: 247 merges to compute
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Computing initial pair counts from 40 unique sequences
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Building heap with 122 unique pairs
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Starting merge loop
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m1%[0m (3/247 merges) - Last merge: (101, 108) -> 258 (frequency: 80)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m2%[0m (5/247 merges) - Last merge: (111, 114) -> 260 (frequency: 80)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m3%[0m (8/247 merges) - Last merge: (32, 116) -> 263 (frequency: 64)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m4%[0m (10/247 merges) - Last merge: (116, 115) -> 265 (frequency: 64)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m5%[0m (13/247 merges) - Last merge: (97, 115) -> 268 (frequency: 48)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m6%[0m (15/247 merges) - Last merge: (111, 100) -> 270 (frequency: 48)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m7%[0m (18/247 merges) - Last merge: (32, 101) -> 273 (frequency: 32)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m8%[0m (20/247 merges) - Last merge: (32, 111) -> 275 (frequency: 32)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m9%[0m (23/247 merges) - Last merge: (101, 110) -> 278 (frequency: 32)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m10%[0m (25/247 merges) - Last merge: (109, 269) -> 280 (frequency: 32)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m11%[0m (28/247 merges) - Last merge: (117, 116) -> 283 (frequency: 32)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m12%[0m (30/247 merges) - Last merge: (262, 104) -> 285 (frequency: 32)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m13%[0m (33/247 merges) - Last merge: (270, 258) -> 288 (frequency: 32)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m14%[0m (35/247 merges) - Last merge: (284, 259) -> 290 (frequency: 32)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m15%[0m (38/247 merges) - Last merge: (32, 103) -> 293 (frequency: 16)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m16%[0m (40/247 merges) - Last merge: (32, 105) -> 295 (frequency: 16)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m17%[0m (42/247 merges) - Last merge: (32, 281) -> 297 (frequency: 16)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m18%[0m (45/247 merges) - Last merge: (97, 108) -> 300 (frequency: 16)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m19%[0m (47/247 merges) - Last merge: (97, 114) -> 302 (frequency: 16)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m20%[0m (50/247 merges) - Last merge: (99, 117) -> 305 (frequency: 16)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m21%[0m (52/247 merges) - Last merge: (99, 265) -> 307 (frequency: 16)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m22%[0m (55/247 merges) - Last merge: (101, 268) -> 310 (frequency: 16)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m23%[0m (57/247 merges) - Last merge: (101, 308) -> 312 (frequency: 16)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m24%[0m (60/247 merges) - Last merge: (105, 112) -> 315 (frequency: 16)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m25%[0m (62/247 merges) - Last merge: (105, 281) -> 317 (frequency: 16)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m26%[0m (65/247 merges) - Last merge: (108, 121) -> 320 (frequency: 16)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m27%[0m (67/247 merges) - Last merge: (108, 311) -> 322 (frequency: 16)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m28%[0m (70/247 merges) - Last merge: (111, 270) -> 325 (frequency: 16)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m29%[0m (72/247 merges) - Last merge: (111, 313) -> 327 (frequency: 16)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m30%[0m (75/247 merges) - Last merge: (112, 283) -> 330 (frequency: 16)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m31%[0m (77/247 merges) - Last merge: (115, 117) -> 332 (frequency: 16)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m32%[0m (80/247 merges) - Last merge: (117, 324) -> 335 (frequency: 16)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m33%[0m (82/247 merges) - Last merge: (120, 116) -> 337 (frequency: 16)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m34%[0m (84/247 merges) - Last merge: (256, 335) -> 339 (frequency: 16)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m35%[0m (87/247 merges) - Last merge: (260, 100) -> 342 (frequency: 16)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m36%[0m (89/247 merges) - Last merge: (260, 116) -> 344 (frequency: 16)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m37%[0m (92/247 merges) - Last merge: (262, 269) -> 347 (frequency: 16)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m38%[0m (94/247 merges) - Last merge: (263, 279) -> 349 (frequency: 16)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m39%[0m (97/247 merges) - Last merge: (266, 306) -> 352 (frequency: 16)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m40%[0m (99/247 merges) - Last merge: (266, 332) -> 354 (frequency: 16)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m41%[0m (102/247 merges) - Last merge: (272, 276) -> 357 (frequency: 16)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m42%[0m (104/247 merges) - Last merge: (273, 331) -> 359 (frequency: 16)
+2026-11-29 10:14:21,484 - rustbpe - [32m[1mINFO[0m - Progress: [1m43%[0m (107/247 merges) - Last merge: (275, 283) -> 362 (frequency: 16)
+2026-11-29 10:14:21,485 - rustbpe - [32m[1mINFO[0m - Progress: [1m44%[0m (109/247 merges) - Last merge: (285, 344) -> 364 (frequency: 16)
+2026-11-29 10:14:21,485 - rustbpe - [32m[1mINFO[0m - Progress: [1m45%[0m (112/247 merges) - Last merge: (290, 115) -> 367 (frequency: 16)
+2026-11-29 10:14:21,485 - rustbpe - [32m[1mINFO[0m - Progress: [1m46%[0m (114/247 merges) - Last merge: (293, 325) -> 369 (frequency: 16)
+2026-11-29 10:14:21,485 - rustbpe - [32m[1mINFO[0m - Progress: [1m47%[0m (117/247 merges) - Last merge: (296, 342) -> 372 (frequency: 16)
+2026-11-29 10:14:21,485 - rustbpe - [32m[1mINFO[0m - Progress: [1m48%[0m (119/247 merges) - Last merge: (304, 115) -> 374 (frequency: 16)
+2026-11-29 10:14:21,485 - rustbpe - [32m[1mINFO[0m - Progress: [1m49%[0m (122/247 merges) - Last merge: (316, 309) -> 377 (frequency: 16)
+2026-11-29 10:14:21,485 - rustbpe - [32m[1mINFO[0m - Progress: [1m50%[0m (124/247 merges) - Last merge: (334, 376) -> 379 (frequency: 16)
+2026-11-29 10:14:21,485 - rustbpe - [32m[1mINFO[0m - Progress: [1m51%[0m (126/247 merges) - Last merge: (345, 374) -> 381 (frequency: 16)
+2026-11-29 10:14:21,485 - rustbpe - [32m[1mINFO[0m - Progress: [1m52%[0m (129/247 merges) - Last merge: (348, 279) -> 384 (frequency: 16)
+2026-11-29 10:14:21,485 - rustbpe - [32m[1mINFO[0m - Progress: [1m53%[0m (131/247 merges) - Last merge: (350, 377) -> 386 (frequency: 16)
+2026-11-29 10:14:21,485 - rustbpe - [32m[1mINFO[0m - Progress: [1m54%[0m (134/247 merges) - Last merge: (354, 321) -> 389 (frequency: 16)
+2026-11-29 10:14:21,485 - rustbpe - [32m[1mINFO[0m - Progress: [1m55%[0m (136/247 merges) - Last merge: (357, 97) -> 391 (frequency: 16)
+2026-11-29 10:14:21,485 - rustbpe - [32m[1mINFO[0m - Progress: [1m56%[0m (139/247 merges) - Last merge: (360, 379) -> 394 (frequency: 16)
+2026-11-29 10:14:21,485 - rustbpe - [32m[1mINFO[0m - Progress: [1m57%[0m (141/247 merges) - Last merge: (365, 307) -> 396 (frequency: 16)
+2026-11-29 10:14:21,485 - rustbpe - [32m[1mINFO[0m - Finished training: 142 merges completed
+2026-11-29 10:14:21,493 - nanochat.checkpoint_manager - [32m[1mINFO[0m - Saved model parameters to: /var/folders/vg/nlsn8n8x77n1xgg2nlpnvz180000gn/T/tmp.mwYNcByoHb/seed/runs/tiny/03-pretrain/ckpt/model_000000.pt
+2026-11-29 10:14:21,493 - nanochat.checkpoint_manager - [32m[1mINFO[0m - Saved metadata to: /var/folders/vg/nlsn8n8x77n1xgg2nlpnvz180000gn/T/tmp.mwYNcByoHb/seed/runs/tiny/03-pretrain/ckpt/meta_000000.json
+2026-11-29 10:14:21,495 - nanochat.checkpoint_manager - [32m[1mINFO[0m - Saved model parameters to: /var/folders/vg/nlsn8n8x77n1xgg2nlpnvz180000gn/T/tmp.mwYNcByoHb/seed/runs/tiny/04-midtrain/ckpt/model_000000.pt
+2026-11-29 10:14:21,495 - nanochat.checkpoint_manager - [32m[1mINFO[0m - Saved metadata to: /var/folders/vg/nlsn8n8x77n1xgg2nlpnvz180000gn/T/tmp.mwYNcByoHb/seed/runs/tiny/04-midtrain/ckpt/meta_000000.json
+2026-11-29 10:14:21,496 - nanochat.checkpoint_manager - [32m[1mINFO[0m - Saved model parameters to: /var/folders/vg/nlsn8n8x77n1xgg2nlpnvz180000gn/T/tmp.mwYNcByoHb/seed/runs/tiny/05-longctx/ckpt/model_000000.pt
+2026-11-29 10:14:21,496 - nanochat.checkpoint_manager - [32m[1mINFO[0m - Saved metadata to: /var/folders/vg/nlsn8n8x77n1xgg2nlpnvz180000gn/T/tmp.mwYNcByoHb/seed/runs/tiny/05-longctx/ckpt/meta_000000.json
+2026-11-29 10:14:21,498 - nanochat.checkpoint_manager - [32m[1mINFO[0m - Saved model parameters to: /var/folders/vg/nlsn8n8x77n1xgg2nlpnvz180000gn/T/tmp.mwYNcByoHb/seed/runs/tiny/06-sft/ckpt/model_000000.pt
+2026-11-29 10:14:21,498 - nanochat.checkpoint_manager - [32m[1mINFO[0m - Saved metadata to: /var/folders/vg/nlsn8n8x77n1xgg2nlpnvz180000gn/T/tmp.mwYNcByoHb/seed/runs/tiny/06-sft/ckpt/meta_000000.json
+2026-11-29 10:14:21,499 - nanochat.checkpoint_manager - [32m[1mINFO[0m - Saved model parameters to: /var/folders/vg/nlsn8n8x77n1xgg2nlpnvz180000gn/T/tmp.mwYNcByoHb/seed/runs/tiny/07-rm/ckpt/model_000000.pt
+2026-11-29 10:14:21,499 - nanochat.checkpoint_manager - [32m[1mINFO[0m - Saved metadata to: /var/folders/vg/nlsn8n8x77n1xgg2nlpnvz180000gn/T/tmp.mwYNcByoHb/seed/runs/tiny/07-rm/ckpt/meta_000000.json
+2026-11-29 10:14:21,503 - nanochat.checkpoint_manager - [32m[1mINFO[0m - Saved model parameters to: /var/folders/vg/nlsn8n8x77n1xgg2nlpnvz180000gn/T/tmp.mwYNcByoHb/seed/runs/tiny/07-rm/reward/model_000000.pt
+2026-11-29 10:14:21,503 - nanochat.checkpoint_manager - [32m[1mINFO[0m - Saved metadata to: /var/folders/vg/nlsn8n8x77n1xgg2nlpnvz180000gn/T/tmp.mwYNcByoHb/seed/runs/tiny/07-rm/reward/meta_000000.json
+2026-11-29 10:14:21,505 - nanochat.checkpoint_manager - [32m[1mINFO[0m - Saved model parameters to: /var/folders/vg/nlsn8n8x77n1xgg2nlpnvz180000gn/T/tmp.mwYNcByoHb/seed/runs/tiny/08-dpo/ckpt/model_000000.pt
+2026-11-29 10:14:21,505 - nanochat.checkpoint_manager - [32m[1mINFO[0m - Saved metadata to: /var/folders/vg/nlsn8n8x77n1xgg2nlpnvz180000gn/T/tmp.mwYNcByoHb/seed/runs/tiny/08-dpo/ckpt/meta_000000.json
+2026-11-29 10:14:21,507 - nanochat.checkpoint_manager - [32m[1mINFO[0m - Saved model parameters to: /var/folders/vg/nlsn8n8x77n1xgg2nlpnvz180000gn/T/tmp.mwYNcByoHb/seed/runs/tiny/09-rlvr/ckpt/model_000000.pt
+2026-11-29 10:14:21,507 - nanochat.checkpoint_manager - [32m[1mINFO[0m - Saved metadata to: /var/folders/vg/nlsn8n8x77n1xgg2nlpnvz180000gn/T/tmp.mwYNcByoHb/seed/runs/tiny/09-rlvr/ckpt/meta_000000.json
+2026-11-29 10:14:21,509 - nanochat.checkpoint_manager - [32m[1mINFO[0m - Saved model parameters to: /var/folders/vg/nlsn8n8x77n1xgg2nlpnvz180000gn/T/tmp.mwYNcByoHb/seed/runs/tiny/10-agent-rl/ckpt/model_000000.pt
+2026-11-29 10:14:21,509 - nanochat.checkpoint_manager - [32m[1mINFO[0m - Saved metadata to: /var/folders/vg/nlsn8n8x77n1xgg2nlpnvz180000gn/T/tmp.mwYNcByoHb/seed/runs/tiny/10-agent-rl/ckpt/meta_000000.json
+2026-11-29 10:14:21,510 - nanochat.checkpoint_manager - [32m[1mINFO[0m - Saved model parameters to: /var/folders/vg/nlsn8n8x77n1xgg2nlpnvz180000gn/T/tmp.mwYNcByoHb/seed/runs/tiny/11-distill/ckpt/model_000000.pt
+2026-11-29 10:14:21,510 - nanochat.checkpoint_manager - [32m[1mINFO[0m - Saved metadata to: /var/folders/vg/nlsn8n8x77n1xgg2nlpnvz180000gn/T/tmp.mwYNcByoHb/seed/runs/tiny/11-distill/ckpt/meta_000000.json
+2026-11-29 10:14:21,512 - nanochat.checkpoint_manager - [32m[1mINFO[0m - Saved model parameters to: /var/folders/vg/nlsn8n8x77n1xgg2nlpnvz180000gn/T/tmp.mwYNcByoHb/seed/runs/tiny/12-release/ckpt/model_000000.pt
+2026-11-29 10:14:21,512 - nanochat.checkpoint_manager - [32m[1mINFO[0m - Saved metadata to: /var/folders/vg/nlsn8n8x77n1xgg2nlpnvz180000gn/T/tmp.mwYNcByoHb/seed/runs/tiny/12-release/ckpt/meta_000000.json
+conform mutate: baseline not PASS: F-01

@@ -1,0 +1,91 @@
+{
+  "conform_version": "0.1.1",
+  "contract_sha256": "f9a042b64f4536794bb63763b72112bd0f6eea9236b42bc5c2455008cc32319a",
+  "candidate": {
+    "name": "nanopipe",
+    "digest": "sha256:22ef08ac981b3127abcdcdd9da58ae0f077af8cd9af258debc385c7f5de3566e"
+  },
+  "reference": {
+    "name": "nanopipe",
+    "digest": "sha256:22ef08ac981b3127abcdcdd9da58ae0f077af8cd9af258debc385c7f5de3566e"
+  },
+  "environment": {
+    "os": "darwin",
+    "arch": "arm64",
+    "go_version": "go1.27.4",
+    "shell": "sh"
+  },
+  "baseline": {
+    "runs": 3,
+    "noisy": [
+      "F-03",
+      "F-05"
+    ],
+    "reference_runs": [
+      {
+        "F-01": "PASS",
+        "F-02": "PASS",
+        "F-03": "FAIL",
+        "F-04": "PASS",
+        "F-05": "FAIL"
+      },
+      {
+        "F-01": "PASS",
+        "F-02": "PASS",
+        "F-03": "FAIL",
+        "F-04": "PASS",
+        "F-05": "FAIL"
+      },
+      {
+        "F-01": "PASS",
+        "F-02": "PASS",
+        "F-03": "FAIL",
+        "F-04": "PASS",
+        "F-05": "FAIL"
+      }
+    ]
+  },
+  "layers": {
+    "cli": "INCONCLUSIVE"
+  },
+  "verdict": "INCONCLUSIVE",
+  "results": [
+    {
+      "layer": "cli",
+      "name": "F-01",
+      "status": "PASS",
+      "detail": "ok (exit matched; plain text open)",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "F-02",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "F-03",
+      "status": "INCONCLUSIVE",
+      "detail": "flaky on reference-vs-reference baseline ($.stages[0].done: expected false, got true)",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "F-04",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "F-05",
+      "status": "INCONCLUSIVE",
+      "detail": "flaky on reference-vs-reference baseline (exit 0 != expected 2 (out: ))",
+      "freshness": "fresh"
+    }
+  ],
+  "timestamp": "2026-11-29T18:08:11Z",
+  "seal": "c94a1ce7f8f275e37406d25c6f48e7031b522d2eb6130bec8a1e0529e48f7991"
+}

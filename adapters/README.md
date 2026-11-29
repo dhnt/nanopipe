@@ -41,3 +41,18 @@ command and cleanup; eval retains its existing 10/20/60-second budgets. Containe
 cleanup has a separate 10-second cap. Native Windows and real OCI/GPU execution
 must be checked by the conductor on the target host; portable fake-runtime and
 loopback HTTP tests do not claim that evidence.
+
+Sandbox operation inputs (in addition to the common envelope):
+
+| Operation | Fields |
+|---|---|
+| `run` | `argv`, `timeout`; optional `cwd`, `env`, `cut`, `discard`, `text` |
+| `trajectory_argv` | `engine` (argv prefix), `root`, `script`, `timeout`, `image`, `memory`, `pids` |
+| `agent_argv` | `config` (`image`, `shell`, `pids_limit`, `memory`, `cpus`), `work`, `home`, `sandbox_env` (object), `seed_mounts` (source/destination pairs), `command` |
+| `reward` | `argv` (program inside the container), `cwd`, `tiny` (boolean), `image` |
+
+The two argv operations return an array of strings. `work` and `home` accept
+native host paths or named volumes, preserving the stage's platform choice.
+`reward` returns the same result object as `run`; `tiny=true` invokes the
+stage's finite test program locally. Normal reward runs use the caller's
+`RLVR_CONTAINER_CMD` (default `podman`, or `bashy oci` on Windows).

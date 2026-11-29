@@ -1,0 +1,15 @@
+PASS shapeware/agent-rl
+PASS shapeware/data
+PASS shapeware/distill
+PASS shapeware/dpo
+PASS shapeware/eval
+PASS shapeware/longctx
+PASS shapeware/midtrain
+PASS shapeware/pipeline
+PASS shapeware/pretrain
+PASS shapeware/release
+PASS shapeware/rlvr
+PASS shapeware/rm
+PASS shapeware/sft
+PASS shapeware/tokenizer
+PASS shapeware/trajectories

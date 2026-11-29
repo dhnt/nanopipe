@@ -1,0 +1,68 @@
+{
+  "conform_version": "0.1.1",
+  "contract_sha256": "5a2cac320bf84a22381b2bd7101150fe8fbdec7e8b8b745cc0abbe93766fe130",
+  "candidate": {
+    "name": "nanopipe",
+    "digest": "sha256:22ef08ac981b3127abcdcdd9da58ae0f077af8cd9af258debc385c7f5de3566e"
+  },
+  "reference": {
+    "name": "nanopipe",
+    "digest": "sha256:22ef08ac981b3127abcdcdd9da58ae0f077af8cd9af258debc385c7f5de3566e"
+  },
+  "environment": {
+    "os": "darwin",
+    "arch": "arm64",
+    "go_version": "go1.27.4",
+    "shell": "sh"
+  },
+  "baseline": {
+    "runs": 3,
+    "noisy": [],
+    "reference_runs": [
+      {
+        "F-01": "PASS",
+        "F-02": "PASS",
+        "F-03": "PASS"
+      },
+      {
+        "F-01": "PASS",
+        "F-02": "PASS",
+        "F-03": "PASS"
+      },
+      {
+        "F-01": "PASS",
+        "F-02": "PASS",
+        "F-03": "PASS"
+      }
+    ]
+  },
+  "layers": {
+    "cli": "PASS"
+  },
+  "verdict": "PASS",
+  "results": [
+    {
+      "layer": "cli",
+      "name": "F-01",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "F-02",
+      "status": "PASS",
+      "detail": "ok (exit matched; plain text open)",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "F-03",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    }
+  ],
+  "timestamp": "2026-11-29T18:14:42Z",
+  "seal": "cd20e5a70585457902e037e18fcb096804f73f1af209188c0b2b8ed6b31e11db"
+}

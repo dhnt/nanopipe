@@ -1,0 +1,220 @@
+{
+  "conform_version": "0.1.1",
+  "contract_sha256": "d87c4a3608ee0db75bf30491a8359eaf7dd2fb139be9d83d2623d9d7762cfeee",
+  "candidate": {
+    "name": "nanopipe",
+    "digest": "sha256:1ed5224721b7ac84ce5c3388e2bfc41dcfcb0f0d257455a4e204742903b89d9e"
+  },
+  "reference": {
+    "name": "nanopipe",
+    "digest": "sha256:1ed5224721b7ac84ce5c3388e2bfc41dcfcb0f0d257455a4e204742903b89d9e"
+  },
+  "environment": {
+    "os": "darwin",
+    "arch": "arm64",
+    "go_version": "go1.27.4",
+    "shell": "sh"
+  },
+  "baseline": {
+    "runs": 3,
+    "noisy": [
+      "E-01",
+      "E-05",
+      "E-06",
+      "E-07",
+      "E-08",
+      "E-09",
+      "E-11",
+      "E-12",
+      "E-13",
+      "E-14",
+      "E-15"
+    ],
+    "reference_runs": [
+      {
+        "E-01": "FAIL",
+        "E-02": "PASS",
+        "E-03": "PASS",
+        "E-04": "PASS",
+        "E-05": "FAIL",
+        "E-06": "FAIL",
+        "E-07": "FAIL",
+        "E-08": "FAIL",
+        "E-09": "FAIL",
+        "E-10": "PASS",
+        "E-11": "FAIL",
+        "E-12": "FAIL",
+        "E-13": "FAIL",
+        "E-14": "FAIL",
+        "E-15": "FAIL",
+        "E-16": "PASS",
+        "E-17": "PASS"
+      },
+      {
+        "E-01": "FAIL",
+        "E-02": "PASS",
+        "E-03": "PASS",
+        "E-04": "PASS",
+        "E-05": "FAIL",
+        "E-06": "FAIL",
+        "E-07": "FAIL",
+        "E-08": "FAIL",
+        "E-09": "FAIL",
+        "E-10": "PASS",
+        "E-11": "FAIL",
+        "E-12": "FAIL",
+        "E-13": "FAIL",
+        "E-14": "FAIL",
+        "E-15": "FAIL",
+        "E-16": "PASS",
+        "E-17": "PASS"
+      },
+      {
+        "E-01": "FAIL",
+        "E-02": "PASS",
+        "E-03": "PASS",
+        "E-04": "PASS",
+        "E-05": "FAIL",
+        "E-06": "FAIL",
+        "E-07": "FAIL",
+        "E-08": "FAIL",
+        "E-09": "FAIL",
+        "E-10": "PASS",
+        "E-11": "FAIL",
+        "E-12": "FAIL",
+        "E-13": "FAIL",
+        "E-14": "FAIL",
+        "E-15": "FAIL",
+        "E-16": "PASS",
+        "E-17": "PASS"
+      }
+    ]
+  },
+  "layers": {
+    "cli": "INCONCLUSIVE"
+  },
+  "verdict": "INCONCLUSIVE",
+  "results": [
+    {
+      "layer": "cli",
+      "name": "E-01",
+      "status": "INCONCLUSIVE",
+      "detail": "flaky on reference-vs-reference baseline (expected \"nanopipe: eval: checkpoint run directory not found: .../runs/tiny/03-pretrain\", got \"nanopipe: unknown stage: eval\")",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "E-02",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "E-03",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "E-04",
+      "status": "PASS",
+      "detail": "ok (exit matched; plain text open)",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "E-05",
+      "status": "INCONCLUSIVE",
+      "detail": "flaky on reference-vs-reference baseline (exit 2 != expected 0 (out: nanopipe: unknown stage: eval))",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "E-06",
+      "status": "INCONCLUSIVE",
+      "detail": "flaky on reference-vs-reference baseline (expected \"DONE\\nlog.txt\\nmetrics.json\", got \"DONE\")",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "E-07",
+      "status": "INCONCLUSIVE",
+      "detail": "flaky on reference-vs-reference baseline (exit 2 != expected 0 (out: jq: error: Could not open file /var/folders/vg/nlsn8n8x77n1xgg2nlpnvz180000gn/T//shapeware-eval.l9OCaZLd/np/runs/tiny/00-eval/metrics.json: ))",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "E-08",
+      "status": "INCONCLUSIVE",
+      "detail": "flaky on reference-vs-reference baseline (exit 2 != expected 0 (out: jq: error: Could not open file /var/folders/vg/nlsn8n8x77n1xgg2nlpnvz180000gn/T//shapeware-eval.l9OCaZLd/np/runs/tiny/00-eval/metrics.json: ))",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "E-09",
+      "status": "INCONCLUSIVE",
+      "detail": "flaky on reference-vs-reference baseline (exit 1 != expected 0 (out: ))",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "E-10",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "E-11",
+      "status": "INCONCLUSIVE",
+      "detail": "flaky on reference-vs-reference baseline (exit 0 != expected 2 (out: {\"stage\": \"eval\", \"profile\": \"tiny\", \"seed\": 42, \"input\": \"/var/folders/vg/nlsn8n8x77n1xgg2nlpnvz180000gn/T/shapeware-eval.l9OCaZLd/np/runs/))",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "E-12",
+      "status": "INCONCLUSIVE",
+      "detail": "flaky on reference-vs-reference baseline ($.metrics.core_n: expected 2, got 0)",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "E-13",
+      "status": "INCONCLUSIVE",
+      "detail": "flaky on reference-vs-reference baseline (expected \"[true,true,true,true,true,true,true,true,true,true,true,true]\", got \"[false,false,false,false,false,false,false,false,false,false,false,false]\")",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "E-14",
+      "status": "INCONCLUSIVE",
+      "detail": "flaky on reference-vs-reference baseline ($.metrics.skipped.humaneval: expected \"SandboxError: EVAL_OCI_IMAGE is required for the oci sandbox\", got \"not requested (EVAL_GENERAL)\")",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "E-15",
+      "status": "INCONCLUSIVE",
+      "detail": "flaky on reference-vs-reference baseline ($.metrics.skipped.humaneval: expected \"SandboxError: UNSAFE local backend requires tiny and EVAL_UNSAFE_LOCAL_TEST=1\", got \"not requested (EVAL_GENERAL)\")",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "E-16",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "E-17",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    }
+  ],
+  "timestamp": "2026-11-29T18:08:50Z",
+  "seal": "bf4296aa8332280210414be5d97bea1eb3d8d787760e684cbdf4e4058d82b58b"
+}

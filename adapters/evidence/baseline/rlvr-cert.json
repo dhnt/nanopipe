@@ -1,0 +1,70 @@
+{
+  "conform_version": "0.1.1",
+  "contract_sha256": "554ebf5f76d044ab20a93de8309549167293b18a9400676131fef6c85fa3c8bf",
+  "candidate": {
+    "name": "nanopipe",
+    "digest": "sha256:22ef08ac981b3127abcdcdd9da58ae0f077af8cd9af258debc385c7f5de3566e"
+  },
+  "reference": {
+    "name": "nanopipe",
+    "digest": "sha256:22ef08ac981b3127abcdcdd9da58ae0f077af8cd9af258debc385c7f5de3566e"
+  },
+  "environment": {
+    "os": "darwin",
+    "arch": "arm64",
+    "go_version": "go1.27.4",
+    "shell": "sh"
+  },
+  "baseline": {
+    "runs": 3,
+    "noisy": [
+      "F-01"
+    ],
+    "reference_runs": [
+      {
+        "F-01": "FAIL",
+        "F-02": "PASS",
+        "F-03": "PASS"
+      },
+      {
+        "F-01": "FAIL",
+        "F-02": "PASS",
+        "F-03": "PASS"
+      },
+      {
+        "F-01": "FAIL",
+        "F-02": "PASS",
+        "F-03": "PASS"
+      }
+    ]
+  },
+  "layers": {
+    "cli": "INCONCLUSIVE"
+  },
+  "verdict": "INCONCLUSIVE",
+  "results": [
+    {
+      "layer": "cli",
+      "name": "F-01",
+      "status": "INCONCLUSIVE",
+      "detail": "flaky on reference-vs-reference baseline (expected \"nanopipe: rlvr: missing input DONE\", got \"nanopipe: rlvr: missing input DONE: /var/folders/vg/nlsn8n8x77n1xgg2nlpnvz180000gn/T/tmp.e7nctDTfJD/trial/runs/tiny/08-dpo/DONE\")",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "F-02",
+      "status": "PASS",
+      "detail": "ok (exit matched; plain text open)",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "F-03",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    }
+  ],
+  "timestamp": "2026-11-29T18:15:52Z",
+  "seal": "cd9b09a625ffe486e2bcf5df8adb84bd0aa8085bda55f5912a4770c367ce74e7"
+}

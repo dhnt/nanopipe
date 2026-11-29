@@ -1,0 +1,5 @@
+PASS F-01 ok (exit matched; plain text open)
+PASS F-02 ok
+FAIL F-03 $.stages[0].done: expected false, got true
+PASS F-04 ok
+FAIL F-05 expected "nanopipe: ... No such file or directory: ...", got "nanopipe: tokenizer: missing data input"

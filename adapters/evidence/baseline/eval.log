@@ -1,0 +1,17 @@
+FAIL E-01 expected "nanopipe: eval: checkpoint run directory not found: .../runs/tiny/03-pretrain", got "nanopipe: unknown stage: eval"
+PASS E-02 ok
+PASS E-03 ok
+PASS E-04 ok (exit matched; plain text open)
+FAIL E-05 exit 2 != expected 0 (out: nanopipe: unknown stage: eval)
+FAIL E-06 expected "DONE\nlog.txt\nmetrics.json", got "DONE"
+FAIL E-07 exit 2 != expected 0 (out: jq: error: Could not open file /var/folders/vg/nlsn8n8x77n1xgg2nlpnvz180000gn/T//shapeware-eval.U0n7A0mP/np/runs/tiny/00-eval/metrics.json: )
+FAIL E-08 exit 2 != expected 0 (out: jq: error: Could not open file /var/folders/vg/nlsn8n8x77n1xgg2nlpnvz180000gn/T//shapeware-eval.U0n7A0mP/np/runs/tiny/00-eval/metrics.json: )
+FAIL E-09 exit 1 != expected 0 (out: )
+PASS E-10 ok
+FAIL E-11 exit 0 != expected 2 (out: {"stage": "eval", "profile": "tiny", "seed": 42, "input": "/var/folders/vg/nlsn8n8x77n1xgg2nlpnvz180000gn/T/shapeware-eval.U0n7A0mP/np/runs/)
+FAIL E-12 $.metrics.core_n: expected 2, got 0
+FAIL E-13 expected "[true,true,true,true,true,true,true,true,true,true,true,true]", got "[false,false,false,false,false,false,false,false,false,false,false,false]"
+FAIL E-14 $.metrics.skipped.humaneval: expected "SandboxError: EVAL_OCI_IMAGE is required for the oci sandbox", got "not requested (EVAL_GENERAL)"
+FAIL E-15 $.metrics.skipped.humaneval: expected "SandboxError: UNSAFE local backend requires tiny and EVAL_UNSAFE_LOCAL_TEST=1", got "not requested (EVAL_GENERAL)"
+PASS E-16 ok
+PASS E-17 ok

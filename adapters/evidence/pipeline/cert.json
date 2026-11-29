@@ -1,0 +1,388 @@
+{
+  "conform_version": "0.1.1",
+  "contract_sha256": "fa96aab36bb648abbf9e8bbb380aa4718d292baf6ad830c725afbe82df695fc4",
+  "candidate": {
+    "name": "nanopipe",
+    "digest": "sha256:1ed5224721b7ac84ce5c3388e2bfc41dcfcb0f0d257455a4e204742903b89d9e"
+  },
+  "reference": {
+    "name": "nanopipe",
+    "digest": "sha256:1ed5224721b7ac84ce5c3388e2bfc41dcfcb0f0d257455a4e204742903b89d9e"
+  },
+  "environment": {
+    "os": "darwin",
+    "arch": "arm64",
+    "go_version": "go1.27.4",
+    "shell": "sh"
+  },
+  "baseline": {
+    "runs": 3,
+    "noisy": [],
+    "reference_runs": [
+      {
+        "P-01": "PASS",
+        "P-02": "PASS",
+        "P-03": "PASS",
+        "P-04": "PASS",
+        "P-05": "PASS",
+        "P-06": "PASS",
+        "P-07": "PASS",
+        "P-08": "PASS",
+        "P-09": "PASS",
+        "P-10": "PASS",
+        "P-11": "PASS",
+        "P-12": "PASS",
+        "P-13": "PASS",
+        "P-14": "PASS",
+        "P-15": "PASS",
+        "P-16": "PASS",
+        "P-17": "PASS",
+        "P-18": "PASS",
+        "P-19": "PASS",
+        "P-20": "PASS",
+        "P-21": "PASS",
+        "P-22": "PASS",
+        "P-23": "PASS",
+        "P-24": "PASS",
+        "P-25": "PASS",
+        "P-26": "PASS",
+        "P-27": "PASS",
+        "P-28": "PASS",
+        "P-29": "PASS",
+        "P-30": "PASS",
+        "P-31": "PASS",
+        "P-32": "PASS",
+        "P-33": "PASS",
+        "P-34": "PASS",
+        "P-35": "PASS"
+      },
+      {
+        "P-01": "PASS",
+        "P-02": "PASS",
+        "P-03": "PASS",
+        "P-04": "PASS",
+        "P-05": "PASS",
+        "P-06": "PASS",
+        "P-07": "PASS",
+        "P-08": "PASS",
+        "P-09": "PASS",
+        "P-10": "PASS",
+        "P-11": "PASS",
+        "P-12": "PASS",
+        "P-13": "PASS",
+        "P-14": "PASS",
+        "P-15": "PASS",
+        "P-16": "PASS",
+        "P-17": "PASS",
+        "P-18": "PASS",
+        "P-19": "PASS",
+        "P-20": "PASS",
+        "P-21": "PASS",
+        "P-22": "PASS",
+        "P-23": "PASS",
+        "P-24": "PASS",
+        "P-25": "PASS",
+        "P-26": "PASS",
+        "P-27": "PASS",
+        "P-28": "PASS",
+        "P-29": "PASS",
+        "P-30": "PASS",
+        "P-31": "PASS",
+        "P-32": "PASS",
+        "P-33": "PASS",
+        "P-34": "PASS",
+        "P-35": "PASS"
+      },
+      {
+        "P-01": "PASS",
+        "P-02": "PASS",
+        "P-03": "PASS",
+        "P-04": "PASS",
+        "P-05": "PASS",
+        "P-06": "PASS",
+        "P-07": "PASS",
+        "P-08": "PASS",
+        "P-09": "PASS",
+        "P-10": "PASS",
+        "P-11": "PASS",
+        "P-12": "PASS",
+        "P-13": "PASS",
+        "P-14": "PASS",
+        "P-15": "PASS",
+        "P-16": "PASS",
+        "P-17": "PASS",
+        "P-18": "PASS",
+        "P-19": "PASS",
+        "P-20": "PASS",
+        "P-21": "PASS",
+        "P-22": "PASS",
+        "P-23": "PASS",
+        "P-24": "PASS",
+        "P-25": "PASS",
+        "P-26": "PASS",
+        "P-27": "PASS",
+        "P-28": "PASS",
+        "P-29": "PASS",
+        "P-30": "PASS",
+        "P-31": "PASS",
+        "P-32": "PASS",
+        "P-33": "PASS",
+        "P-34": "PASS",
+        "P-35": "PASS"
+      }
+    ]
+  },
+  "layers": {
+    "cli": "PASS"
+  },
+  "verdict": "PASS",
+  "results": [
+    {
+      "layer": "cli",
+      "name": "P-01",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-02",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-03",
+      "status": "PASS",
+      "detail": "ok (exit matched; plain text open)",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-04",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-05",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-06",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-07",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-08",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-09",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-10",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-11",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-12",
+      "status": "PASS",
+      "detail": "ok (exit matched; plain text open)",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-13",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-14",
+      "status": "PASS",
+      "detail": "ok (exit matched; plain text open)",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-15",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-16",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-17",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-18",
+      "status": "PASS",
+      "detail": "ok (exit matched; plain text open)",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-19",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-20",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-21",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-22",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-23",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-24",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-25",
+      "status": "PASS",
+      "detail": "ok (exit matched; plain text open)",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-26",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-27",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-28",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-29",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-30",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-31",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-32",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-33",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-34",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "P-35",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    }
+  ],
+  "timestamp": "2026-11-29T18:08:35Z",
+  "seal": "636b818c94bcb2048d3312ac3c05f436cb77a8138a22fa88be4923265a940e6b"
+}

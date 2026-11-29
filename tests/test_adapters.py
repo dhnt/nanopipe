@@ -105,3 +105,39 @@ def test_text_mode_preserves_original_universal_newlines():
     argv = [sys.executable, '-c', 'import os; os.write(1, b"a\\r\\nb\\rc\\n")']
     assert run(argv, timeout=5)['stdout'] == 'a\r\nb\rc\n'
     assert run(argv, timeout=5, text=True)['stdout'] == 'a\nb\nc\n'
+
+
+def test_named_volume_lifecycle_uses_adapter(monkeypatch):
+    from nanopipe.agent_rl import sandbox as module
+    calls = []
+    def fake_run(argv, **kwargs):
+        calls.append((argv, kwargs))
+        return {'exit_code': 0, 'stdout': '', 'stderr': '', 'timed_out': False, 'wall_s': 0.0}
+    monkeypatch.setenv('AGENT_RL_OCI_VOLUMES', '1')
+    monkeypatch.setattr(module, 'adapter_run', fake_run)
+    with module.OciSandbox(module.SandboxConfig(backend='oci', image='fake')) as sandbox:
+        volumes = sandbox._volumes
+        assert len(volumes) == 2 and volumes[0] != volumes[1]
+        argv = sandbox.argv('true')
+        assert volumes[0] + ':/work' in argv
+        assert volumes[1] + ':/sandbox-home' in argv
+    assert [args[:4] for args, _ in calls] == [
+        ['bashy', 'oci', 'volume', 'create'], ['bashy', 'oci', 'volume', 'create'],
+        ['bashy', 'oci', 'volume', 'rm']]
+    assert calls[-1][0][4:] == ['-f', *volumes]
+    assert all(options['timeout'] == 60 and options['discard'] for _, options in calls)
+
+
+def test_stage_sources_have_no_container_or_http_transport():
+    import ast
+    root = Path(__file__).resolve().parents[1] / 'src/nanopipe'
+    scoped = ['trajectories/sandbox.py', 'agent_rl/sandbox.py', 'stages/rlvr.py',
+              'eval/judges.py', 'trajectories/teacher.py', 'rm/judge.py']
+    for name in scoped:
+        tree = ast.parse((root / name).read_text())
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                assert not any(alias.name.split('.')[0] in ('subprocess', 'requests', 'httpx')
+                               or alias.name == 'urllib.request' for alias in node.names), name
+            elif isinstance(node, ast.ImportFrom):
+                assert node.module not in ('subprocess', 'requests', 'httpx', 'urllib.request'), name

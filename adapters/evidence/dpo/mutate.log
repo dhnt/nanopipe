@@ -1,0 +1,1 @@
+{"mutants":[{"name":"F-01/output","layer":"cli","killed":true},{"name":"F-01/exit","layer":"cli","killed":true},{"name":"F-02/exit","layer":"cli","killed":true},{"name":"F-03/output","layer":"cli","killed":true},{"name":"F-03/exit","layer":"cli","killed":true}],"killed":5,"total":5,"strength":1}

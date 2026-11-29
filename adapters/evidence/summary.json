@@ -1,0 +1,131 @@
+[
+  {
+    "surface": "agent-rl",
+    "cert": "PASS",
+    "runs": 3,
+    "noisy": [],
+    "mutation": "5/5 killed"
+  },
+  {
+    "surface": "data",
+    "cert": "INCONCLUSIVE",
+    "runs": 3,
+    "noisy": [
+      "F-03",
+      "F-05"
+    ],
+    "mutation": "conform mutate: baseline not PASS: F-03, F-05"
+  },
+  {
+    "surface": "distill",
+    "cert": "PASS",
+    "runs": 3,
+    "noisy": [],
+    "mutation": "8/8 killed"
+  },
+  {
+    "surface": "dpo",
+    "cert": "PASS",
+    "runs": 3,
+    "noisy": [],
+    "mutation": "5/5 killed"
+  },
+  {
+    "surface": "eval",
+    "cert": "INCONCLUSIVE",
+    "runs": 3,
+    "noisy": [
+      "E-01",
+      "E-05",
+      "E-06",
+      "E-07",
+      "E-08",
+      "E-09",
+      "E-11",
+      "E-12",
+      "E-13",
+      "E-14",
+      "E-15"
+    ],
+    "mutation": "conform mutate: baseline not PASS: E-01, E-05, E-06, E-07, E-08, E-09, E-11, E-12, E-13, E-14, E-15"
+  },
+  {
+    "surface": "longctx",
+    "cert": "PASS",
+    "runs": 3,
+    "noisy": [],
+    "mutation": "22/22 killed"
+  },
+  {
+    "surface": "midtrain",
+    "cert": "PASS",
+    "runs": 3,
+    "noisy": [],
+    "mutation": "22/22 killed"
+  },
+  {
+    "surface": "pipeline",
+    "cert": "PASS",
+    "runs": 3,
+    "noisy": [],
+    "mutation": "62/62 killed"
+  },
+  {
+    "surface": "pretrain",
+    "cert": "INCONCLUSIVE",
+    "runs": 3,
+    "noisy": [
+      "F-03"
+    ],
+    "mutation": "conform mutate: baseline not PASS: F-03"
+  },
+  {
+    "surface": "release",
+    "cert": "PASS",
+    "runs": 3,
+    "noisy": [],
+    "mutation": "10/10 killed"
+  },
+  {
+    "surface": "rlvr",
+    "cert": "INCONCLUSIVE",
+    "runs": 3,
+    "noisy": [
+      "F-01"
+    ],
+    "mutation": "conform mutate: baseline not PASS: F-01"
+  },
+  {
+    "surface": "rm",
+    "cert": "PASS",
+    "runs": 3,
+    "noisy": [],
+    "mutation": "5/5 killed"
+  },
+  {
+    "surface": "sft",
+    "cert": "PASS",
+    "runs": 3,
+    "noisy": [],
+    "mutation": "29/29 killed"
+  },
+  {
+    "surface": "tokenizer",
+    "cert": "INCONCLUSIVE",
+    "runs": 3,
+    "noisy": [
+      "F-03",
+      "F-05"
+    ],
+    "mutation": "conform mutate: baseline not PASS: F-03, F-05"
+  },
+  {
+    "surface": "trajectories",
+    "cert": "INCONCLUSIVE",
+    "runs": 3,
+    "noisy": [
+      "F-03"
+    ],
+    "mutation": "conform mutate: baseline not PASS: F-03"
+  }
+]
