@@ -1,0 +1,37 @@
+#!/usr/bin/env -S bashy --bashsharp
+# Protocol v1: request.json response.json; see README.md.
+~~~py as adapter
+def dispatch(request):
+    import requests
+    method = request["method"]
+    if method not in ("GET", "POST"):
+        raise ValueError("unsupported teacher method")
+    response = requests.request(method, request["url"], json=request.get("body"),
+                                headers=request.get("headers", {}), timeout=request["timeout"])
+    response.raise_for_status()
+    return response.json()
+
+def main(source: str, target: str) -> int:
+    import json
+    import os
+    from pathlib import Path
+    def native(path):
+        if os.name == "nt" and len(path) > 2 and path[0] == "/" and path[2] == "/":
+            return path[1].upper() + ":" + path[2:]
+        return path
+    request = json.loads(Path(native(source)).read_text(encoding="utf-8"))
+    try:
+        if request.get("version") != 1:
+            raise ValueError("unsupported adapter protocol version")
+        os.environ.update(request["host_env"])
+        reply = {"result": dispatch(request)}
+    except Exception as exc:
+        reply = {"error": {"type": type(exc).__name__, "message": str(exc)}}
+    Path(native(target)).write_text(json.dumps(reply), encoding="utf-8")
+    return 0
+~~~
+[ "$#" -eq 2 ] || { echo "usage: adapter request.json response.json" >&2; exit 2; }
+source_file=$1
+target_file=$2
+status := adapter.main(source_file, target_file)
+exit "$status"

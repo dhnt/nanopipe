@@ -9,10 +9,9 @@ import json
 import shutil
 import os
 import re
-import subprocess
+from nanopipe.adapters import call
 import sys
 import tempfile
-import uuid
 from pathlib import Path
 
 import torch
@@ -56,32 +55,13 @@ def reward(task, completion, tiny=False, image=None):
         commands = ([[sys.executable if tiny else 'python', filename]] if task['domain'] == 'code'
                     else [['bashy', '--bashsharp', '--check', filename],
                           ['bashy', '--bashsharp', filename]])
-        try:
-            for command in commands:
-                container = 'nanopipe-rlvr-' + uuid.uuid4().hex
-                if not tiny:
-                    runtime = os.environ.get('RLVR_CONTAINER_CMD', 'podman').split()  # 'bashy oci' on Windows
-                    command = [*runtime, 'run', '--rm', '--name', container, '--network=none', '--read-only',
-                               '--cap-drop=ALL', '--security-opt=no-new-privileges',
-                               '--pids-limit=32', '--memory=256m', '--cpus=1',
-                               '--user=65534:65534', '-v', f'{root}:/work:ro',
-                               '-w', '/work', image, *command]
-                # Discard untrusted output; Bash# assertions encode expected outcome.
-                try:
-                    result = subprocess.run(command, cwd=root, stdin=subprocess.DEVNULL,
-                                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                            timeout=10)
-                finally:
-                    if not tiny:
-                        subprocess.run([*os.environ.get('RLVR_CONTAINER_CMD', 'podman').split(), 'rm', '-f', container],
-                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
-                if not tiny and result.returncode in (125, 126, 127):
-                    raise UsageError('RLVR sandbox infrastructure failed')
-                if result.returncode:
-                    return 0.0
-            return 1.0
-        except subprocess.TimeoutExpired:
-            return 0.0
+        for command in commands:
+            result = call("sandbox", operation="reward", argv=command, cwd=str(root), tiny=tiny, image=image)
+            if not tiny and result["exit_code"] in (125, 126, 127):
+                raise UsageError('RLVR sandbox infrastructure failed')
+            if result["exit_code"]:
+                return 0.0
+        return 1.0
 
 
 def _forward(model, tokens):

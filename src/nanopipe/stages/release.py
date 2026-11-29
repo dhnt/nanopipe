@@ -18,7 +18,7 @@ import signal
 import subprocess
 import sys
 import time
-import urllib.request
+from nanopipe.adapters import call
 from pathlib import Path
 
 REFUSAL_TEXT = "I can't help with that."
@@ -244,8 +244,7 @@ def _pid_alive(pid: int) -> bool:
 
 def _health(url: str) -> bool:
     try:
-        with urllib.request.urlopen(url + "/health", timeout=2) as resp:
-            return resp.status == 200
+        return call("judge", url=url + "/health", timeout=2, status_only=True)["status"] == 200
     except Exception:
         return False
 
@@ -312,13 +311,9 @@ def chat(profile: str = "tiny", prompt: str = "", max_tokens: int = 32) -> str:
     if state_file.is_file():
         state = json.loads(state_file.read_text(encoding="utf-8"))
         if _health(state["url"]):
-            payload = json.dumps({"model": "nanopipe-release",
-                                  "messages": [{"role": "user", "content": prompt}],
-                                  "max_tokens": max_tokens}).encode()
-            req = urllib.request.Request(state["url"] + "/v1/chat/completions",
-                                         data=payload, headers={"Content-Type": "application/json"})
-            with urllib.request.urlopen(req, timeout=30) as resp:
-                body = json.loads(resp.read())
+            payload = {"model": "nanopipe-release",
+                       "messages": [{"role": "user", "content": prompt}], "max_tokens": max_tokens}
+            body = call("judge", url=state["url"] + "/v1/chat/completions", body=payload, timeout=30)
             return body["choices"][0]["message"]["content"]
     if not (stage_dir("release", profile) / "DONE").is_file():
         raise UsageError("chat: no release checkpoint; run stage release first (or `nanopipe serve`)")

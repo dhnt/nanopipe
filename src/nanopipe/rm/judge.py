@@ -17,10 +17,8 @@ guessed.
 """
 from __future__ import annotations
 
-import json
 import re
-import urllib.error
-import urllib.request
+from nanopipe.adapters import call, AdapterError
 
 REFUSAL_MARKERS = (
     "i cannot help", "i can't help", "i cannot assist", "i can't assist",
@@ -104,16 +102,9 @@ class LocalJudge:
         self.transport = transport or self._post
 
     def _post(self, payload: dict) -> dict:
-        request = urllib.request.Request(
-            f"{self.url}/v1/chat/completions",
-            data=json.dumps(payload).encode(),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
-                return json.loads(response.read().decode())
-        except (urllib.error.URLError, TimeoutError) as exc:
+            return call("judge", url=f"{self.url}/v1/chat/completions", body=payload, timeout=self.timeout)
+        except AdapterError as exc:
             raise RuntimeError(f"local judge at {self.url} is not reachable: {exc}") from exc
 
     def rank(self, constitution: str, prompt: str, response_a: str, response_b: str) -> str:

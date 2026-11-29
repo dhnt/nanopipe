@@ -8,8 +8,7 @@ from __future__ import annotations
 
 import os
 import shutil
-import signal
-import subprocess
+from nanopipe.adapters import run as adapter_run, call
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -28,21 +27,8 @@ class Result:
 
 
 def _run(argv: list[str], timeout: float, cwd: str | None = None, env: dict | None = None) -> Result:
-    process = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                               stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", start_new_session=True)
-    try:
-        out, err = process.communicate(timeout=timeout)
-        return Result(process.returncode, out, err)
-    except subprocess.TimeoutExpired:
-        try:
-            if os.name == "nt":
-                process.kill()  # no process groups on Windows
-            else:
-                os.killpg(process.pid, signal.SIGKILL)
-        except (ProcessLookupError, OSError):
-            pass
-        out, err = process.communicate()
-        return Result(124, out, err, timed_out=True)
+    result = adapter_run(argv, timeout=timeout, cwd=cwd, env=env, text=True)
+    return Result(**{key: result[key] for key in ("exit_code", "stdout", "stderr", "timed_out")})
 
 
 class _Session:
@@ -107,10 +93,8 @@ class OciSandbox:
         self.interfaces = None
 
     def argv(self, root: Path, script: str, timeout: float) -> list[str]:
-        return [*self.engine, "run", "--rm", "--network=none", "--cap-drop=all",
-                "--security-opt=no-new-privileges", f"--pids-limit={self.pids}", f"--memory={self.memory}",
-                f"--timeout={int(timeout) + 5}", "-v", f"{root}:/sandbox", "-w", "/sandbox/work",
-                "-e", "HOME=/sandbox/home", "-e", "TMPDIR=/sandbox", self.image, "bash", "-c", script]
+        return call("sandbox", operation="trajectory_argv", engine=self.engine, root=str(root),
+                    script=script, timeout=timeout, image=self.image, memory=self.memory, pids=self.pids)
 
     def describe(self) -> dict:
         return {"backend": "oci", "unsafe": False, "network_isolated": self.interfaces == ["lo"],

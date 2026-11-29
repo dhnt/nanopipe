@@ -17,19 +17,15 @@ from __future__ import annotations
 
 import os
 import shutil
-import signal
-import subprocess
+from nanopipe.adapters import run as adapter_run, AdapterError, call
 import tempfile
-import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, asdict
 from pathlib import Path
 
 HOST_ENV_KEYS = ("PATH",)
 SANDBOX_ENV = {"LANG": "C.UTF-8", "TERM": "dumb", "BASHY_HINTS": "off", "NO_COLOR": "1"}
-CONTAINER_WORK = "/work"
 CONTAINER_HOME = "/sandbox-home"
-CONTAINER_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 
 @dataclass(frozen=True)
@@ -118,30 +114,12 @@ class Sandbox:
 
     def run(self, command: str, timeout_s: float | None = None) -> SandboxResult:
         timeout_s = self.config.timeout_s if timeout_s is None else timeout_s
-        started = time.time()
-        timed_out = False
-        proc = subprocess.Popen(self.argv(command), cwd=self.work, env=self.env(), stdin=subprocess.DEVNULL,
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
-        try:
-            out, err = proc.communicate(timeout=timeout_s)
-        except subprocess.TimeoutExpired:
-            timed_out = True
-            try:
-                if os.name == "nt":
-                    proc.kill()  # no process groups on Windows
-                else:
-                    os.killpg(proc.pid, signal.SIGKILL)
-            except (ProcessLookupError, OSError):
-                pass
-            out, err = proc.communicate()
-        wall = time.time() - started
+        result = adapter_run(self.argv(command), timeout=timeout_s, cwd=self.work, env=self.env(),
+                             cut=self.config.max_output_bytes)
         self.commands += 1
-        self.timeouts += int(timed_out)
-        self.wall_s += wall
-        cut = self.config.max_output_bytes
-        return SandboxResult(exit_code=proc.returncode if not timed_out else 124,
-                             stdout=out[:cut].decode("utf-8", "replace"), stderr=err[:cut].decode("utf-8", "replace"),
-                             timed_out=timed_out, wall_s=wall)
+        self.timeouts += int(result["timed_out"])
+        self.wall_s += result["wall_s"]
+        return SandboxResult(**result)
 
     def write_file(self, rel_path: str, content: str) -> None:
         path = self.work / rel_path
@@ -195,16 +173,16 @@ class OciSandbox(Sandbox):
             tag = uuid.uuid4().hex[:12]
             self._volumes = (f"nanopipe-work-{tag}", f"nanopipe-home-{tag}")
             for name in self._volumes:
-                subprocess.run(["bashy", "oci", "volume", "create", name], env=self.env(),
-                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                               check=True, timeout=60)
+                result = adapter_run(["bashy", "oci", "volume", "create", name], env=self.env(),
+                                     timeout=60, discard=True)
+                if result["exit_code"]:
+                    raise AdapterError("oci volume create failed")
         super().__init__(config)
 
     def close(self) -> None:
         if self._volumes:
-            subprocess.run(["bashy", "oci", "volume", "rm", "-f", *self._volumes], env=self.env(),
-                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                           timeout=60)
+            adapter_run(["bashy", "oci", "volume", "rm", "-f", *self._volumes], env=self.env(),
+                        timeout=60, discard=True)
             self._volumes = None
         super().close()
 
@@ -222,18 +200,11 @@ class OciSandbox(Sandbox):
         return {k: os.environ[k] for k in keys if k in os.environ}
 
     def argv(self, command: str) -> list[str]:
-        argv = ["bashy", "oci", "run", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp",
-                "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
-                "--pids-limit", str(self.config.pids_limit), "--memory", self.config.memory, "--cpus", self.config.cpus,
-                "-v", f"{self._volumes[0] if self._volumes else self.work}:{CONTAINER_WORK}",
-                "-v", f"{self._volumes[1] if self._volumes else self.home}:{CONTAINER_HOME}", "-w", CONTAINER_WORK,
-                "-e", f"HOME={CONTAINER_HOME}", "-e", f"PATH={CONTAINER_PATH}"]
-        for key, value in SANDBOX_ENV.items():
-            argv += ["-e", f"{key}={value}"]
-        for source, dest in self._seed_mounts:
-            argv += ["-v", f"{source}:{dest}:ro"]
-        argv += [self.config.image, self.config.shell, "-c", command]
-        return argv
+        return call("sandbox", operation="agent_argv", config=asdict(self.config),
+                    work=str(self._volumes[0] if self._volumes else self.work),
+                    home=str(self._volumes[1] if self._volumes else self.home),
+                    sandbox_env=SANDBOX_ENV, seed_mounts=[(str(src), dest) for src, dest in self._seed_mounts],
+                    command=command)
 
     def run(self, command: str, timeout_s: float | None = None) -> SandboxResult:
         # Give the container runtime a few seconds on top of the command budget.

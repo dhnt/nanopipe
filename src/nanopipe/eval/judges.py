@@ -9,7 +9,8 @@ import json
 import os
 import re
 import shutil
-import subprocess
+from types import SimpleNamespace
+from nanopipe.adapters import run as adapter_run
 import tempfile
 from pathlib import Path
 
@@ -30,11 +31,9 @@ def _clean_env(home: str | None = None) -> dict[str, str]:
 
 
 def _run(argv: list[str], cwd: str, env: dict[str, str], timeout: float = TIMEOUT_S):
-    try:
-        return subprocess.run(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL, capture_output=True,
-                              text=True, encoding="utf-8", timeout=timeout, errors="replace")
-    except subprocess.TimeoutExpired:
-        return None
+    result = adapter_run(argv, cwd=cwd, env=env, timeout=timeout, text=True)
+    return None if result["timed_out"] else SimpleNamespace(returncode=result["exit_code"],
+                                                           stdout=result["stdout"], stderr=result["stderr"])
 
 
 def bashy_available() -> bool:

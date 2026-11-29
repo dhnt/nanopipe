@@ -72,33 +72,33 @@ def test_exhausted_sampling_cannot_publish_done(tmp_path, monkeypatch):
     assert not (stage_dir('rlvr', 'tiny') / 'DONE').exists()
 
 
-def test_sandbox_runs_check_then_execution_and_cleans_up(monkeypatch):
-    import subprocess
-    calls = []
-    def execute(command, **kwargs):
-        calls.append(command)
-        return subprocess.CompletedProcess(command, 0)
-    monkeypatch.setattr(subprocess, 'run', execute)
+def test_sandbox_runs_check_then_execution_and_cleans_up(monkeypatch, tmp_path):
+    import json
+    import sys
+    runtime = tmp_path / "runtime.py"
+    log = tmp_path / "calls.jsonl"
+    runtime.write_text("import json,sys\nwith open(sys.argv[1], 'a') as f: f.write(json.dumps(sys.argv[2:]) + '\\n')\n")
+    monkeypatch.setenv("RLVR_CONTAINER_CMD", f"{sys.executable} {runtime} {log}")
     task = {'domain': 'bashsharp', 'tests': 'test 1 = 1'}
     assert reward(task, 'echo example', image='sandbox@sha256:test') == 1
-    runs = [cmd for cmd in calls if cmd[1] == 'run']
+    calls = [json.loads(line) for line in log.read_text().splitlines()]
+    runs = [cmd for cmd in calls if cmd[0] == 'run']
     assert len(runs) == 2
     assert '--check' in runs[0] and '--check' not in runs[1]
     assert all('--network=none' in cmd and '--read-only' in cmd for cmd in runs)
-    assert len([cmd for cmd in calls if cmd[1] == 'rm']) == 2
+    assert len([cmd for cmd in calls if cmd[0] == 'rm']) == 2
 
 
-def test_sandbox_timeout_is_failure_and_removed(monkeypatch):
-    import subprocess
-    calls = []
-    def execute(command, **kwargs):
-        calls.append(command)
-        if command[1] == 'run':
-            raise subprocess.TimeoutExpired(command, 10)
-        return subprocess.CompletedProcess(command, 0)
-    monkeypatch.setattr(subprocess, 'run', execute)
+def test_sandbox_timeout_is_failure_and_removed(monkeypatch, tmp_path):
+    import json
+    import sys
+    runtime = tmp_path / "runtime.py"
+    log = tmp_path / "calls.jsonl"
+    runtime.write_text("import json,sys,time\nwith open(sys.argv[1], 'a') as f: f.write(json.dumps(sys.argv[2:]) + '\\n')\nif sys.argv[2] == 'run': time.sleep(30)\n")
+    monkeypatch.setenv("RLVR_CONTAINER_CMD", f"{sys.executable} {runtime} {log}")
     assert reward({'domain': 'code'}, 'while True: pass', image='sandbox@sha256:test') == 0
-    assert calls[-1][1:3] == ['rm', '-f']
+    calls = [json.loads(line) for line in log.read_text().splitlines()]
+    assert calls[-1][:2] == ['rm', '-f']
 
 
 def test_exhausted_dynamic_sampling_still_writes_checkpoint(tmp_path, monkeypatch):
