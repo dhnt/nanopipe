@@ -42,3 +42,6 @@ Stage 01 adapts the permutation generation and band minima from datatrove's
 MinhashDedupSignature. Its Apache-2.0 licence is in data/data/LICENSE.datatrove.
 The three reviewed Bash# quickstart excerpts retain the upstream BSD notice
 in data/data/LICENSE.bashy. Paths and revisions are listed in THIRD_PARTY.md.
+Stage 06 fences nanochat's chat_sft conversation rendering and assistant-only
+loss-mask design at the nanochat commit above; the adaptation is identified in
+stages/06-sft.bsh and implemented in src/nanopipe/stages/sft.py.

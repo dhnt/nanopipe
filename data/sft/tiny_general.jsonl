@@ -1,0 +1,3 @@
+{"messages":[{"role":"system","content":"Answer briefly and safely."},{"role":"user","content":"What command prints the current directory?"},{"role":"assistant","content":"Use `pwd`."}]}
+{"messages":[{"role":"user","content":"Explain why a dry run is useful before deleting files."},{"role":"assistant","content":"A dry run shows the exact targets and effects before any data is changed."}]}
+{"messages":[{"role":"user","content":"A job has two passing checks and one failing check. How many checks pass?"},{"role":"assistant","content":"Two checks pass."}]}

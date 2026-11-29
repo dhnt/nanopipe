@@ -31,6 +31,10 @@ this file are updated in the same commit. Permissive licences only
 | pytorch/torchtitan | https://github.com/pytorch/torchtitan | `b3e6a66dd65e513916212e5cba5b038619da5b30` (main, 2026-11-28) | BSD-3-Clause | cleared but NOT in the first version (multi-node only) | n/a until used |
 | qiangli/bashy | https://github.com/qiangli/bashy | `5715541607b6cbed79375451c761097dabbdd926` (main, 2026-11-29) | BSD-3-Clause | domain corpus (public docs/examples) and Bash# reference | BSD notice in fence header |
 
+Stage 06 uses the nanochat row above specifically from `scripts/chat_sft.py`:
+the chat/tool template, BOS-aligned rendering, and assistant-only loss mask are
+fenced in `stages/06-sft.bsh` and adapted in `src/nanopipe/stages/sft.py`.
+
 ### pochenai/nano-llm-posttraining coverage (confirmed 2026-11-29)
 
 The repo (`src/`) covers **SFT** (`sft.py`, `identity_sft.py`),

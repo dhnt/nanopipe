@@ -35,6 +35,7 @@ def test_fixture_is_loadable_and_every_stub_runs(tmp_path, monkeypatch):
     with torch.no_grad():
         output = model(torch.tensor([tokenizer.encode("a small test")[:4]]))
     assert output.shape[-1] == tokenizer.get_vocab_size()
+    previous_weight = model.state_dict()["lm_head.weight"]
     for stage in STAGES:
         name = stage["name"]
         result = invoke("bashy", "--bashsharp", f'stages/{stage["number"]:02d}-{name}.bsh', "--profile", "tiny", home=tmp_path)

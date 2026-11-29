@@ -1,0 +1,2 @@
+{"passed":true,"messages":[{"role":"user","content":"Use a tool to print hello."},{"role":"assistant","content":"I will run a bounded command.","tool_calls":[{"type":"function","function":{"name":"shell","arguments":"{\"command\":\"printf hello\"}"}}]},{"role":"tool","content":"hello"},{"role":"assistant","content":"The command printed hello."}]}
+{"passed":false,"messages":[{"role":"user","content":"Print hello."},{"role":"assistant","content":"The command failed."}]}

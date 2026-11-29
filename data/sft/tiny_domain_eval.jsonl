@@ -1,0 +1,2 @@
+{"messages":[{"role":"user","content":"Which shell command prints the working directory?"}],"expected":"pwd","verifier":"contains"}
+{"messages":[{"role":"user","content":"Reply with the number of passing checks when two checks pass."}],"expected":"2","verifier":"contains"}

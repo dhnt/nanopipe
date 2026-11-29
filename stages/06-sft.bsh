@@ -1,13 +1,16 @@
 #!/usr/bin/env -S bashy --bashsharp
-# Stage 06-sft; implementation follows in its story.
+# Stage 06: supervised fine-tuning.
+# Origin: https://github.com/karpathy/nanochat @ 92d63d4e8bb4df75c3b71618f31ddde2378b2bcd (MIT)
+# Adapted from scripts/chat_sft.py: assistant-only loss masking and chat/tool rendering.
+# Fenced into stages/06-sft.bsh; see NOTICE and THIRD_PARTY.md.
 ~~~py as py
 def run(profile: str, seed: str, home_path: str) -> int:
     import os
     import sys
     sys.path.insert(0, os.path.join(os.getcwd(), "src"))
     os.environ["NANOPIPE_HOME"] = home_path
-    from nanopipe.core import run_stage
-    return run_stage("sft", profile, int(seed) if seed else None)
+    from nanopipe.stages.sft import run_sft
+    return run_sft(profile, int(seed) if seed else None)
 ~~~
 source "$(dirname "$0")/common.bsh" || exit 2
 status := py.run(profile, seed, home_path)
