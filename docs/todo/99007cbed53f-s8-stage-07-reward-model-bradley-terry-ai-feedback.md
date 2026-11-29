@@ -25,3 +25,14 @@ Common rules:
 - No long training or heavy runs on a laptop or dev machine. GPU work only on the claimed GPU host, and only after H1 is accepted. Fast unit checks per story; long runs only in S13 and SH1.
 - Public repo: no host names, addresses, home paths, personal names or credentials in code, docs or logs.
 - bashy shapeware / software-shaping issues: if a bug or missing feature in bashy (dag, Bash#, conform, shapeware runbooks, sprint/todo, oci sandbox) BLOCKS this story, or a missing feature would CLEARLY SPEED IT UP, stop and tell the conductor (exact command, venue, expected vs actual, what it blocks or how much time it would save) and wait for the owner's decision. Minor issues: note them on this story and continue. Do not work around a bashy defect inside this repo without a recorded decision.
+
+
+## Wave-2 dispatch rules (conductor, 2026-11-28)
+
+Eleven stages are being built at the same time, so keep to your own files:
+- **You own:** `stages/NN-<your stage>.bsh`, a new module `src/nanopipe/stages/<your_stage>.py` (plus helpers under `src/nanopipe/<your_stage>/` if needed), `tests/test_<your_stage>.py`, and any data files under `data/<your_stage>/`.
+- **Shared files** (`src/nanopipe/core.py`, `stages/stages.yaml`, `stages/common.bsh`, `pyproject.toml`, `uv.lock`, `dag.md`, `README.md`, `docs/plan.md`): change them only additively and minimally (for example a new dependency, or a new profile key with a default), and list every shared-file change in your final report. Do not refactor shared code; propose it in your report instead.
+- **Start from main at 77d592f or later:** `uv sync --extra cpu --extra test`, `./nanopipe source`, then build against `./nanopipe fixture --profile tiny` (real nanochat tokenizer and checkpoints). Your stage reads its input from the fixture or from the previous stage's run dir, never from a hard-coded path.
+- **No heavy work on this machine:** no GPU, no multi-GB downloads, no model larger than about 1B parameters loaded. Tests use the `tiny` profile on CPU, in seconds, with downloads mocked or limited to a few MB from a cache. Real data volumes, the real teacher model and GPU runs belong to the `smoke` profile on the GPU host, which the conductor runs in S13. Make the smoke-profile settings explicit in `profiles/smoke.env` keys with comments.
+- **Done means:** `uv run --no-sync python -m pytest -q -m "not slow"` passes, `bashy --bashsharp stages/NN-<stage>.bsh --profile tiny` succeeds against the fixture and writes metrics.json with real stage metrics in `metrics`, and the stage still refuses (exit 2) without its input.
+- Report: commits (full SHAs), shared-file changes, the smoke-profile settings and expected runtime on the GPU host, and anything left for S13.
