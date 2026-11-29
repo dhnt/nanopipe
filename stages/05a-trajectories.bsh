@@ -5,6 +5,8 @@
 def run(profile: str, seed: str, home_path: str, overrides: str, env_file: str = "") -> int:
     import os
     if env_file:  # the fence starts with a minimal environment (bashy 751/44c5f51f); restore the caller's
+        if os.name == "nt" and len(env_file) > 2 and env_file[0] == "/" and env_file[2] == "/":
+            env_file = env_file[1].upper() + ":" + env_file[2:]  # bashy mktemp gives /c/... on Windows
         with open(env_file, "rb") as handle:
             data = handle.read()
         os.remove(env_file)
