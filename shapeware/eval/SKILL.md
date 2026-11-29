@@ -65,22 +65,22 @@ Certified on macOS (Darwin, arm64), CPU only, with bashy 5.3.0 dev build 345f01d
 
 ## Open questions (for the owner review, L1)
 1. **The todo suite never runs on the certification venue (KI-1).** In a throwaway HOME the first `bashy todo` call builds a helper with the Go toolchain and needs the network; it takes 50 to 70 seconds, the preflight gives it 20, so every evaluation waits 20 seconds and skips the suite. Should the preflight be given a prepared HOME, a longer limit, or an explicit switch to skip it? As it stands the contract cannot assert a todo score anywhere, and the feature `todo-suite` is `tbd`.
-2. **Leftovers of the preflight (KI-2).** The timed-out preflight leaves a `np-home-*` folder with read-only files in `TMPDIR`, and the build it started may keep running. Is cleaning these up in scope for the stage?
+2. **KI-2 closed.** Main commit dfc1adf fixed temporary HOME cleanup; E-17 checks evaluation leaves no np-home-* folder.
 3. **Only one eval run directory per profile.** `nanopipe eval RUN_DIR` writes to `runs/<profile>/00-eval/` whatever it evaluated, so evaluating the sft run replaces the record of the pretrain run. Should the command form write beside the run it read, or only print?
 4. **The default input of the stage form** is the pretrain run. In the chain, eval is most useful after each later stage; should the dag's `eval` target take the run to score (today: `NANOPIPE_EVAL_RUN`), and should it require anything?
 5. **`--seed` in the command form.** The stage form takes `--seed`; `nanopipe eval RUN_DIR` does not and always uses the profile's seed. Intended?
 6. **A failed evaluation after a good one** (for example an unknown `EVAL_GENERAL` name) removes `DONE` and `log.txt` but leaves the earlier `metrics.json`. Should a failed run also remove or mark the stale record?
-7. **General suites (feature `general-suites`)** are not asserted: they need downloaded benchmark data, which the tiny venue forbids. Which venue certifies them, and with what cached sample?
+7. **General suites** now use authored offline samples on tiny (E-12/E-13). Other profiles load only R0-cleared revisions under NANOPIPE_HOME/eval/hub. HumanEval and MBPP stay eval-only. Code execution defaults to OCI with EVAL_OCI_IMAGE; EVAL_CODE_BACKEND=local is UNSAFE and requires tiny plus EVAL_UNSAFE_LOCAL_TEST=1.
 8. **Mutation time.** One contract run holds two evaluations (stage form and command form), about 55 seconds in all because of KI-1, so the 20 mutants take about 20 minutes unsharded. The installed bashy's `conform mutate` has no `--shards`; the certification below used the standalone conform at the version bashy main pins. If KI-1 is fixed the run drops to about 10 seconds.
 9. **The repository URL** for a standalone copy is unknown, as in the pipeline surface (its open question 1); the standalone proof was not run.
 
 ## Known issues
-- KI-1 [open] feature:todo-suite on a host where `bashy todo` cannot start within 20 seconds in a throwaway HOME (it builds a helper on first use and needs the network), every evaluation waits 20 seconds and skips the `todo` suite with `todo_score` null and the reason under `skipped.todo` -> read `skipped` before comparing todo scores; do not treat a null `todo_score` as a failed evaluation
+- KI-1 [open; bashy issue 47152899, fresh-HOME self-clone] feature:todo-suite on a host where `bashy todo` cannot start within 20 seconds in a throwaway HOME (it builds a helper on first use and needs the network), every evaluation waits 20 seconds and skips the `todo` suite with `todo_score` null and the reason under `skipped.todo` -> read `skipped` before comparing todo scores; do not treat a null `todo_score` as a failed evaluation
   retry: 1
   cause: proven (on the certification venue `bashy todo --user add` in a fresh HOME took 49 to 69 seconds and downloaded Go modules; the preflight limit is 20 seconds)
   expires: 2027-01-31
   todo: none
-- KI-2 [open] feature:todo-suite the skipped todo preflight leaves a `np-home-*` folder with read-only files in `TMPDIR` after each evaluation -> give evaluations a private `TMPDIR` and remove it afterwards with `chmod -R u+w` first
+- KI-2 [closed] (dfc1adf; regression E-17) feature:todo-suite the skipped todo preflight leaves a `np-home-*` folder with read-only files in `TMPDIR` after each evaluation -> fixed on main: StoreRunner.close makes read-only directories removable; E-17 asserts no np-home-* remains after evaluation
   retry: 1
   cause: proven (one `np-home-*` folder per evaluation on the certification venue; a plain `rm -rf` fails on the read-only module cache inside)
   expires: 2027-01-31
@@ -90,3 +90,5 @@ Certified on macOS (Darwin, arm64), CPU only, with bashy 5.3.0 dev build 345f01d
   cause: proven (`NANOPIPE_EVAL_RUN=examples nanopipe run eval --profile tiny` from a scratch folder that holds `examples/` reports `checkpoint run directory not found: examples`)
   expires: 2027-01-31
   todo: none
+
+SH1b: eval now skips todo immediately with the issue 47152899 reason, without starting the fresh-HOME preflight. The historical timing observations above describe the previous build. CORE reports zero-shot item-weighted accuracy on MMLU, ARC-Easy and ARC-Challenge using nanochat.core_eval (not the full centered DCLM metric). Tiny samples are authored plumbing fixtures and are not benchmark-quality measurements.

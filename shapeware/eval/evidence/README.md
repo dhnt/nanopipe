@@ -1,4 +1,54 @@
-# Evidence (Sprint 750, L1a)
+# Evidence (Sprint 750, SH1b / story 25)
+
+Base: origin/main `0ac5a5c`. Only the eval surface changed. CPU, tiny,
+BASHY_HINTS=off; no GPU, benchmark downloads, or real OCI launch.
+
+- Spec first: implemented `general-suites`, added `eval-home-cleanup` and
+  E-11 through E-17. E-01 through E-10 remain byte-for-byte unchanged.
+- `bashy dag -f dag.md check`: all 15 indexed surfaces pass spec checks.
+- `bashy dag -f dag.md cert`: PASS; 17/17 assertions, three reference runs,
+  zero noisy assertions. `eval-cert.json` is the sealed final report; its
+  contract digest was independently checked against CONTRACT.md.
+- `bashy dag -f dag.md mutate`: **FAIL, 24/25 killed**. E-17/exit
+  survived: the assertion uses shell-builtin `test`, which does not invoke
+  the mutant command shim. The report also contains no mutants for the
+  environment-assignment-prefixed commands E-11, E-12, E-14 and E-15.
+  `eval-mutate.log` preserves the full output. Delivery is blocked on this
+  contract/tool integration limitation; the feature is not marked verified.
+  The conductor was notified and work stopped as required, pending a
+  decision on the assertion forms or conform support.
+- `uv run --no-sync python -m pytest -q -m "not slow"`: 104 passed,
+  2 skipped, 1 deselected. Separate `tests/test_chain.py`: 1 passed.
+- New unit regressions cover pinned cache reads, unavailable data, item
+  caps, numeric-answer scoring, correct/wrong code in the test runner,
+  refusal of unsafe local execution outside tiny tests, and HumanEval's
+  prompt imports for both complete functions and body continuations.
+
+Tiny uses three authored items per suite, with two selected by E-12.
+These are plumbing checks, not benchmark-quality measurements. Dataset
+file listings at the R0 revisions were checked (metadata only); full-data
+execution and the OCI engine were not exercised on this venue. Normal
+code evaluation requires EVAL_OCI_IMAGE and uses the existing OCI runner;
+E-12 explicitly opts into the UNSAFE local backend for tiny testing only.
+
+CORE is the R0-cleared MMLU/ARC-Easy/ARC-Challenge subset, evaluated by
+nanochat.core_eval with zero shots and item-weighted accuracy. It is not
+the full DCLM centered metric. HumanEval/MBPP rows and tiny samples are
+stored exclusively in eval paths. Todo is explicitly skipped for bashy
+issue 47152899; KI-2 is closed in SKILL.md and E-17 guards HOME cleanup.
+
+Tool observations (reported to conductor:750): bashy 345f01d emitted
+nonblocking effect-cap diagnostics for `nanopipe`/`sh` (unknown effects)
+and `chmod` (priv) during the declared DAG lifecycle. The targets still
+executed; gate results were inspected rather than trusting exit status.
+Installed conform 0.1.1 has no mutation sharding; this run uses the
+unsharded lifecycle target. The mutation limitation above blocks the requested all-mutants-killed gate.
+
+The old shard logs below are historical; only `eval-mutate.log` describes
+the expanded contract. An initial mutation run was interrupted before
+reporting so final evidence could cover the HumanEval import regression.
+
+## Historical L1a evidence
 
 Gate run on 2026-11-29 on the certification venue (macOS, arm64, CPU only, tiny
 profile) against the reference at commit

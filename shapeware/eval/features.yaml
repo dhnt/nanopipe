@@ -37,14 +37,21 @@
     - E-09 checks that DONE holds `ok`.
 - id: general-suites
   effort: 5
-  status: tbd
-  intent: Run the general benchmarks core, gsm8k, humaneval and mbpp when EVAL_GENERAL names them, and record a suite that cannot run as skipped with its reason. Implemented in the reference; they need downloaded data, so no assertion on the tiny profile covers them.
+  status: implemented
+  intent: Run the general benchmarks core, gsm8k, humaneval and mbpp when EVAL_GENERAL names them, and record a suite that cannot run as skipped with its reason. Use pinned R0 datasets cached under NANOPIPE_HOME, or authored offline samples on tiny. Code answers run only through the sandbox runner.
   acceptance:
-    - EVAL_GENERAL=bogus nanopipe eval RUN_DIR --json => ERROR 2 nanopipe: eval: unknown EVAL_GENERAL suites
-    - EVAL_GENERAL=gsm8k EVAL_GENERAL_LIMIT=2 nanopipe eval RUN_DIR --json, with the data cached => `gsm8k_n` is 2 and `gsm8k_score` is a number
+    - E-11 refuses unknown suites.
+    - E-12 and E-13 run all four tiny suites, capped at two items, with numeric scores.
+    - E-14 and E-15 record unavailable code sandbox as skipped, never zero.
 - id: todo-suite
   effort: 5
   status: tbd
   intent: Judge the todo and sprint workflow tasks by running each answer in a throwaway HOME and reading the resulting store. Implemented in the reference, but the suite is skipped on the certification venue (KI-1), so no assertion covers it.
   acceptance:
     - nanopipe eval RUN_DIR --json on a venue where the todo preflight passes => `todo_n` is 3 and `skipped` has no `todo` entry
+- id: eval-home-cleanup
+  effort: 1
+  status: implemented
+  intent: Leave no np-home-* directory after evaluation; keep todo blocked by bashy issue 47152899.
+  acceptance:
+    - E-16 checks the explicit todo blocker and E-17 checks TMPDIR for leaked homes.

@@ -40,16 +40,18 @@ def _load(ckpt: Path, profile: str, device: str):
 
 def evaluate(run_dir: Path, profile: str, values: dict, device: str, metrics: dict) -> None:
     ckpt = _checkpoint_dir(run_dir)
-    model, tokenizer, _ = _load(ckpt, profile, device)
-    model.eval()
     max_new = int(values.get("EVAL_MAX_NEW_TOKENS", 256))
     split = values.get("EVAL_SPLIT", "heldout")
     domain_limit = int(values.get("EVAL_DOMAIN_LIMIT", 0))
     general_limit = int(values.get("EVAL_GENERAL_LIMIT", 0))
+    if general_limit < 0:
+        raise core.UsageError("eval: EVAL_GENERAL_LIMIT must be non-negative")
     wanted = [s for s in values.get("EVAL_GENERAL", "").split(",") if s]
     unknown = set(wanted) - set(general.GENERAL)
     if unknown:
         raise core.UsageError(f"eval: unknown EVAL_GENERAL suites: {sorted(unknown)}")
+    model, tokenizer, _ = _load(ckpt, profile, device)
+    model.eval()
     skipped: dict[str, str] = {}
     metrics.update({k: None for k in METRIC_KEYS})
     for s in SUITES:
@@ -67,33 +69,25 @@ def evaluate(run_dir: Path, profile: str, values: dict, device: str, metrics: di
                 continue
             try:
                 if suite == "core":
-                    score, n = general.run_core(model, tokenizer, device, general_limit)
+                    score, n = general.run_core(model, tokenizer, device, general_limit, profile=profile, values=values)
                 else:
-                    score, n = getattr(general, f"run_{suite}")(generate, general_limit)
+                    score, n = getattr(general, f"run_{suite}")(generate, general_limit, profile=profile, values=values)
                 metrics[f"{suite}_score"], metrics[f"{suite}_n"] = score, n
             except Exception as exc:  # no network / data not cached / missing dependency
                 skipped[suite] = f"{type(exc).__name__}: {str(exc)[:120]}"
-        store = None
         for suite in tasks.SETS:
             rows = tasks.load_set(suite, split)
             if domain_limit:
                 rows = rows[:domain_limit]
             if suite == "todo":
-                store = judges.StoreRunner()
-                reason = store.preflight()
-                if reason:
-                    skipped[suite] = reason
-                    store.close()
-                    continue
-                judge = store.judge
+                skipped[suite] = "blocked by bashy issue 47152899 (fresh-HOME self-clone)"
+                continue
             elif not judges.bashy_available() and suite == "bashsharp":
                 skipped[suite] = "bashy not on PATH"
                 continue
             else:
                 judge = judges.JUDGES[suite]
             results = [judge(row, generate(row["prompt"])) for row in rows]
-            if suite == "todo":
-                store.close()
             metrics[f"{suite}_n"] = len(results)
             metrics[f"{suite}_score"] = sum(r["ok"] for r in results) / max(len(results), 1)
             if suite == "bashsharp":

@@ -1,13 +1,13 @@
 {
   "conform_version": "0.1.1",
-  "contract_sha256": "b5a49acb43e89d470c1f9e9ab5e624952734ee7fdd30b21d9724d86d94a9863e",
+  "contract_sha256": "6ecd2a2946520816b8f46d1a17a3cc4ac1e5525a0bc343688320df27d9d05cea",
   "candidate": {
     "name": "nanopipe",
-    "digest": "sha256:8407b3a6f749028b6e34b6dfc92aaac9f76ded30a9fbf46ebc55a0cdfad69ef3"
+    "digest": "sha256:352ac6a5ee226dcfceadbf1f2262efaa922792a0a51e64653a036f91a0a66cdf"
   },
   "reference": {
     "name": "nanopipe",
-    "digest": "sha256:8407b3a6f749028b6e34b6dfc92aaac9f76ded30a9fbf46ebc55a0cdfad69ef3"
+    "digest": "sha256:352ac6a5ee226dcfceadbf1f2262efaa922792a0a51e64653a036f91a0a66cdf"
   },
   "environment": {
     "os": "darwin",
@@ -29,7 +29,14 @@
         "E-07": "PASS",
         "E-08": "PASS",
         "E-09": "PASS",
-        "E-10": "PASS"
+        "E-10": "PASS",
+        "E-11": "PASS",
+        "E-12": "PASS",
+        "E-13": "PASS",
+        "E-14": "PASS",
+        "E-15": "PASS",
+        "E-16": "PASS",
+        "E-17": "PASS"
       },
       {
         "E-01": "PASS",
@@ -41,7 +48,14 @@
         "E-07": "PASS",
         "E-08": "PASS",
         "E-09": "PASS",
-        "E-10": "PASS"
+        "E-10": "PASS",
+        "E-11": "PASS",
+        "E-12": "PASS",
+        "E-13": "PASS",
+        "E-14": "PASS",
+        "E-15": "PASS",
+        "E-16": "PASS",
+        "E-17": "PASS"
       },
       {
         "E-01": "PASS",
@@ -53,7 +67,14 @@
         "E-07": "PASS",
         "E-08": "PASS",
         "E-09": "PASS",
-        "E-10": "PASS"
+        "E-10": "PASS",
+        "E-11": "PASS",
+        "E-12": "PASS",
+        "E-13": "PASS",
+        "E-14": "PASS",
+        "E-15": "PASS",
+        "E-16": "PASS",
+        "E-17": "PASS"
       }
     ]
   },
@@ -131,8 +152,57 @@
       "status": "PASS",
       "detail": "ok",
       "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "E-11",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "E-12",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "E-13",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "E-14",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "E-15",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "E-16",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "E-17",
+      "status": "PASS",
+      "detail": "ok (exit matched; plain text open)",
+      "freshness": "fresh"
     }
   ],
-  "timestamp": "2026-11-29T11:17:12Z",
-  "seal": "edb634553d60ec6822175554c960204c7a7f5329f34fe239a334767499677620"
+  "timestamp": "2026-11-29T15:28:01Z",
+  "seal": "c2d0d44dfa9f781f6c03f61e01828d35e54b9eaf9487ad02098aa193f45fc2d2"
 }

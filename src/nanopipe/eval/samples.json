@@ -1,0 +1,85 @@
+{
+  "core": [
+    {
+      "query": "One plus one is",
+      "choices": [
+        "two",
+        "five"
+      ],
+      "gold": 0
+    },
+    {
+      "query": "Water freezes when it is",
+      "choices": [
+        "hot",
+        "cold"
+      ],
+      "gold": 1
+    },
+    {
+      "query": "A square has how many sides?",
+      "choices": [
+        "four",
+        "three"
+      ],
+      "gold": 0
+    }
+  ],
+  "gsm8k": [
+    {
+      "question": "There are 2 blue cups and 3 red cups. How many cups?",
+      "answer": "#### 5"
+    },
+    {
+      "question": "There are 9 stones. Remove 4. How many remain?",
+      "answer": "#### 5"
+    },
+    {
+      "question": "Three bags hold 2 balls each. How many balls?",
+      "answer": "#### 6"
+    }
+  ],
+  "humaneval": [
+    {
+      "prompt": "def double(x):\n    \"\"\"Return x multiplied by two.\"\"\"\n",
+      "entry_point": "double",
+      "test": "def check(candidate):\n    assert candidate(3) == 6\n",
+      "solution": "def double(x):\n    return x * 2\n"
+    },
+    {
+      "prompt": "def successor(x):\n    \"\"\"Return the integer after x.\"\"\"\n",
+      "entry_point": "successor",
+      "test": "def check(candidate):\n    assert candidate(4) == 5\n",
+      "solution": "def successor(x):\n    return x + 1\n"
+    },
+    {
+      "prompt": "def square(x):\n    \"\"\"Return x squared.\"\"\"\n",
+      "entry_point": "square",
+      "test": "def check(candidate):\n    assert candidate(5) == 25\n",
+      "solution": "def square(x):\n    return x * x\n"
+    }
+  ],
+  "mbpp": [
+    {
+      "text": "Write a function triple(x) to triple x.",
+      "test_list": [
+        "assert triple(2) == 6"
+      ],
+      "solution": "def triple(x):\n    return x * 3\n"
+    },
+    {
+      "text": "Write a function previous(x) to return one less than x.",
+      "test_list": [
+        "assert previous(7) == 6"
+      ],
+      "solution": "def previous(x):\n    return x - 1\n"
+    },
+    {
+      "text": "Write a function negate(x) to negate x.",
+      "test_list": [
+        "assert negate(3) == -3"
+      ],
+      "solution": "def negate(x):\n    return -x\n"
+    }
+  ]
+}

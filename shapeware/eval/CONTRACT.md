@@ -31,7 +31,7 @@ Behavioural specification for the `eval` surface of nanopipe (stage 00): evaluat
 ## Not asserted here
 
 - A general suite that was requested but cannot run (no network, data not cached) is recorded in `skipped` with the error, and the evaluation still exits 0. The tiny profile requests none.
-- An unknown name in `EVAL_GENERAL` is refused with exit 2 after the model is loaded; that failed run removes `DONE` and `log.txt` and leaves the earlier `metrics.json` in place.
+- An unknown name in `EVAL_GENERAL` is refused with exit 2 before the model is loaded; that failed run removes `DONE` and `log.txt` and leaves the earlier `metrics.json` in place.
 - The scores themselves, and that a judge accepts a reference solution and rejects a wrong one (the repository's `tests/test_eval.py` covers the judges).
 
 ### E-01
@@ -111,5 +111,64 @@ The command form evaluates any stage's run directory, here the `06-sft` run, and
 ```console
 $ nanopipe eval "$NANOPIPE_HOME/runs/tiny/06-sft" --json
 {"stage":"eval","seed":42,"input":".../runs/tiny/06-sft","...":"..."}
+```
+exit: 0
+
+## General benchmark extension (SH1b)
+
+Requested suites on tiny use three authored, eval-only sample items per suite, never downloaded benchmark rows. Other profiles load only the THIRD_PARTY.md revisions, cached under NANOPIPE_HOME/eval/hub. CORE uses nanochat.core_eval on the cleared MMLU, ARC-Easy and ARC-Challenge subset, zero-shot, reporting item-weighted accuracy (not the full DCLM centered metric). EVAL_GENERAL_LIMIT caps total items per suite; zero means all, negative limits are refused. Missing data or sandbox records null/0 and a reason. HumanEval/MBPP execute only through the sandbox runner: oci by default with EVAL_OCI_IMAGE; local is UNSAFE and requires tiny plus EVAL_UNSAFE_LOCAL_TEST=1. Test assertions explicitly opt into that backend. No eval-only rows enter training. Todo remains skipped pending bashy issue 47152899 (fresh-HOME self-clone).
+
+### E-11
+Unknown general suite is refused.
+```console
+$ EVAL_GENERAL=bogus nanopipe eval "$NANOPIPE_HOME/runs/tiny/03-pretrain" --json
+nanopipe: eval: unknown EVAL_GENERAL suites: ['bogus']
+```
+exit: 2
+
+### E-12
+Run the offline samples through the real checkpoint; the local sandbox is explicitly unsafe and test-only.
+```console
+$ EVAL_GENERAL=core,gsm8k,humaneval,mbpp EVAL_GENERAL_LIMIT=2 EVAL_CODE_BACKEND=local EVAL_UNSAFE_LOCAL_TEST=1 nanopipe eval "$NANOPIPE_HOME/runs/tiny/03-pretrain" --json
+{"metrics":{"core_n":2,"gsm8k_n":2,"humaneval_n":2,"mbpp_n":2,"...":"..."},"...":"..."}
+```
+exit: 0
+
+### E-13
+Every requested suite has a score in range and no skipped entry.
+```console
+$ jq -c '[.metrics as $m | ["core","gsm8k","humaneval","mbpp"][] as $s | ($m[$s + "_score"] | type == "number" and . != null), ($m[$s + "_score"] >= 0 and $m[$s + "_score"] <= 1), ($m.skipped | has($s) | not)]' "$NANOPIPE_HOME/runs/tiny/00-eval/metrics.json"
+[true,true,true,true,true,true,true,true,true,true,true,true]
+```
+exit: 0
+
+### E-14
+Missing OCI image skips code suites without executing answers on the host.
+```console
+$ EVAL_GENERAL=humaneval,mbpp EVAL_OCI_IMAGE='' nanopipe eval "$NANOPIPE_HOME/runs/tiny/03-pretrain" --json
+{"metrics":{"humaneval_n":0,"humaneval_score":null,"mbpp_n":0,"mbpp_score":null,"skipped":{"humaneval":"SandboxError: EVAL_OCI_IMAGE is required for the oci sandbox","mbpp":"SandboxError: EVAL_OCI_IMAGE is required for the oci sandbox","...":"..."},"...":"..."},"...":"..."}
+```
+exit: 0
+
+### E-15
+Local code execution cannot be enabled without the explicit test opt-in.
+```console
+$ EVAL_GENERAL=humaneval EVAL_CODE_BACKEND=local nanopipe eval "$NANOPIPE_HOME/runs/tiny/03-pretrain" --json
+{"metrics":{"humaneval_n":0,"humaneval_score":null,"skipped":{"humaneval":"SandboxError: UNSAFE local backend requires tiny and EVAL_UNSAFE_LOCAL_TEST=1","...":"..."},"...":"..."},"...":"..."}
+```
+exit: 0
+
+### E-16
+Todo remains blocked by the tracked upstream issue.
+```console
+$ jq -c '[.metrics.todo_n,.metrics.todo_score,.metrics.skipped.todo]' "$NANOPIPE_HOME/runs/tiny/00-eval/metrics.json"
+[0,null,"blocked by bashy issue 47152899 (fresh-HOME self-clone)"]
+```
+exit: 0
+
+### E-17
+Evaluation leaves no temporary HOME behind.
+```console
+$ test -z "$(find "$TMPDIR" -name 'np-home-*' -print)"
 ```
 exit: 0

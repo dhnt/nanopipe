@@ -1,0 +1,26 @@
+KILLED cli E-01/output
+KILLED cli E-01/exit
+KILLED cli E-02/output
+KILLED cli E-02/exit
+KILLED cli E-03/output
+KILLED cli E-03/exit
+KILLED cli E-04/exit
+KILLED cli E-05/exit
+KILLED cli E-06/output
+KILLED cli E-06/exit
+KILLED cli E-07/output
+KILLED cli E-07/exit
+KILLED cli E-08/output
+KILLED cli E-08/exit
+KILLED cli E-09/output
+KILLED cli E-09/exit
+KILLED cli E-10/key/stage
+KILLED cli E-10/key/seed
+KILLED cli E-10/key/input
+KILLED cli E-10/exit
+KILLED cli E-13/output
+KILLED cli E-13/exit
+KILLED cli E-16/output
+KILLED cli E-16/exit
+SURVIVED cli E-17/exit
+strength 24/25
