@@ -37,7 +37,7 @@
     - E-09 checks that DONE holds `ok`.
 - id: general-suites
   effort: 5
-  status: implemented
+  status: verified
   intent: Run the general benchmarks core, gsm8k, humaneval and mbpp when EVAL_GENERAL names them, and record a suite that cannot run as skipped with its reason. Use pinned R0 datasets cached under NANOPIPE_HOME, or authored offline samples on tiny. Code answers run only through the sandbox runner.
   acceptance:
     - E-11 refuses unknown suites.
@@ -51,7 +51,7 @@
     - nanopipe eval RUN_DIR --json on a venue where the todo preflight passes => `todo_n` is 3 and `skipped` has no `todo` entry
 - id: eval-home-cleanup
   effort: 1
-  status: implemented
+  status: verified
   intent: Leave no np-home-* directory after evaluation; keep todo blocked by bashy issue 47152899.
   acceptance:
-    - E-16 checks the explicit todo blocker and E-17 checks TMPDIR for leaked homes.
+    - E-16 checks the explicit todo blocker and E-17 verifies the judge TMPDIR and completed evaluation before checking for leaked homes.

@@ -22,5 +22,6 @@ KILLED cli E-13/output
 KILLED cli E-13/exit
 KILLED cli E-16/output
 KILLED cli E-16/exit
-SURVIVED cli E-17/exit
-strength 24/25
+KILLED cli E-17/output
+KILLED cli E-17/exit
+strength 26/26

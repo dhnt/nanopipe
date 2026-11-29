@@ -167,8 +167,9 @@ $ jq -c '[.metrics.todo_n,.metrics.todo_score,.metrics.skipped.todo]' "$NANOPIPE
 exit: 0
 
 ### E-17
-Evaluation leaves no temporary HOME behind.
+Evaluation leaves no temporary HOME behind. Verify the judge-supplied TMPDIR exists and evaluation completed before inspecting that directory.
 ```console
-$ test -z "$(find "$TMPDIR" -name 'np-home-*' -print)"
+$ python3 -c 'import json, os; from pathlib import Path; tmp = Path(os.environ["TMPDIR"]); run = Path(os.environ["NANOPIPE_HOME"]) / "runs/tiny/00-eval"; assert tmp.is_dir(); assert (run / "DONE").read_text().strip() == "ok"; assert json.loads((run / "metrics.json").read_text())["stage"] == "eval"; assert not list(tmp.rglob("np-home-*")); print("evaluation complete; no temporary homes")'
+evaluation complete; no temporary homes
 ```
 exit: 0

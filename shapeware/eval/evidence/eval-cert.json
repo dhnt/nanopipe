@@ -1,6 +1,6 @@
 {
   "conform_version": "0.1.1",
-  "contract_sha256": "6ecd2a2946520816b8f46d1a17a3cc4ac1e5525a0bc343688320df27d9d05cea",
+  "contract_sha256": "d87c4a3608ee0db75bf30491a8359eaf7dd2fb139be9d83d2623d9d7762cfeee",
   "candidate": {
     "name": "nanopipe",
     "digest": "sha256:352ac6a5ee226dcfceadbf1f2262efaa922792a0a51e64653a036f91a0a66cdf"
@@ -199,10 +199,10 @@
       "layer": "cli",
       "name": "E-17",
       "status": "PASS",
-      "detail": "ok (exit matched; plain text open)",
+      "detail": "ok",
       "freshness": "fresh"
     }
   ],
-  "timestamp": "2026-11-29T15:28:01Z",
-  "seal": "c2d0d44dfa9f781f6c03f61e01828d35e54b9eaf9487ad02098aa193f45fc2d2"
+  "timestamp": "2026-11-29T15:58:33Z",
+  "seal": "3e0887015106b0a3a8f13cca619d51a787c06e5fb592e7d9bbd08b15587e5a5b"
 }
