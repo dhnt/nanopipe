@@ -83,3 +83,6 @@ Smoke profile on the GPU host (`docs/report-phase1.md`, one clean run of the who
 5. Sealed evidence lives at `evidence/cert.json` and
    `evidence/mutate.json` per surface. Is that the layout the owner
    wants, or should it match the sft surface exactly?
+
+## Decisions
+- spec v2, owner approved 2026-11-29: F-03, F-05 revised for stage selection (effective chain in status, trajectories listed, eval not in the default rung; KI fixes). Review: docs/sh1f-assertion-review.md.

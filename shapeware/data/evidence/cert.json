@@ -1,13 +1,13 @@
 {
   "conform_version": "0.1.1",
-  "contract_sha256": "f9a042b64f4536794bb63763b72112bd0f6eea9236b42bc5c2455008cc32319a",
+  "contract_sha256": "332b1d8a58ca48ead737d86b1bc4b797da17e0acb43f2191e7550f9913f157cf",
   "candidate": {
     "name": "nanopipe",
-    "digest": "sha256:111a5ca8e8f378a4eb13782561cdd2c9d8aabc3294c79eec2a6128cf22055565"
+    "digest": "sha256:0a3e1b71ae3e752333b44290d525fda40b460b46d0665c2330dcc2836456d0c9"
   },
   "reference": {
     "name": "nanopipe",
-    "digest": "sha256:111a5ca8e8f378a4eb13782561cdd2c9d8aabc3294c79eec2a6128cf22055565"
+    "digest": "sha256:0a3e1b71ae3e752333b44290d525fda40b460b46d0665c2330dcc2836456d0c9"
   },
   "environment": {
     "os": "darwin",
@@ -79,10 +79,10 @@
       "layer": "cli",
       "name": "F-05",
       "status": "PASS",
-      "detail": "ok",
+      "detail": "ok (exit matched; plain text open)",
       "freshness": "fresh"
     }
   ],
-  "timestamp": "2026-11-29T11:56:12Z",
-  "seal": "a2ef974fe10721de27524ee0f32f85bd67c2cf5357ee5224654e2d0528a22028"
+  "timestamp": "2026-11-29T19:33:04Z",
+  "seal": "6d66428703b1cd6945162eac64a2ce3271f392e6e015dcdeb78e47f6a43e9f4f"
 }
