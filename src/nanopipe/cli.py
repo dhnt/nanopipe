@@ -5,6 +5,26 @@ import sys
 from .core import STAGES, UsageError, fixture, profile_values, run_stage, stage_dir
 
 
+def run_stage_file(name: str, profile: str, seed=None) -> int:
+    """Run one stage through its Bash# file, the single entry point for every stage."""
+    import shutil
+    import subprocess
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    matches = sorted((root / "stages").glob(f"*-{name}.bsh"))
+    if name not in {s["name"] for s in STAGES} and not matches:
+        raise UsageError(f"unknown stage: {name}")
+    if len(matches) != 1:
+        raise UsageError(f"{name}: expected one stage file, found {len(matches)}")
+    bashy = shutil.which("bashy")
+    if bashy is None:
+        raise UsageError("bashy is required on PATH to run stage files")
+    cmd = [bashy, "--bashsharp", str(matches[0]), "--profile", profile]
+    if seed is not None:
+        cmd += ["--seed", str(seed)]
+    return subprocess.call(cmd, cwd=root)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="nanopipe")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -60,9 +80,7 @@ def main(argv=None):
             fixture(args.profile)
             return 0
         if args.command == "run":
-            if args.stage not in {s["name"] for s in STAGES}:
-                raise UsageError(f"unknown stage: {args.stage}")
-            return run_stage(args.stage, args.profile, args.seed)
+            return run_stage_file(args.stage, args.profile, args.seed)
         if args.command == "chat":
             from .stages.release import chat as release_chat
             print(release_chat(args.profile, args.prompt, args.max_tokens))
