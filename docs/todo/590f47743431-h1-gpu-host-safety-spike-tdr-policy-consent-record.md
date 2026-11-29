@@ -3,11 +3,12 @@ id: 590f47743431
 kind: spike
 title: 'H1: GPU host safety spike: TDR policy, consent record, bounded ROCm probe'
 seq: 2
-status: todo
+status: assigned
 priority: p1
 labels:
     - nanopipe
 created: 2026-11-29T04:21:38.719087Z
+assignee: claude-opus5.5
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
 sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
@@ -28,3 +29,8 @@ Common rules:
 - No long training or heavy runs on a laptop or dev machine. GPU work only on the claimed GPU host, and only after H1 is accepted. Fast unit checks per story; long runs only in S13 and SH1.
 - Public repo: no host names, addresses, home paths, personal names or credentials in code, docs or logs.
 - bashy shapeware / software-shaping issues: if a bug or missing feature in bashy (dag, Bash#, conform, shapeware runbooks, sprint/todo, oci sandbox) BLOCKS this story, or a missing feature would CLEARLY SPEED IT UP, stop and tell the conductor (exact command, venue, expected vs actual, what it blocks or how much time it would save) and wait for the owner's decision. Minor issues: note them on this story and continue. Do not work around a bashy defect inside this repo without a recorded decision.
+
+## Owner decisions (2026-11-28, recorded by the conductor)
+
+- **TDR plan (approved):** keep the Windows TDR delay at its default (2 s); no registry change and no reboot. Every GPU kernel is kept far below 2 s: micro-batches, sequence length at most 512 in the probe, small models. A watchdog checks the driver and the system event log before and after each GPU job. **Stop on the first TDR, driver reset or memory-pressure sign, and never retry a GPU call after one.** Raising the TDR delay needs a new owner decision.
+- **Consent (given as described):** native Windows first. Covers uv-managed Python 3.12 plus AMD ROCm torch wheels (~3 GB) in a user cache directory; small dataset downloads for the smoke profile (a few GB); this probe (~15 min); and the S13 smoke run (all 13 stages, at most 1 hour, GPU). Effects: read, write, exec, net. No WSL, podman or WSL-memory configuration changes. Scope: H1 and S13 only.
