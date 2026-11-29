@@ -39,3 +39,7 @@ The algorithm is an original implementation following nanochat chat_rl's
 mean-centered group advantages and token normalization, extended with frozen
 old-policy log-probabilities, asymmetric PPO clipping and dynamic sampling.
 No third-party source is copied into this stage.
+
+## smoke.json
+
+Five authored tasks for the GPU-host smoke run (three GSM8K-style answers, two Bash# completions with executable checks). A stand-in until a task builder exists (a pass-1 gap). Python-code tasks need a sandbox image with Python, which the smoke image does not have.

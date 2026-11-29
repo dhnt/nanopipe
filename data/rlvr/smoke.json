@@ -1,0 +1,32 @@
+[
+ {
+  "domain": "gsm8k",
+  "prompt": "Tom has 3 boxes with 4 pens in each box. How many pens does he have? End with #### and the number.",
+  "prefix": "#### ",
+  "answer": "#### 12"
+ },
+ {
+  "domain": "gsm8k",
+  "prompt": "A shop sells 7 apples on Monday and 5 on Tuesday. How many apples in total? End with #### and the number.",
+  "prefix": "#### ",
+  "answer": "#### 12"
+ },
+ {
+  "domain": "gsm8k",
+  "prompt": "There are 10 birds and 4 fly away. How many are left? End with #### and the number.",
+  "prefix": "#### ",
+  "answer": "#### 6"
+ },
+ {
+  "domain": "bashsharp",
+  "prompt": "Complete the assignment so that x holds the sum of 2 and 3. Output only the rest of the line, e.g. 2+3))",
+  "prefix": "x=$((",
+  "tests": "\n[ \"$x\" = 5 ] || exit 1\n"
+ },
+ {
+  "domain": "bashsharp",
+  "prompt": "Complete the line so that name holds the word hello.",
+  "prefix": "name=",
+  "tests": "\n[ \"$name\" = hello ] || exit 1\n"
+ }
+]

@@ -6,6 +6,7 @@ Tiny uses a two-token constrained policy; smoke uses unrestricted autoregression
 from __future__ import annotations
 
 import json
+import shutil
 import os
 import re
 import subprocess
@@ -59,7 +60,8 @@ def reward(task, completion, tiny=False, image=None):
             for command in commands:
                 container = 'nanopipe-rlvr-' + uuid.uuid4().hex
                 if not tiny:
-                    command = ['podman', 'run', '--rm', '--name', container, '--network=none', '--read-only',
+                    runtime = os.environ.get('RLVR_CONTAINER_CMD', 'podman').split()  # 'bashy oci' on Windows
+                    command = [*runtime, 'run', '--rm', '--name', container, '--network=none', '--read-only',
                                '--cap-drop=ALL', '--security-opt=no-new-privileges',
                                '--pids-limit=32', '--memory=256m', '--cpus=1',
                                '--user=65534:65534', '-v', f'{root}:/work:ro',
@@ -71,7 +73,7 @@ def reward(task, completion, tiny=False, image=None):
                                             timeout=10)
                 finally:
                     if not tiny:
-                        subprocess.run(['podman', 'rm', '-f', container],
+                        subprocess.run([*os.environ.get('RLVR_CONTAINER_CMD', 'podman').split(), 'rm', '-f', container],
                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
                 if not tiny and result.returncode in (125, 126, 127):
                     raise UsageError('RLVR sandbox infrastructure failed')
@@ -145,9 +147,9 @@ def run_stage(*, profile, seed, device, input_path, values, metrics):
     seed_tasks = Path(__file__).resolve().parents[3] / 'data/rlvr/tiny.json'
     tasks_path = seed_tasks if tiny else input_path / 'rlvr_tasks.json'
     if not tiny and not tasks_path.is_file():
-        # No RLVR task builder yet (a pass-1 gap): the committed seed task set stands in.
-        tasks_path = seed_tasks
-    metrics['tasks_source'] = 'seed' if tasks_path == seed_tasks else 'input'
+        # No RLVR task builder yet (a pass-1 gap): the committed smoke task set stands in.
+        tasks_path = seed_tasks.with_name('smoke.json')
+    metrics['tasks_source'] = 'input' if tasks_path.parent == input_path else 'seed'
     tasks = json.loads(tasks_path.read_text())
     image = os.environ.get('RLVR_SANDBOX_IMAGE')
     if not tiny and (not image or '@sha256:' not in image):
