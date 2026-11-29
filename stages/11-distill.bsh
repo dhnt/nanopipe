@@ -1,7 +1,16 @@
 #!/usr/bin/env -S bashy --bashsharp
 # Stage 11-distill: sequence-level distillation vs weight merging (src/nanopipe/stages/distill.py).
 ~~~py as py
-def run(profile: str, seed: str, home_path: str) -> int:
+def run(profile: str, seed: str, home_path: str, env_file: str = "") -> int:
+    import os
+    if env_file:  # the fence starts with a minimal environment (bashy 751/44c5f51f); restore the caller's
+        with open(env_file, "rb") as handle:
+            data = handle.read()
+        os.remove(env_file)
+        for item in data.split(b"\0"):
+            key, sep, value = item.decode("utf-8", "replace").partition("=")
+            if sep and key:
+                os.environ.setdefault(key, value)
     import os
     import sys
     sys.path.insert(0, os.path.join(os.getcwd(), "src"))
@@ -10,5 +19,5 @@ def run(profile: str, seed: str, home_path: str) -> int:
     return run_distill(profile, int(seed) if seed else None)
 ~~~
 source "$(dirname "$0")/common.bsh" || exit 2
-status := py.run(profile, seed, home_path)
+status := py.run(profile, seed, home_path, fence_env)
 exit "$status"

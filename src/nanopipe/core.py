@@ -33,6 +33,10 @@ def home() -> Path:
     return Path(os.environ.get("NANOPIPE_HOME", "./.nanopipe"))
 
 
+OVERRIDE_PREFIXES = ("DATA_", "TOKENIZER_", "PRETRAIN_", "MIDTRAIN_", "LONGCTX_", "TRAJ_", "SFT_", "RM_",
+                     "DPO_", "RLVR_", "AGENT_RL_", "DISTILL_", "RELEASE_", "EVAL_", "MODEL_")
+
+
 def profile_values(name: str) -> dict[str, str]:
     path = ROOT / "profiles" / f"{name}.env"
     if not path.is_file():
@@ -44,6 +48,11 @@ def profile_values(name: str) -> dict[str, str]:
             if "=" not in line:
                 raise UsageError(f"invalid profile line: {line}")
             key, value = line.split("=", 1)
+            values[key] = value
+    # An environment variable overrides the profile for any key the profile names, and for any
+    # stage-prefixed key (so a run can set, say, RM_JUDGE_MODEL without editing the profile).
+    for key, value in os.environ.items():
+        if key in values or key.startswith(OVERRIDE_PREFIXES):
             values[key] = value
     for key in ("DEPTH", "SEQ_LEN", "TOKENS", "STEPS", "BATCH_SIZE", "SEED", "DEVICE"):
         if key not in values:

@@ -2,7 +2,16 @@
 # Stage 05a-trajectories: teacher rollouts in the sandbox -> SFT set, preference pairs, dataset card.
 # Side stage (data for 06-sft, 07-rm, 08-dpo); inputs: the profile's tokenizer and a task manifest.
 ~~~py as py
-def run(profile: str, seed: str, home_path: str, overrides: str) -> int:
+def run(profile: str, seed: str, home_path: str, overrides: str, env_file: str = "") -> int:
+    import os
+    if env_file:  # the fence starts with a minimal environment (bashy 751/44c5f51f); restore the caller's
+        with open(env_file, "rb") as handle:
+            data = handle.read()
+        os.remove(env_file)
+        for item in data.split(b"\0"):
+            key, sep, value = item.decode("utf-8", "replace").partition("=")
+            if sep and key:
+                os.environ.setdefault(key, value)
     import os
     import sys
     sys.path.insert(0, os.path.join(os.getcwd(), "src"))
@@ -13,5 +22,5 @@ def run(profile: str, seed: str, home_path: str, overrides: str) -> int:
 source "$(dirname "$0")/common.bsh" || exit 2
 # The fence does not see the caller's environment, so TRAJ_* overrides are passed in.
 overrides=$(env | grep '^TRAJ_' || true)
-status := py.run(profile, seed, home_path, overrides)
+status := py.run(profile, seed, home_path, overrides, fence_env)
 exit "$status"
