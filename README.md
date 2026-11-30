@@ -66,6 +66,34 @@ Each run also appends `start`, `progress`, `end` or `fail` events to
 `trace/<profile>/<NN>-<stage>/trace.jsonl`, keeps the loop's latest report in `progress.json` there,
 and prints one progress line to stderr at most every `NANOPIPE_PROGRESS_S` seconds
 (default 60; always the first and last step).
+
+### Inspect and control a long run (agents first; the page calls the same verbs)
+
+```bash
+./nanopipe start pretrain --profile tiny --json   # detached; pid in trace/<profile>/<NN>-<stage>/pid
+./nanopipe start --chain --profile tiny           # the whole selection, detached (trace/<profile>/chain.pid)
+./nanopipe status pretrain --json                 # state, note, algorithm, progress, trace tail, run ETA
+./nanopipe status --all --json                    # every stage, plus the chain ETA under "eta"
+./nanopipe eta --json                             # likely and latest finish (ISO UTC), per-stage basis
+./nanopipe pause pretrain                         # save the resume point and exit 75 (state paused)
+./nanopipe resume pretrain                        # continue from it, detached; --chain continues the chain
+./nanopipe stop pretrain [--now]                  # graceful at the next check (exit 76); --now sends SIGTERM
+./nanopipe logs pretrain [--trace] [--follow]
+```
+
+A stage is in exactly one state: pending, running, paused, stopped, done, failed, skipped or refused.
+Pause and stop write `control` in the stage's trace folder; the loop reads it through
+`core.progress` (every `NANOPIPE_CONTROL_S` seconds, default 2). Only stages marked `resumable` in
+`stages/stages.yaml` (pretrain) pause; the others treat pause as stop, and `resume STAGE --restart`
+reruns them from the start (without `--restart`, exit 4). A chain stops advancing at a paused or
+stopped stage. Every verb takes `--json` and answers `{"ok","stage","state","message"}`; exit codes:
+0 ok, 2 usage, 3 not running, 4 not resumable, 5 already running. The ETA basis is, in order, the
+running loop's measured rate, the stage's earlier `end` wall times for the profile, then an optional
+`estimate_s` in `stages/stages.yaml` (seconds, or `{profile: seconds}`) as the upper bound; with none
+of these a stage's estimate is `unknown` and the chain's finish is `null`. The plain
+`status [--json]` and `stages --json` stay the closed tables of the pipeline contract; the open
+forms (`--all`, `status STAGE`) carry the state notes, the algorithm `note` of each implementation,
+progress and the ETA.
 The tiny fixture writes `shard_*.parquet`, `tokenizer.pkl`, and nanochat
 `model_000000.pt`/`meta_000000.json` checkpoints. Stage stubs pass a real
 checkpoint forward without training. `DONE` is

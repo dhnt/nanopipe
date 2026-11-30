@@ -36,11 +36,13 @@ pipeline_select() {
     # or else the profile's sft run, never the rung's last checkpoint.
     pipeline_eval_implicit=0
     pipeline_decide_implicit=0
-    if [ "${command_name:-}" = run ] && [ "${pipeline_arg:-}" = eval ] && [[ " ${selected[*]} " != *" eval "* ]]; then
+    local verb=${command_name:-}
+    case "$verb" in start|resume|pause|stop|logs|status) [ -z "${pipeline_arg:-}" ] || verb=run ;; esac
+    if [ "$verb" = run ] && [ "${pipeline_arg:-}" = eval ] && [[ " ${selected[*]} " != *" eval "* ]]; then
         selected+=(eval)
         pipeline_eval_implicit=1
     fi
-    if [ "${command_name:-}" = run ] && [ "${pipeline_arg:-}" = decide ] && [[ " ${selected[*]} " != *" decide "* ]]; then
+    if [ "$verb" = run ] && [ "${pipeline_arg:-}" = decide ] && [[ " ${selected[*]} " != *" decide "* ]]; then
         selected+=(decide)
         pipeline_decide_implicit=1
     fi
@@ -121,6 +123,8 @@ pipeline_display_rows() {
     [ "$pipeline_all" = 1 ] || return 0
     display=()
     local name row selected_row kind impl key file
+    # The open form (--all) also carries each implementation's algorithm note and whether it can resume;
+    # the plain --json table stays the pipeline contract's closed one.
     while IFS= read -r name; do
         selected_row=""
         for row in "${resolved[@]}"; do
@@ -139,12 +143,26 @@ pipeline_display_rows() {
             display+=("$row")
         fi
     done < <(jq -r '.stages[].name' "$pipeline_registry")
+    local index
+    for index in "${!display[@]}"; do
+        display[$index]=$(printf '%s' "${display[$index]}" | REGISTRY=$(cat "$pipeline_registry") jq -c \
+            '. as $row | (env.REGISTRY|fromjson|.stages[] | select(.name == $row.name)) as $entry
+             | $row + {note:($entry.notes[$row.impl] // $entry.notes.default // null), resumable:($entry.resumable // false)}')
+    done
 }
 
 pipeline_status() {
     pipeline_select || return 2
+    pipeline_status_rows
+    if [ "$pipeline_json" = 1 ]; then pipeline_json_array "${rows[@]}" | PROFILE=$pipeline_profile_name HOME_PATH=$NANOPIPE_HOME jq -c '{profile:env.PROFILE,home:env.HOME_PATH,stages:.}'
+    else printf '%s\n' "${rows[@]}" | jq -r '.number + " " + .name + ": " + (if .state == "done" then "DONE" elif .state == "not_run" then "pending" else .state end)'; fi
+}
+
+# The runner's per-stage rows (state record, DONE, metrics.json) in `rows`; selection already made.
+pipeline_status_rows() {
     pipeline_display_rows
-    local rows=() row number name done run_dir state state_record metrics_record state_json metrics_json is_selected
+    rows=()
+    local row number name done run_dir state state_record metrics_record state_json metrics_json is_selected
     for row in "${display[@]}"; do
         number=$(printf '%s' "$row" | jq -r .number)
         name=$(printf '%s' "$row" | jq -r .name)
@@ -168,8 +186,23 @@ pipeline_status() {
         fi
         rows+=("$(NAME=$name NUMBER=$number DONE=$done STATE=$state SELECTED=$is_selected ALL=$pipeline_all RUN_DIR=$run_dir RUN_JSON=$state_json METRICS_JSON=$metrics_json jq -cn '{name:env.NAME,number:env.NUMBER,done:(env.DONE=="true"),state:env.STATE,run_dir:env.RUN_DIR,started:null,finished:null,wall_s:null,device:null,input:null} + (if env.SELECTED=="true" then (env.RUN_JSON|fromjson|{started,finished,wall_s}) else {} end) + (if env.DONE=="true" and env.SELECTED=="true" then (env.METRICS_JSON|fromjson|{started,finished,wall_s,device,input}) else {} end) + (if env.ALL=="1" then {selected:(env.SELECTED=="true")} else {} end)')")
     done
-    if [ "$pipeline_json" = 1 ]; then pipeline_json_array "${rows[@]}" | PROFILE=$pipeline_profile_name HOME_PATH=$NANOPIPE_HOME jq -c '{profile:env.PROFILE,home:env.HOME_PATH,stages:.}'
-    else printf '%s\n' "${rows[@]}" | jq -r '.number + " " + .name + ": " + (if .state == "done" then "DONE" elif .state == "not_run" then "pending" else .state end)'; fi
+}
+
+# Options for the control verbs (status STAGE or --all, eta, start, pause, resume, stop STAGE, logs), handed to
+# nanopipe.control through the launcher fence as one JSON object in pipeline_extra.
+pipeline_control_prepare() {
+    pipeline_select || return 2
+    local rows_json=""
+    if [ "$1" = status ]; then
+        pipeline_all=1
+        pipeline_status_rows
+        rows_json=$(pipeline_json_array "${rows[@]}")
+    fi
+    pipeline_extra=$(SELECTED="$(IFS=,; printf '%s' "${selected[*]}")" ROWS=$rows_json JSON=$pipeline_json \
+        CHAIN=${pipeline_chain_flag:-0} NOW=${pipeline_now:-0} RESTART=${pipeline_restart:-0} TRACE=${pipeline_trace:-0} \
+        FOLLOW=${pipeline_follow:-0} SEED=$pipeline_seed jq -cn \
+        '{selected:env.SELECTED,rows:env.ROWS,json:(env.JSON=="1"),chain:(env.CHAIN=="1"),now:(env.NOW=="1"),
+          restart:(env.RESTART=="1"),trace:(env.TRACE=="1"),follow:(env.FOLLOW=="1"),seed:env.SEED}')
 }
 
 pipeline_stage_run() {
@@ -229,8 +262,27 @@ pipeline_stage_run() {
     local args=(--profile "$pipeline_profile_name")
     [ -z "$pipeline_seed" ] || args+=(--seed "$pipeline_seed")
     if [[ "$file" != /* ]]; then file="stages/$file"; fi
-    (cd "$pipeline_root" && bashy --bashsharp "$file" "${args[@]}")
-    local result=$?
+    # A detached run (nanopipe start) keeps each stage's output in its trace folder for `nanopipe logs`.
+    if [ -n "${NANOPIPE_DETACHED:-}" ]; then
+        mkdir -p "$pipeline_trace_dir"
+        (cd "$pipeline_root" && bashy --bashsharp "$file" "${args[@]}") >> "$pipeline_trace_dir/console.log" 2>&1
+    else
+        (cd "$pipeline_root" && bashy --bashsharp "$file" "${args[@]}")
+    fi
+    local result=$? control_file="$pipeline_trace_dir/control"
+    # A stage with no loop finishes before it reads a pause or stop: the chain acts on it after the stage.
+    pipeline_control_pending=""
+    if [ -f "$control_file" ]; then
+        pipeline_control_pending=$(cat "$control_file")
+        rm -f "$control_file"
+        # `stop --now` signals the stage process; if it died before it could record that, record it here.
+        if [ "$result" -ne 0 ] && [ "$result" -ne 75 ] && [ "$result" -ne 76 ] && [ "$pipeline_control_pending" = stop ]; then
+            result=76
+            pipeline_trace_event stopped
+        fi
+    fi
+    if [ "$result" -eq 75 ]; then pipeline_mark_state paused; return 75; fi
+    if [ "$result" -eq 76 ]; then pipeline_mark_state stopped; return 76; fi
     if [ "$result" -eq 0 ]; then
         # A new data run starts a new chain. Earlier refusal records describe
         # missing inputs from the old chain and must not shadow fresh status.
@@ -262,6 +314,16 @@ pipeline_mark_state() {
     fi
     mv "$temp_file" "$file"
     [ "$state" != refused ] && [ "$state" != failed ] || pipeline_trace_fail "$state"
+}
+
+# A pipeline-side trace event (stopped) for a stage process that could not record its own.
+pipeline_trace_event() {
+    local now
+    mkdir -p "$pipeline_trace_dir" || return 0
+    now=$(date +%s)
+    NOW=$now NAME=$pipeline_stage_name PROFILE=$pipeline_profile_name EVENT=$1 WALL=$((now - pipeline_stage_began)) jq -cn \
+        '{time:(env.NOW|tonumber|todate),ts:(env.NOW|tonumber),event:env.EVENT,stage:env.NAME,profile:env.PROFILE,
+          source:"pipeline",wall_s:(env.WALL|tonumber),requested:"stop --now",resumable:false}' >> "$pipeline_trace_dir/trace.jsonl"
 }
 
 # The stage trace (trace/<profile>/<NN>-<stage>/trace.jsonl, written by the Python stage runner) gets a
@@ -333,11 +395,23 @@ pipeline_json_array() {
     printf ']\n'
 }
 
+# The chain stops advancing when a stage exits paused (75) or stopped (76), or when a pause or stop was
+# asked of a stage that finished first. NANOPIPE_CHAIN_FROM (set by `nanopipe resume --chain`) skips the
+# stages before the named one.
 pipeline_chain() {
     pipeline_select || return 2
-    local row name
+    local row name from=${NANOPIPE_CHAIN_FROM:-}
     for row in "${resolved[@]}"; do
         name=$(printf '%s' "$row" | jq -r .name)
+        if [ -n "$from" ]; then
+            [ "$name" = "$from" ] || continue
+            from=""
+        fi
         pipeline_stage_run "$name" || return $?
+        case "$pipeline_control_pending" in
+            pause) printf 'nanopipe: chain paused after %s\n' "$name" >&2; return 75 ;;
+            stop) printf 'nanopipe: chain stopped after %s\n' "$name" >&2; return 76 ;;
+        esac
     done
+    [ -z "$from" ] || { pipeline_error "unknown stage: $from"; return 2; }
 }

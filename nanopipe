@@ -51,6 +51,10 @@ def utility(command: str, profile: str, home_path: str, root_path: str, arg: str
             import json
             from nanopipe.stages.release import stop
             print(json.dumps(stop(profile)))
+        elif command.startswith("control:"):
+            import json
+            from nanopipe.control import main
+            return main(command.split(":", 1)[1], profile, root_path, arg, json.loads(extra or "{}"))
         return 0
     except (UsageError, RuntimeError, ValueError, OSError) as exc:
         report_error(exc)
@@ -75,6 +79,18 @@ if [ -n "${NANOPIPE_PIPELINES_REGISTRY:-}" ] && [[ "$NANOPIPE_PIPELINES_REGISTRY
     export NANOPIPE_PIPELINES_REGISTRY="$(pwd -P)/$NANOPIPE_PIPELINES_REGISTRY"
 fi
 source "$pipeline_root/stages/pipeline.bsh" || exit 2
+# Run a Python utility command in the fence above, with the caller's environment, and exit with its status.
+run_fence() {
+    local fence_command=$1 fence_env fence_question=""
+    fence_env=$(mktemp) || { pipeline_error 'cannot create a temp file'; exit 2; }
+    env -0 > "$fence_env" || { pipeline_error 'cannot snapshot the environment'; exit 2; }
+    if [ "$fence_command" = decide ]; then
+        fence_question=$(mktemp) || { pipeline_error 'cannot create a temp file'; exit 2; }
+        cat > "$fence_question" || { pipeline_error 'cannot read the question from stdin'; exit 2; }
+    fi
+    status := py.utility(fence_command, pipeline_profile_name, NANOPIPE_HOME, pipeline_root, pipeline_arg, pipeline_extra, fence_env, fence_question)
+    exit "$status"
+}
 command_name=${1:-}
 [ "$#" -gt 0 ] && shift
 pipeline_profile_name=tiny
@@ -84,7 +100,33 @@ pipeline_seed=""
 pipeline_arg=""
 pipeline_extra=""
 case "$command_name" in
-    stages|status|fixture|chain|source|stop)
+    status|eta|start|pause|resume|logs|stop)
+        # status STAGE or --all and the control verbs are the open forms (nanopipe.control); plain
+        # `status [--json]` keeps the closed form of the pipeline contract, and `stop` without a stage
+        # stops the release server (release surface).
+        pipeline_chain_flag=0 pipeline_now=0 pipeline_restart=0 pipeline_trace=0 pipeline_follow=0
+        while [ "$#" -gt 0 ]; do
+            case "$1" in
+                --profile) [ "$#" -gt 1 ] || { pipeline_error '--profile requires a value'; exit 2; }; pipeline_profile_name=$2; shift 2 ;;
+                --json) pipeline_json=1; shift ;;
+                --all) [ "$command_name" = status ] || { pipeline_error '--all requires stages or status'; exit 2; }; pipeline_all=1; shift ;;
+                --chain) case "$command_name" in start|resume) pipeline_chain_flag=1; shift ;; *) pipeline_error "unexpected argument: $1"; exit 2 ;; esac ;;
+                --restart) [ "$command_name" = resume ] || { pipeline_error "unexpected argument: $1"; exit 2; }; pipeline_restart=1; shift ;;
+                --now) [ "$command_name" = stop ] || { pipeline_error "unexpected argument: $1"; exit 2; }; pipeline_now=1; shift ;;
+                --trace) [ "$command_name" = logs ] || { pipeline_error "unexpected argument: $1"; exit 2; }; pipeline_trace=1; shift ;;
+                --follow) [ "$command_name" = logs ] || { pipeline_error "unexpected argument: $1"; exit 2; }; pipeline_follow=1; shift ;;
+                --seed) [ "$command_name" = start ] && [ "$#" -gt 1 ] || { pipeline_error "unexpected argument: $1"; exit 2; }; pipeline_seed=$2; shift 2 ;;
+                --*) pipeline_error "unexpected argument: $1"; exit 2 ;;
+                *) [ -z "$pipeline_arg" ] && [ "$command_name" != eta ] || { pipeline_error "unexpected argument: $1"; exit 2; }; pipeline_arg=$1; shift ;;
+            esac
+        done
+        case "$command_name" in
+            start|resume) if [ "$pipeline_chain_flag" = 1 ]; then [ -z "$pipeline_arg" ] || { pipeline_error "$command_name takes a stage or --chain, not both"; exit 2; }
+                          else [ -n "$pipeline_arg" ] || { pipeline_error "$command_name requires a stage or --chain"; exit 2; }; fi ;;
+            pause|logs) [ -n "$pipeline_arg" ] || { pipeline_error "$command_name requires a stage"; exit 2; } ;;
+            stop) [ -n "$pipeline_arg" ] || [ "$pipeline_now" = 0 ] || { pipeline_error 'stop --now requires a stage'; exit 2; } ;;
+        esac ;;
+    stages|fixture|chain|source)
         while [ "$#" -gt 0 ]; do
             case "$1" in
                 --profile) [ "$#" -gt 1 ] || { pipeline_error '--profile requires a value'; exit 2; }; pipeline_profile_name=$2; shift 2 ;;
@@ -161,15 +203,15 @@ esac
 case "$command_name" in
     ui) pipeline_profile || exit 2; if [ "$pipeline_ui_stop" = 0 ]; then pipeline_select || exit 2; fi; bashy --bashsharp "$pipeline_root/stages/ui.bsh" "$pipeline_ui_stop" "$pipeline_profile_name" "$pipeline_ui_port" "$pipeline_root" "$NANOPIPE_HOME" ;;
     stages) pipeline_stages ;;
-    status) pipeline_status ;;
+    status|stop) if [ -z "$pipeline_arg" ] && [ "$pipeline_all" = 0 ]; then
+            if [ "$command_name" = status ]; then pipeline_status; exit $?; fi
+            run_fence $command_name
+        else
+            pipeline_control_prepare "$command_name" || exit 2
+            run_fence "control:$command_name"
+        fi ;;
+    eta|start|pause|resume|logs) pipeline_control_prepare "$command_name" || exit 2; run_fence "control:$command_name" ;;
     chain) pipeline_chain ;;
     run) pipeline_stage_run "$pipeline_arg" ;;
-    *) fence_env=$(mktemp) || { pipeline_error 'cannot create a temp file'; exit 2; }
-       env -0 > "$fence_env" || { pipeline_error 'cannot snapshot the environment'; exit 2; }
-       fence_question=""
-       if [ "$command_name" = decide ]; then
-           fence_question=$(mktemp) || { pipeline_error 'cannot create a temp file'; exit 2; }
-           cat > "$fence_question" || { pipeline_error 'cannot read the question from stdin'; exit 2; }
-       fi
-       status := py.utility(command_name, pipeline_profile_name, NANOPIPE_HOME, pipeline_root, pipeline_arg, pipeline_extra, fence_env, fence_question); exit "$status" ;;
+    *) run_fence "$command_name" ;;
 esac
