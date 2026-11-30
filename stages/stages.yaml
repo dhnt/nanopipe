@@ -14,6 +14,7 @@
         "default": "01-data.bsh"
       },
       "description": "Prepare and inspect the training corpus for this profile.",
+      "explain": "Collects the text the model will learn from, keeps only sources whose licences allow it, and mixes them in set proportions. Every later stage depends on this corpus.",
       "notes": {
         "default": "Filter and mix the cleared sources by profile weights, then publish parquet shards and a manifest."
       }
@@ -34,6 +35,7 @@
         "default": "02-tokenizer.bsh"
       },
       "description": "Build the tokenizer used by later stages.",
+      "explain": "Learns how to cut text into tokens, the small pieces the model reads and writes. It uses BPE (byte-pair encoding), which joins frequent pieces into one token so the model sees more text per step.",
       "notes": {
         "default": "Byte-level BPE (nanochat rustbpe) trained on the shards; reports held-out UTF-8 bytes per token."
       }
@@ -55,6 +57,8 @@
         "default": "03-pretrain.bsh"
       },
       "description": "Train the base model on the prepared corpus.",
+      "full_name": "Pretraining",
+      "explain": "Trains a new model from scratch to guess the next token in the corpus. This is where it picks up language and general knowledge; every later stage starts from this model.",
       "notes": {
         "default": "Next-token cross-entropy; Muon on hidden matrices + AdamW on the rest; warmup-stable LR (the decay is midtrain)."
       },
@@ -78,6 +82,8 @@
         "default": "04-midtrain.bsh"
       },
       "description": "Continue base training with the midtraining schedule.",
+      "full_name": "Mid-training",
+      "explain": "Keeps training the pretrained model while the learning rate winds down, on a mix with more code, shell commands, chat and tool use. It moves the model toward the kind of text it will meet later.",
       "notes": {
         "default": "WSD decay phase: next-token CE with a decaying LR on a code, Bash, chat and tool-call up-weighted mix."
       }
@@ -100,6 +106,8 @@
         "default": "05-longctx.bsh"
       },
       "description": "Extend the checkpoint for longer context windows.",
+      "full_name": "Long-context extension",
+      "explain": "Trains the model on longer and longer text so it can read and use more text at once, its context window. Without it the model only handles the short lengths seen in pretraining.",
       "notes": {
         "default": "Stepwise context extension (1x, 2x, 4x SEQ_LEN) with a scaled RoPE base and intra-document masking."
       }
@@ -120,6 +128,8 @@
         "default": "05a-trajectories.bsh"
       },
       "description": "Generate teacher trajectories for supervised training.",
+      "full_name": "Teacher trajectories",
+      "explain": "A side stage: a stronger teacher model works through tasks in a sandbox, and only runs that pass the task checks are kept. They become worked examples and good-versus-bad answer pairs for later stages.",
       "notes": {
         "default": "Teacher rollouts in the sandbox, verified by task checks, into an SFT set and preference pairs."
       }
@@ -144,6 +154,8 @@
         "jepa": "06-sft-jepa.bsh"
       },
       "description": "Teach the checkpoint to follow examples and dialogue.",
+      "full_name": "Supervised fine-tuning",
+      "explain": "SFT (supervised fine-tuning) trains the model on example conversations with the answers we want. This is what turns a text predictor into an assistant that follows instructions.",
       "notes": {
         "default": "Supervised fine-tuning: CE on assistant and tool-call tokens of rendered conversations (nanochat chat_sft shape).",
         "jepa": "SFT CE + lambda x LLM-JEPA cosine loss between last-token embeddings of paired text/code views."
@@ -168,6 +180,8 @@
         "default": "07-rm.bsh"
       },
       "description": "Train a reward model from ranked response pairs.",
+      "full_name": "Reward model",
+      "explain": "RM (reward model) trains a separate scorer from pairs of answers where one was judged better. Later stages use its scores to tell good answers from bad ones.",
       "notes": {
         "default": "Bradley-Terry reward model on the SFT backbone from verifier- and judge-ranked pairs."
       }
@@ -189,6 +203,8 @@
         "default": "08-dpo.bsh"
       },
       "description": "Align the model with preference pairs using DPO.",
+      "full_name": "Direct preference optimization",
+      "explain": "DPO (direct preference optimization) shows the model pairs of a preferred and a rejected answer and nudges it toward the preferred kind, while keeping it close to the SFT model. It is a simple way to align the model with what people prefer.",
       "notes": {
         "default": "Direct Preference Optimization against a frozen SFT reference on teacher-vs-student and RM-ranked pairs."
       }
@@ -209,6 +225,8 @@
         "default": "09-rlvr.bsh"
       },
       "description": "Improve verifiable reasoning with reinforcement learning.",
+      "full_name": "Reinforcement learning from verifiable rewards",
+      "explain": "RLVR (reinforcement learning from verifiable rewards) lets the model try problems whose answers a program can check, such as maths or code tests, and rewards correct answers. It improves reasoning without people grading every answer.",
       "notes": {
         "default": "GRPO/DAPO-style group-relative policy gradient on verifiable rewards, with dynamic sampling."
       }
@@ -229,6 +247,8 @@
         "default": "10-agent-rl.bsh"
       },
       "description": "Train agent behavior using sandboxed task feedback.",
+      "full_name": "Agent reinforcement learning",
+      "explain": "Agent RL (reinforcement learning) lets the model act as an agent in a sandbox: it runs commands over several steps and is rewarded when the task succeeds. This teaches it to finish real multi-step tasks.",
       "notes": {
         "default": "Group-relative policy gradient over multi-turn sandboxed shell, Bash# and todo episodes, with a curriculum."
       }
@@ -249,6 +269,7 @@
         "default": "11-distill.bsh"
       },
       "description": "Transfer behavior into a smaller student checkpoint.",
+      "explain": "Distillation teaches a smaller student model to copy the trained model, or merges earlier models, and keeps whichever does better on held-out data. The aim is most of the skill at a lower running cost.",
       "notes": {
         "default": "Sequence-level distillation from the agent-rl teacher vs a weight merge of 09/10; the lower held-out loss wins."
       }
@@ -269,6 +290,7 @@
         "default": "12-release.bsh"
       },
       "description": "Package the final checkpoint and release artifacts.",
+      "explain": "Turns the final model into something people can use: it checks that the model refuses unsafe requests, exports the weights in the safetensors format and starts a local server with an OpenAI-compatible API (application programming interface).",
       "notes": {
         "default": "Safety refusal set, safetensors export and a local OpenAI-compatible server (GGUF is a known gap)."
       }
@@ -289,6 +311,8 @@
         "default": "00-eval.bsh"
       },
       "description": "Score a checkpoint on benchmark and held out suites.",
+      "full_name": "Evaluation",
+      "explain": "Measures a model on test sets it never trained on, so you can compare models and see whether a stage helped. It only reads the model and changes nothing.",
       "notes": {
         "default": "Scores a checkpoint on domain sets (bash, Bash#, todo) and optional general suites (CORE, GSM8K, HumanEval, MBPP)."
       }
@@ -312,6 +336,8 @@
         "cosine": "06b-decide.bsh"
       },
       "description": "Train a calibrated typed-decision head on a checkpoint.",
+      "full_name": "Typed-decision head",
+      "explain": "Trains a small add-on to a model that picks one answer from a fixed list (for example yes or no) and reports how sure it is, tuned so that its confidence can be trusted.",
       "notes": {
         "default": "Cosine typed-decision head with soft CE + AdamW on a backbone, then per-type temperature calibration.",
         "cosine": "Cosine typed-decision head with soft CE + AdamW on a backbone, then per-type temperature calibration."

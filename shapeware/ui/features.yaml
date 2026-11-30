@@ -32,3 +32,20 @@
     - UI-07 observes matching theme colour sets, the system default, the Auto/Light/Dark cycle and the remembered choice.
     - UI-08 observes a bar on the running and paused circles, an ETA only on the running one, and nothing on a pending one.
     - UI-09 checks that a hidden progress bar is not drawn (a [hidden] rule beats the display rule).
+- id: active-ring-common-bar
+  effort: 2
+  status: verified
+  intent: "For humans: easier to understand. Owner shaping 2026-11-30 (P7): \"instead of the current swinging bar -- change it to: blinking outer circle on the active stage (circle with number) and a common bar with real eta, i.e percentage of overall progress and the percentage of the stage\"."
+  acceptance:
+    - UI-10 observes no circle bars, a blinking ring on the running circle, a steady ring on the paused one, none elsewhere, and no animation under reduced motion.
+    - UI-11 observes the time-weighted overall percent, the active stage's percent and step, the finish matching the header, and the bar hidden when nothing is active.
+    - UI-12 observes "Overall unknown" with the reason and the stage percent only when a stage has no estimate.
+  supersedes:
+    - "UI-08 (a progress bar on the running and paused circles): superseded by UI-10 and UI-11. Its text and expected output are unchanged; it can no longer pass, so P7 (Story-ID 286afde43006) retires it, pending the conductor's decision."
+    - "UI-04, its progress field only (a progress bar on the running circle): superseded by UI-11 for the same owner quote. The rest of UI-04 still holds on the page; its expected output is unchanged, so it can no longer pass as written, and P7 retires it pending the conductor's decision."
+- id: stage-glossary
+  effort: 1
+  status: verified
+  intent: "For humans: easier to understand and easier to navigate. Owner shaping 2026-11-30 (P7): \"add the full spelling for acronyms e.g. sft/dpo/rlvr and a brief short explanation <expandable block>\". The text lives in stages/stages.yaml (full_name, explain) and comes through stages --json --all."
+  acceptance:
+    - UI-13 observes the full name in the details heading, tooltip and accessible label, and a collapsed "What is NAME?" block with the explanation from the CLI.

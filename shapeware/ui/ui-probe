@@ -72,6 +72,66 @@ with tempfile.TemporaryDirectory(prefix='nanopipe-ui-spec-') as temporary:
         shown = sorted(set(re.findall(r'([^{}]*progress[^{}]*)\{[^}]*display:(?!none)', style)))
         print(json.dumps({'hidden_rule':'[hidden]{display:none!important}' in style, 'progress_display_rules':len(shown)}, sort_keys=True))
         raise SystemExit(0)
+    if mode in ('ring', 'overall', 'overall-unknown', 'glossary'):
+        # P7 (owner shaping 2026-11-30): the active stage's ring, one common progress bar, and the stage glossary.
+        import re
+        def dom(rows_update, timing):
+            status_copy = json.loads(json.dumps(status))
+            status_copy.pop('eta', None)
+            rows = {r['name']:r for r in status_copy['stages']}
+            for name, values in rows_update.items():
+                rows[name].update(values)
+            run = subprocess.run(['node', str(impl / 'tests/ui_dom.cjs')], input=json.dumps({'stages':stages,'status':status_copy,'eta':timing}), text=True, capture_output=True, cwd=impl)
+            if run.returncode: raise RuntimeError(run.stderr)
+            return json.loads(run.stdout)
+        step = lambda n: {'step':n,'total':8,'loss':4.0,'rate':1.0,'eta_s':6,'updated':'x'}
+        known = {'likely':'2026-11-30T20:00:00Z','latest':'2026-11-30T21:30:00Z','unknown':[],'remaining_s':{'likely':60,'latest':600},
+                 'stages':[{'stage':'data','likely_s':0,'latest_s':0,'basis':'done'},{'stage':'tokenizer','likely_s':30,'latest_s':30,'basis':'measured'},
+                           {'stage':'pretrain','likely_s':30,'latest_s':570,'basis':'history'}]}
+        def bar(view):
+            o = view.get('overall') or {}
+            if o.get('hidden') is not False:
+                return {'hidden':o.get('hidden')}
+            *parts, finish = o['line'].split(' · ')
+            return {'bar':o['bar'], 'label':o['label'], 'line':' · '.join(parts), 'eta':finish.replace('done ≈', 'finish likely').lower() in view['summary'].lower()}
+        # Later in the same chain: data and tokenizer done, pretrain active with 40 s likely left.
+        late = dict(known, remaining_s={'likely':40,'latest':500}, stages=[{'stage':'data','likely_s':0,'latest_s':0,'basis':'done'},
+                    {'stage':'tokenizer','likely_s':0,'latest_s':0,'basis':'done'},{'stage':'pretrain','likely_s':40,'latest_s':500,'basis':'measured'}])
+        if mode == 'ring':
+            html = (impl / 'ui/index.html').read_text()
+            style = html.split('<style>')[1].split('</style>')[0]
+            reduced = re.search(r'@media \(prefers-reduced-motion:reduce\)\{(.*?\})\}', style)
+            rules = re.findall(r'([^{}@]+)\{([^{}]*)\}', style.replace(reduced.group(0), '') if reduced else style)
+            def ring(state):
+                mine = [(s, b) for s, b in rules if f'[data-state={state}]' in s]
+                drawn = any((':before' in s or ':after' in s) and ('border:' in b or 'outline:' in b) for s, b in mine)
+                blinks = any('animation:' in b and 'animation:none' not in b for s, b in mine)
+                return 'blink' if drawn and blinks else 'steady' if drawn else 'none'
+            view = dom({'data':{'state':'running','progress':step(2)}, 'tokenizer':{'state':'paused','progress':step(3)}, 'pretrain':{'state':'pending'}}, known)
+            result = {'ring':{s:ring(s) for s in ('running','paused','pending')},
+                      'reduced_motion':bool(reduced) and 'animation:none' in reduced.group(1),
+                      'circle_bars':sum(c['progress'] is not None for c in view['circles']),
+                      'circle_text':[c['text'] for c in view['circles'][:3]]}
+        elif mode == 'overall':
+            running = dom({'data':{'state':'done','wall_s':30}, 'tokenizer':{'state':'done','wall_s':20}, 'pretrain':{'state':'running','wall_s':10,'progress':step(2)}}, late)
+            paused = dom({'data':{'state':'done','wall_s':30}, 'tokenizer':{'state':'done','wall_s':20}, 'pretrain':{'state':'paused','wall_s':10,'progress':step(2)}}, late)
+            idle = dom({'data':{'state':'done','wall_s':30}, 'tokenizer':{'state':'pending'}, 'pretrain':{'state':'pending'}}, known)
+            result = {'running':bar(running), 'paused':bar(paused), 'idle':bar(idle)}
+        elif mode == 'overall-unknown':
+            unknown = dict(known, likely=None, latest=None, unknown=['pretrain'], remaining_s={'likely':None,'latest':None},
+                           stages=known['stages'][:2]+[{'stage':'pretrain','likely_s':None,'latest_s':None,'basis':'unknown'}])
+            result = bar(dom({'data':{'state':'done','wall_s':30}, 'tokenizer':{'state':'running','wall_s':10,'progress':step(2)}, 'pretrain':{'state':'pending'}}, unknown))
+        else:
+            view = dom({}, None)
+            titles = dict(zip([s['name'] for s in stages['stages']], view['titles']))
+            labels = {r['name']:r['label'] for r in view['actual']}
+            glossary = view.get('glossary') or {}
+            result = {'heading':view.get('heading'), 'summary':glossary.get('summary'), 'collapsed':glossary.get('open') is False,
+                      'explained':bool(glossary.get('text')) and glossary.get('text') == next(s['explain'] for s in stages['stages'] if s['name']=='pretrain'),
+                      'titles':{n:titles[n] for n in ('sft','dpo','rlvr')}, 'label':labels['sft'],
+                      'cli':all(s.get('explain') for s in stages['stages']) and all(s.get('full_name') for s in stages['stages'] if s['name'] in ('sft','dpo','rlvr','rm','agent-rl','longctx','midtrain'))}
+        print(json.dumps(result, sort_keys=True, ensure_ascii=False))
+        raise SystemExit(0)
     if mode in ('title', 'theme', 'active'):
         import re
         html = (impl / 'ui/index.html').read_text()

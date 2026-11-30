@@ -1,5 +1,9 @@
 # Pipeline console
 
+## Design principle
+
+The console is the human surface. It is designed for people to understand and navigate a long run at a glance: dark and light themes, a visual stage chain with the active stage marked, overall and stage percent with a real ETA, plain full names and explanations, and links to inputs and outputs. Agents use the CLI: every console action has a CLI path, and the reverse is not required.
+
 Run `nanopipe ui --profile tiny --port 8766`, then open the printed loopback URL or the Nanopipe tile in `bashy app serve`. `nanopipe ui --stop` stops the server and removes the tile. The page polls every two seconds. It has no external assets or framework. `bashy app add --port` is used because the page needs a live CLI bridge; a static site tile cannot update run state. Bash# composes the CLI JSON for each request. Its embedded Python supplies loopback HTTP transport and reads the stage's `metrics.json`.
 
 `PIPELINE`, `STAGES`, `INIT_FROM`, and `NANOPIPE_HOME` are captured when the UI starts. Restart the UI to change the selection. A completed stage gets its device, actual input and timestamps from `status --json --all`, and its key metrics from that stage's `metrics.json`. A pending stage shows the resolved input from `stages --json --all`. `05a` is drawn as a side branch. Stages omitted by selection remain visible and labeled “skipped”; they do not count toward progress.
@@ -28,12 +32,17 @@ Run `nanopipe ui --profile tiny --port 8766`, then open the printed loopback URL
 | Evaluate a checkpoint (shown for copying) | `STAGES=... NANOPIPE_HOME=... nanopipe eval RUN_DIR --profile P --json` |
 | Start and stop UI | `nanopipe ui --profile P --port N`; `nanopipe ui --stop` |
 | Circle state colour, icon and text | `nanopipe status --profile P --json --all`: `stages[].state` (pending, running, paused, stopped, done, failed, skipped, refused) |
-| Running stage progress bar | `nanopipe status --profile P --json --all`: `stages[].progress.step`, `progress.total` |
+| Running stage progress bar | `nanopipe status --profile P --json --all`: `stages[].progress.step`, `progress.total` (drawn in the common bar under the chain, not on the circle) |
 | Per-stage ETA on each circle | `nanopipe eta --profile P --json`: `stages[].likely_s`, `basis` (also `status --json --all`: `eta`) |
 | Header finish: likely and at latest | `nanopipe eta --profile P --json`: `likely`, `latest`, `unknown` |
 | State meaning | `nanopipe status STAGE --profile P --json`: `stages[].note` |
 | Algorithm note | `nanopipe status STAGE --profile P --json`: `stages[].algorithm`; `nanopipe stages --profile P --json --all`: `stages[].note` |
 | Step, loss, rate and stage ETA line | `nanopipe status STAGE --profile P --json`: `stages[].progress` (`step`, `total`, `loss`, `rate`, `eta_s`) and `eta.stages[]` |
+| Active stage ring (running blinks, paused steady) | `nanopipe status --profile P --json --all`: `stages[].state` |
+| Common bar: overall percent (derived) | `nanopipe status --profile P --json --all`: `stages[].wall_s` of the done stages and the running one; `eta.remaining_s.likely` (also `nanopipe eta --profile P --json`); unknown when `eta.unknown` is not empty |
+| Common bar: active stage percent and step | `nanopipe status --profile P --json --all`: `stages[].progress.step`, `progress.total` of the running (else paused) stage |
+| Common bar: finish likely and at latest | `nanopipe eta --profile P --json`: `likely`, `latest` (also `status --json --all`: `eta`) |
+| Stage full name and explanation | `nanopipe stages --profile P --json --all`: `stages[].full_name`, `explain` (from `stages/stages.yaml`) |
 | Pause button (running stage) | `nanopipe pause NAME --profile P --json` |
 | Resume button (paused, stopped or failed stage) | `nanopipe resume NAME --profile P --json` |
 | Rerun from start button (a stage that is not resumable) | `nanopipe resume NAME --restart --profile P --json` |
@@ -41,4 +50,6 @@ Run `nanopipe ui --profile tiny --port 8766`, then open the printed loopback URL
 
 Pause, resume and stop post to the page's bridge, which runs exactly the CLI verb shown in each button's tooltip and shows its `message`; there is no UI-only action. Starting a stage, `stop --now`, `start --chain`, `resume --chain` and `logs` are CLI only. Apart from those three buttons the page is read only. Copying a displayed command uses the browser's usual text selection. Evaluation is offered only for checkpoint stages. A skipped stage's run command selects that stage alone; prerequisite and `INIT_FROM` rules still apply.
 
-The colour theme button in the header (Auto, then Light, then Dark) is a view preference kept in the browser (`localStorage` key `nanopipe-theme`). It is not a pipeline action, so it has no CLI path. Auto follows the system's light or dark setting. Circles carry a progress bar only for the active stage (running or paused) and an ETA only for the running one. The estimates for pending stages are in the header's finish line and in a selected stage's details (`nanopipe eta --profile P --json`).
+The colour theme button in the header (Auto, then Light, then Dark) is a view preference kept in the browser (`localStorage` key `nanopipe-theme`). It is not a pipeline action, so it has no CLI path. Auto follows the system's light or dark setting. Circles carry no progress bar. The running stage's circle has a blinking outer ring and a paused one a steady ring (no animation when the system asks for reduced motion); only the running circle shows its ETA text. One common bar under the chain, shown while a stage is running or paused, reads for example `Overall 60% · pretrain (Pretraining) 25% (step 2 of 8) · done ≈ 14:20, at latest 15:05`. The overall percent is time-weighted: the done stages' `wall_s` plus the running stage's elapsed `wall_s`, over that plus `eta.remaining_s.likely`. A paused stage's time is not counted as done. When any selected stage has no estimate the bar says `Overall unknown (no estimate for …)` and shows the stage percent only. The estimates for pending stages are in the header's finish line and in a selected stage's details (`nanopipe eta --profile P --json`).
+
+A stage with a `full_name` in `stages/stages.yaml` shows it beside its short name in the details heading, the circle's tooltip and its accessible label; its `explain` text is in a collapsed "What is NAME?" block in the details panel. Both are for people reading the console and come from `nanopipe stages --json --all`; the plain `stages --json` table is unchanged.

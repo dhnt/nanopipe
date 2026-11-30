@@ -90,3 +90,41 @@ $ ui-probe hidden --json
 {"hidden_rule":true,"progress_display_rules":1}
 ```
 exit: 0
+
+## Active ring, one common bar and the stage glossary (UI-10 to UI-13)
+
+These come from owner shaping on 2026-11-30, made while viewing the console, and they are for humans: they make the pipeline easier to understand and easier to navigate (agents use the CLI). Owner: "instead of the current swinging bar -- change it to: blinking outer circle on the active stage (circle with number) and a common bar with real eta, i.e percentage of overall progress and the percentage of the stage", and "add the full spelling for acronyms e.g. sft/dpo/rlvr and a brief short explanation <expandable block>".
+
+Circles carry no progress bar any more. This supersedes the per-circle bar that UI-04 (`progress`) and UI-08 (`bar`) observe; their text is left as it was, and features.yaml records the supersession. `ui-probe ring` reads the stylesheet for the ring each state gets (the DOM harness does not compute styles) and renders a running, a paused and a pending stage. `ui-probe overall` and `ui-probe overall-unknown` render the minimal chain with CLI-shaped status rows and `eta`. The overall percent is time-weighted: the done stages' `wall_s` plus the running stage's `wall_s` (its elapsed time in `status --json --all`), divided by that plus `eta.remaining_s.likely`. The finish part of the line must match the header's finish. `ui-probe glossary` reads `stages --json --all`, whose rows carry `full_name` and `explain` from stages/stages.yaml, and renders the page with pretrain selected.
+
+### UI-10
+No circle has a progress bar. The running stage's circle has a blinking outer ring, a paused stage a steady ring, and other stages none; with reduced motion the ring does not animate. The text state stays.
+```console
+$ ui-probe ring --json
+{"circle_bars":0,"circle_text":["▶ running","⏸ paused","○ pending"],"reduced_motion":true,"ring":{"paused":"steady","pending":"none","running":"blink"}}
+```
+exit: 0
+
+### UI-11
+One common bar under the chain shows the overall percent, the active stage's name and percent with its step, and the run's likely and latest finish. A paused stage's time does not count as done. The bar is hidden when nothing is running or paused.
+```console
+$ ui-probe overall --json
+{"idle":{"hidden":true},"paused":{"bar":[55,100],"eta":true,"label":"Overall progress","line":"Overall 55% · pretrain (Pretraining) paused at 25% (step 2 of 8)"},"running":{"bar":[60,100],"eta":true,"label":"Overall progress","line":"Overall 60% · pretrain (Pretraining) 25% (step 2 of 8)"}}
+```
+exit: 0
+
+### UI-12
+When any selected stage has no estimate, the common bar says the overall progress is unknown and why, and shows the stage percent only.
+```console
+$ ui-probe overall-unknown --json
+{"bar":[25,100],"eta":true,"label":"tokenizer progress (overall unknown)","line":"Overall unknown (no estimate for pretrain) · tokenizer 25% (step 2 of 8)"}
+```
+exit: 0
+
+### UI-13
+A stage with a full name shows it beside its short name in the details heading, the circle's tooltip and its accessible label. The details panel has a collapsed "What is NAME?" block with the stage's plain explanation. The text comes from `stages --json --all`.
+```console
+$ ui-probe glossary --json
+{"cli":true,"collapsed":true,"explained":true,"heading":"03 · pretrain · Pretraining","label":"06 sft (Supervised fine-tuning): skipped by selection","summary":"What is pretrain?","titles":{"dpo":"dpo · Direct preference optimization","rlvr":"rlvr · Reinforcement learning from verifiable rewards","sft":"sft · Supervised fine-tuning"}}
+```
+exit: 0
