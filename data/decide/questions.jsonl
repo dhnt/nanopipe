@@ -1,0 +1,21 @@
+{"id": "todo-status-01", "workload": "todo-status", "state": "Filed this morning: add a --json flag to the export command. Nobody has looked at it yet."}
+{"id": "todo-status-02", "workload": "todo-status", "state": "Working on the parser rewrite now; the lexer half is merged, the grammar half is on my branch."}
+{"id": "todo-status-03", "workload": "todo-status", "state": "Merged the retry fix and the release notes mention it. Nothing left to do here."}
+{"id": "todo-status-04", "workload": "todo-status", "state": "Cannot continue the upload test until the storage bucket permissions are granted by the admin."}
+{"id": "todo-status-05", "workload": "todo-status", "state": "Idea for later: cache the dependency graph between runs."}
+{"id": "todo-status-06", "workload": "todo-status", "state": "Halfway through migrating the config loader; tests for the new path are being written."}
+{"id": "todo-status-07", "workload": "todo-status", "state": "Shipped in the last release; the reporter confirmed the crash is gone."}
+{"id": "todo-status-08", "workload": "todo-status", "state": "Waiting on the upstream library to publish a fix before this can move."}
+{"id": "todo-status-09", "workload": "todo-status", "state": "Started the docs pass today, two of five pages rewritten so far."}
+{"id": "todo-status-10", "workload": "todo-status", "state": "Closed after review: the change landed and the follow-up check passed."}
+{"id": "todo-status-11", "workload": "todo-status", "state": "Stuck: the test host is offline and the integration run needs it."}
+{"id": "todo-status-12", "workload": "todo-status", "state": "New request from the team: support tab completion for subcommands."}
+{"id": "change-completeness-01", "workload": "change-completeness", "state": "Requested: add a --dry-run flag to the delete command, with a test and a help line. Diff: no files changed."}
+{"id": "change-completeness-02", "workload": "change-completeness", "state": "Requested: add a --dry-run flag to the delete command, with a test and a help line. Diff: the flag is parsed but ignored; no test; help unchanged."}
+{"id": "change-completeness-03", "workload": "change-completeness", "state": "Requested: add a --dry-run flag to the delete command, with a test and a help line. Diff: the flag prints what would be deleted and skips deletion; no test; help unchanged."}
+{"id": "change-completeness-04", "workload": "change-completeness", "state": "Requested: add a --dry-run flag to the delete command, with a test and a help line. Diff: the flag prints what would be deleted and skips deletion; a test covers it; the help line describes it."}
+{"id": "change-completeness-05", "workload": "change-completeness", "state": "Requested: rename the config key timeout to timeout_s everywhere, keep the old key working with a warning. Diff: only the docs mention the new name."}
+{"id": "change-completeness-06", "workload": "change-completeness", "state": "Requested: rename the config key timeout to timeout_s everywhere, keep the old key working with a warning. Diff: the code reads timeout_s; the old key now fails to load."}
+{"id": "change-completeness-07", "workload": "change-completeness", "state": "Requested: rename the config key timeout to timeout_s everywhere, keep the old key working with a warning. Diff: the code reads both keys and warns on the old one; docs and tests updated."}
+{"id": "change-completeness-08", "workload": "change-completeness", "state": "Requested: log each retry with its attempt number. Diff: a log line on retry without the attempt number."}
+{"id": "change-completeness-09", "workload": "change-completeness", "state": "Requested: log each retry with its attempt number. Diff: a log line on retry with the attempt number, and a test that checks it."}
