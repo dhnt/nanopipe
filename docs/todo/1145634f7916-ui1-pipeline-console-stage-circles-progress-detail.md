@@ -3,17 +3,18 @@ id: 1145634f7916
 kind: feature
 title: 'UI1: Pipeline console: stage circles, progress, details (one-way CLI parity)'
 seq: 28
-status: assigned
+status: done
 priority: p2
 labels:
     - nanopipe
     - ui
 created: 2026-11-29T15:48:49.576506Z
-weave: 25
 assignee: codex-gpt6-sol
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
 sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
+closed: 2026-11-29T19:48:08.240059Z
+closed_by: claude-opus5.5
 ---
 
 Owner request (2026-11-29): a simple UI console that shows the pipeline and its progress. Depends on: SH1a (stage registry with order, impl and a short description per stage; the Bash# CLI; `nanopipe stages --json` and `nanopipe status --json` for the selected pipeline). Starts after SH1a is accepted.

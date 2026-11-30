@@ -3,17 +3,18 @@ id: 182c4c6ba3c0
 kind: refactor
 title: 'SH1e: Stage adapters in Bash# (sandbox, teacher, judge, container calls)'
 seq: 27
-status: assigned
+status: done
 priority: p2
 labels:
     - nanopipe
     - shapeware
 created: 2026-11-29T15:25:12.77032Z
-weave: 26
 assignee: codex-gpt6-astra
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
 sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
+closed: 2026-11-29T19:47:54.119028Z
+closed_by: claude-opus5.5
 ---
 
 Runs AFTER SH1a and SH1b are accepted. Owner rule (2026-11-29): glue, bridges and adapters are written in Bash#; Python or other languages only wrapped inside Bash# fences.

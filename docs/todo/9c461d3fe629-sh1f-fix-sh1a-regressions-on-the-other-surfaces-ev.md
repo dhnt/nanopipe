@@ -3,15 +3,18 @@ id: 9c461d3fe629
 kind: bug
 title: 'SH1f: Fix SH1a regressions on the other surfaces (eval run, rlvr home/message) + all-15 gate'
 seq: 30
-status: todo
+status: done
 priority: p1
 labels:
     - nanopipe
     - shapeware
 created: 2026-11-29T18:46:03.22002Z
+assignee: codex-gpt6-sol
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
 sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
+closed: 2026-11-29T19:48:15.426114Z
+closed_by: claude-opus5.5
 ---
 
 Regression fix after SH1a (root cause recorded by the conductor, 2026-11-29 ~11:00 PST). SH1a's new Bash# CLI and home rule were certified only on shapeware/pipeline and shapeware/sft; its change touches every surface. Reproduced on main (contract run from each surface folder, --path set to the repo root and the surface folder, BASHY_HINTS=off):

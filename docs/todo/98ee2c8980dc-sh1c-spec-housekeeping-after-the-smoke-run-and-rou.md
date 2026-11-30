@@ -3,17 +3,18 @@ id: 98ee2c8980dc
 kind: task
 title: 'SH1c: Spec housekeeping after the smoke run and round 1'
 seq: 26
-status: assigned
+status: done
 priority: p1
 labels:
     - nanopipe
     - shapeware
 created: 2026-11-29T15:18:13.188102Z
-weave: 24
 assignee: claude-sonnet5.5
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
 sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
+closed: 2026-11-29T19:47:48.616543Z
+closed_by: claude-opus5.5
 ---
 
 Runs AFTER SH1a and SH1b are accepted. Surfaces: all of shapeware/*/ (SKILL.md, features.yaml, known issues only; no contract assertion changes unless a stale one is reported to the conductor first).
