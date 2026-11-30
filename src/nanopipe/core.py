@@ -283,14 +283,14 @@ def stage_trace(name: str, profile: str, **start):
     tracer = _Tracer(name, profile, directory)
     _TRACERS.append(tracer)
     started = time.time()
-    previous_handler = None
+    previous_handler = installed = None
     if outer:
         trace_event(directory, "start", stage=name, profile=profile, pid=os.getpid(),
                     impl=os.environ.get("NANOPIPE_IMPL") or "default", **start)
         import signal
         import threading
         if hasattr(signal, "SIGTERM") and threading.current_thread() is threading.main_thread():
-            previous_handler = signal.signal(signal.SIGTERM, _on_terminate)
+            previous_handler, installed = signal.signal(signal.SIGTERM, _on_terminate), True
     try:
         yield tracer
         if outer:
@@ -311,9 +311,9 @@ def stage_trace(name: str, profile: str, **start):
         raise
     finally:
         _TRACERS.remove(tracer)
-        if previous_handler is not None:
+        if installed:
             import signal
-            signal.signal(signal.SIGTERM, previous_handler)
+            signal.signal(signal.SIGTERM, previous_handler if previous_handler is not None else signal.SIG_DFL)
 
 
 @contextmanager
