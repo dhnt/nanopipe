@@ -1,4 +1,4 @@
-# Plan: self-contained, incremental training
+# Plan: air-gap ready incremental training
 
 Status: backlog. The owner asked for this on 2026-11-30, and it waits for the owner's review before any story starts.
 
@@ -8,7 +8,7 @@ The owner (2026-11-30) asked for two things:
 - **(a)** A one-time initial training on local legacy data, where it is faster: in the cloud or on local big compute.
 - **(b)** Iterative, incremental training from a stream of incoming data, with no dependence on online or remote resources.
 
-"Air-gapped" here means self-contained. Every resource a run needs is local: packages, the nanochat source, model weights, the teacher, eval images and data. The network is optional, not required. A physically isolated site is a stricter case that this design supports but does not certify.
+The term is **air-gap ready** (the owner's wording, 2026-11-30): self-contained. Every resource a run needs is local: packages, the nanochat source, model weights, the teacher, eval images and data. The network is optional, not required. Air-gap ready means a run needs no online or remote access; it does not certify a physically isolated site.
 
 ## What exists (code inspected 2026-11-30)
 
