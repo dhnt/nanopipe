@@ -377,10 +377,11 @@ nanopipe: pretrain: unknown implementation: missing
 exit: 2
 
 ### P-36
-The `pretrain` run of P-18 left a trace: it starts with `start`, ends with `end`, and its loop reported progress in between.
+The `pretrain` run of P-18 left one `start` and one `end` in its trace (the trace also keeps the refusal of P-10 as a `fail`; P-37 shows its loop's progress).
 ```console
-$ jq -sc '[.[0].event, .[-1].event, any(.[]; .event == "progress"), (.[-1].wall_s | type)]' "$NANOPIPE_HOME/trace/tiny/03-pretrain/trace.jsonl"
-["start","end",true,"number"]
+$ jq -r 'select(.event == "start" or .event == "end") | .event' "$NANOPIPE_HOME/trace/tiny/03-pretrain/trace.jsonl"
+start
+end
 ```
 exit: 0
 

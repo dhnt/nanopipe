@@ -101,6 +101,6 @@
   status: verified
   intent: Leave a structured trace of every stage run (start, progress, end, fail) and the loop's latest progress in the run directory, so an operator can follow a multi-hour run.
   acceptance:
-    - P-36 shows pretrain's start, progress and end events.
+    - P-36 shows pretrain's start and end events.
     - P-37 shows pretrain's last progress report at its final step.
     - P-38 shows a command-line refusal recorded as a fail event.

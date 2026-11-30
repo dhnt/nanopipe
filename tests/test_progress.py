@@ -136,6 +136,15 @@ def test_bashsharp_pipeline_records_a_refusal_as_fail(tmp_path):
     assert fail["error"] == "tokenizer: missing data input" and isinstance(fail["ts"], int)
 
 
+def test_bashsharp_pipeline_adds_no_second_fail(tmp_path):
+    import time
+    folder = tdir(tmp_path, "tokenizer")
+    folder.mkdir(parents=True)
+    (folder / "trace.jsonl").write_text(json.dumps({"event": "fail", "ts": time.time() + 60, "source": "python"}) + "\n")
+    assert invoke("./nanopipe", "run", "tokenizer", "--profile", "tiny", home=tmp_path).returncode == 2
+    assert [e["source"] for e in events(folder)] == ["python"]   # a fail of this run is already there
+
+
 def test_bashsharp_stage_run_has_one_start_and_end(tmp_path):
     result = invoke("./nanopipe", "run", "data", "--profile", "tiny", home=tmp_path)
     assert result.returncode == 0, result.stderr

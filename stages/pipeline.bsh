@@ -269,8 +269,9 @@ pipeline_mark_state() {
 pipeline_trace_fail() {
     local folder=$pipeline_trace_dir now
     mkdir -p "$folder" || return 0
-    if [ -s "$folder/trace.jsonl" ] && BEGAN=$pipeline_stage_began jq -e -s \
-        'any(.[]; .event == "fail" and .ts >= (env.BEGAN|tonumber))' "$folder/trace.jsonl" >/dev/null 2>&1; then
+    # Per-line jq only: the jq built into bashy has no --slurp.
+    if [ -s "$folder/trace.jsonl" ] && [ -n "$(BEGAN=$pipeline_stage_began jq -c \
+        'select(.event == "fail" and .ts >= (env.BEGAN|tonumber))' "$folder/trace.jsonl" 2>/dev/null)" ]; then
         return 0
     fi
     now=$(date +%s)
