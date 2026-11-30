@@ -23,3 +23,8 @@ Owner 2026-11-30: agents must be able to inspect and manage long runs from the C
    - Every action is logged in run.log and status.json.
 3. **Spend safety:** a paused run still counts against the spend stop and the wall cap, and the POLL line shows `paused`.
 4. **Tests:** CPU tests with the AWS calls faked cover command parsing, control-key round trip, and heartbeat handling. No cloud spend. pass1.bsh --help documents the verbs.
+5. **Run ETA (owner, 2026-11-30).**
+   - status.json and `pass1.bsh status RUN_ID [--json]` carry the run's `eta`: likely and latest finish times, built from the P3 chain ETA.
+   - The latest finish is bounded by the wall cap, and the spend at the likely finish is projected too.
+   - The launcher's POLL line appends `eta=<likely> latest=<latest>`.
+   - A follow-up job reports its own ETA through the same fields.

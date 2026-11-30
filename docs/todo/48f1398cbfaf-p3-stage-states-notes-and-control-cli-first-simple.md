@@ -33,3 +33,12 @@ Owner 2026-11-30: the pipelines are primarily for agents (long process), but a s
    - CPU tiny-profile tests cover pause, then resume, of a resumable loop (pretrain tiny) to the same final checkpoint as an uninterrupted run, plus stop and the state transitions;
    - new numbered shapeware assertions on the ui and pipeline surfaces, with no existing assertion edited;
    - the full gate shows no regression against the 33e4318a baseline.
+6. **Run ETA is data (owner, 2026-11-30: "the eta could be queried and be shown on the ui").**
+   - `nanopipe status --json` carries a chain-level `eta` object. It holds a `likely` and a `latest` finish time (ISO-8601 UTC), plus remaining seconds and a per-stage breakdown with each estimate's basis.
+   - **Basis, in order:**
+     1. the running stage's measured step rate (P2 progress);
+     2. the same stage's recorded wall_s from earlier runs of the same profile;
+     3. the stage cap or a declared estimate in YAML, as the upper bound.
+   - Each estimate is labelled `measured`, `history` or `cap`, so an unknown is visible as one, never a fake precision.
+   - `nanopipe eta [--json]` prints it.
+   - The UI header shows "likely HH:MM, at latest HH:MM" in the viewer's local time and a per-stage ETA on each circle, updated while it runs.
