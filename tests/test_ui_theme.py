@@ -73,8 +73,8 @@ def test_only_the_active_stage_carries_progress_and_eta(tmp_path):
                          input=json.dumps({"stages": payload, "status": status, "eta": eta}))
     assert out.returncode == 0, out.stderr
     circle = {c["name"]: c for c in json.loads(out.stdout)["circles"]}
-    assert (circle["data"]["progress"], circle["data"]["eta"]) == ([2, 8], "6 s left")        # running: bar + ETA
-    assert (circle["tokenizer"]["progress"], circle["tokenizer"]["eta"]) == ([3, 8], "")       # paused: bar only
+    assert (circle["data"]["progress"], circle["data"]["eta"]) == (None, "6 s left")          # running: ETA; the bar is common (P7)
+    assert (circle["tokenizer"]["progress"], circle["tokenizer"]["eta"]) == (None, "")         # paused: steady ring, no bar (P7)
     assert (circle["pretrain"]["progress"], circle["pretrain"]["eta"]) == (None, "")          # pending: neither
 
 

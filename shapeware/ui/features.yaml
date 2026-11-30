@@ -40,9 +40,11 @@
     - UI-10 observes no circle bars, a blinking ring on the running circle, a steady ring on the paused one, none elsewhere, and no animation under reduced motion.
     - UI-11 observes the time-weighted overall percent, the active stage's percent and step, the finish matching the header, and the bar hidden when nothing is active.
     - UI-12 observes "Overall unknown" with the reason and the stage percent only when a stage has no estimate.
+  acceptance_restated:
+    - UI-14 restates UI-04's still-valid fields (states, circle ETA, note, algorithm, resume control, honest unknown finish).
   supersedes:
-    - "UI-08 (a progress bar on the running and paused circles): superseded by UI-10 and UI-11. Its text and expected output are unchanged; it can no longer pass, so P7 (Story-ID 286afde43006) retires it, pending the conductor's decision."
-    - "UI-04, its progress field only (a progress bar on the running circle): superseded by UI-11 for the same owner quote. The rest of UI-04 still holds on the page; its expected output is unchanged, so it can no longer pass as written, and P7 retires it pending the conductor's decision."
+    - "UI-08 (whole): retired by owner resolution 2026-11-30 (\"yes resolve by hand\"), superseded by UI-10 and UI-11; kept word for word with its sha256 under Retired assertions in CONTRACT.md."
+    - "UI-04 (progress field): retired by the same resolution; superseded by UI-10; its still-valid fields are restated word for word as UI-14; the original is kept with its sha256 under Retired assertions."
 - id: stage-glossary
   effort: 1
   status: verified

@@ -317,7 +317,8 @@ def test_page_renders_states_progress_note_and_eta(tmp_path):
     assert (states["data"], states["tokenizer"], states["pretrain"], states["midtrain"]) == \
         ("done", "paused", "running", "stopped")
     circle = {c["name"]: c for c in dom["circles"]}
-    assert circle["pretrain"]["text"] == "▶ running" and circle["pretrain"]["progress"] == [3, 8]
+    assert circle["pretrain"]["text"] == "▶ running" and circle["pretrain"]["progress"] is None   # P7: the bar is the common one
+    assert dom["overall"]["bar"] is not None and "pretrain (Pretraining) 37% (step 3 of 8)" in dom["overall"]["line"]
     assert circle["pretrain"]["eta"] == "2 min 30 s left"
     assert circle["tokenizer"]["text"] == "⏸ paused" and circle["midtrain"]["text"] == "■ stopped"
     assert circle["data"]["progress"] is None

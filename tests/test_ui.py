@@ -31,7 +31,7 @@ def test_page_fields_have_cli_json_keys(tmp_path):
     assert sum(s['selected'] for s in stages['stages']) == 3
     assert '05a' in [s['number'] for s in stages['stages']]
     script = PAGE.split('<script>')[1].split('</script>')[0]
-    assert set(re.findall(r'\bstage\.([A-Za-z_]\w*)', script)) == stage_keys - {'order'}
+    assert set(re.findall(r'\bstage\.([A-Za-z_]\w*)', script)) == stage_keys - {'order'} | {'full_name', 'explain'}   # P7 glossary, from stages --json --all
     assert set(re.findall(r'\brun\.([A-Za-z_]\w*)', script)) == (status_keys - {'name','number','selected'}) | {'metrics'}
     assert set(re.findall(r'\bchoice\.([A-Za-z_]\w*)', script)) == {'mode','value'}
     assert set(re.findall(r'\bdata\.status\.([A-Za-z_]\w*)', script)) == {'profile','stages'}

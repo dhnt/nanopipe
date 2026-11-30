@@ -25,7 +25,7 @@ with tempfile.TemporaryDirectory(prefix='nanopipe-ui-spec-') as temporary:
             target.parent.mkdir(parents=True, exist_ok=True)
             (home / 'runs/tiny' / f'{number}-{name}').mkdir(parents=True, exist_ok=True)
             target.write_text(json.dumps({'state':state,'started':'2026-01-01T00:00:00Z','started_epoch':1767225600,'finished':None,'wall_s':None}))
-    if mode == 'live':
+    if mode in ('live', 'live-core'):
         # Records as the runner writes them: data running with a loop report, tokenizer paused, pretrain stopped.
         import time
         now = time.time()
@@ -38,7 +38,7 @@ with tempfile.TemporaryDirectory(prefix='nanopipe-ui-spec-') as temporary:
         progress.parent.mkdir(parents=True, exist_ok=True)
         progress.write_text(json.dumps({'time':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(now)),'stage':'data','step':3,'total':8,'loss':None,'steps_per_s':0.5,'eta_s':10.0}))
     status = cli('status')
-    if mode == 'live':
+    if mode in ('live', 'live-core'):
         eta = status.pop('eta')
         run = subprocess.run(['node', str(impl / 'tests/ui_dom.cjs')], input=json.dumps({'stages':stages,'status':status,'eta':eta}), text=True, capture_output=True, cwd=impl)
         if run.returncode: raise RuntimeError(run.stderr)
@@ -48,6 +48,8 @@ with tempfile.TemporaryDirectory(prefix='nanopipe-ui-spec-') as temporary:
                   'progress':circles['data']['progress'], 'eta':circles['data']['eta'] != '', 'basis':[s['basis'] for s in eta['stages']],
                   'note':any(n.startswith('■ stopped: Stopped') for n in dom['notes']), 'algorithm':any(n.startswith('Algorithm: ') for n in dom['notes']),
                   'controls':[c['title'] for c in dom['controls']], 'finish':dom['summary'].rsplit(' · ', 1)[-1]}
+        if mode == 'live-core':  # UI-14: the parts of the retired UI-04 that still hold (no per-circle bar)
+            result.pop('progress')
         print(json.dumps(result, sort_keys=True))
         raise SystemExit(0)
     if mode == 'control-parity':
