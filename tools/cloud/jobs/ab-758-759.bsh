@@ -1,0 +1,145 @@
+#!/usr/bin/env -S bashy --bashsharp
+# Follow-up job for Sprint 758 J3 (SFT default vs jepa) and Sprint 759 D3 (typed decisions), one cloud session on
+# the home of the pass-1 run. Started by tools/cloud/pass1.bsh with PASS1_RESTORE_FROM=<pass-1 run id> and
+# PASS1_JOB=tools/cloud/jobs/ab-758-759.bsh (sourced by `pass1.bsh job`; settings via PASS1_OVERRIDES).
+#
+# The restored home (NANOPIPE_HOME) is only read. Every arm works in its own home, a hard-linked copy (cp -al) of
+# it with the stage directories that arm writes removed, so the arms share the inputs and never each other's
+# outputs. The arms run one after another in this session, the default SFT arm included (a fair A/B).
+#
+#   J3_ARMS        "default jepa:1 jepa:2 jepa:4"   SFT arms; jepa:L is SFT_IMPL=jepa, SFT_JEPA_LAMBDA=L, k = 0
+#   J3_SEEDS       ""        seeds for every J3 arm (space list); empty: the profile seed
+#   D3             1         run D3 (0: J3 only)
+#   D3_HF          1         also the Qwen3-0.6B control (needs PASS1_EXTRAS=hf)
+#   D3_HF_INIT     hf:Qwen/Qwen3-0.6B@c1899de289a04d12100db370d81485cdf75e47ca
+#   D3_TEACHER     1         start the teacher before D3 and stop it after: the decision data asks it for
+#                            teacher-consistent rows (0: the profile's TRAJ_TEACHER as it is, e.g. fake)
+#   AB_STEP_CAP_S  0         seconds per step (sft, eval, decide); 0: none (the runner's wall cap still holds)
+#
+# Writes under PASS1_JOB_OUT: evals/j3-<arm>.json (nanopipe eval --json of the arm's SFT), evals/d3-<backbone>.json
+# (the decide metrics.json), runs/<arm>/<stage dir> (hard links of each arm's new run directories), wall.jsonl
+# (one row per step: arm, step, rc, wall_s, result, device) and logs/. Exits 1 if any step failed, after all arms.
+set -u
+profile=${PASS1_PROFILE:-pass1}
+src_home=${NANOPIPE_HOME:?NANOPIPE_HOME is the restored home}
+out=${PASS1_JOB_OUT:?}
+scratch=${PASS1_JOB_SCRATCH:?}
+arms=${J3_ARMS:-default jepa:1 jepa:2 jepa:4}
+seeds=${J3_SEEDS:-}
+step_cap=${AB_STEP_CAP_S:-0}
+hf_init=${D3_HF_INIT:-hf:Qwen/Qwen3-0.6B@c1899de289a04d12100db370d81485cdf75e47ca}
+runs=runs/$profile
+failed=()
+
+note() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
+declare -F progress > /dev/null || progress() { :; }
+[[ "$step_cap" =~ ^[0-9]+$ ]] || { note "AB_STEP_CAP_S is not a whole number: $step_cap"; exit 2; }
+[ -d "$src_home/$runs/05-longctx" ] && [ -d "$src_home/$runs/06-sft" ] || { note "the restored home has no $runs/05-longctx and 06-sft"; exit 2; }
+
+# Arm specs are checked before anything runs.
+j3=()
+for spec in $arms; do
+    case "$spec" in
+        default) ;;
+        jepa:*) [[ "${spec#jepa:}" =~ ^[0-9]+(\.[0-9]+)?$ ]] || { note "J3_ARMS: not a lambda: $spec"; exit 2; } ;;
+        *) note "J3_ARMS: unknown arm: $spec (default or jepa:LAMBDA)"; exit 2 ;;
+    esac
+    for seed in ${seeds:-profile}; do
+        [ "$seed" = profile ] || [[ "$seed" =~ ^[0-9]+$ ]] || { note "J3_SEEDS: not a seed: $seed"; exit 2; }
+        j3+=("$spec/$seed")
+    done
+done
+mkdir -p "$out/evals" "$out/logs" "$out/runs" "$scratch/eval-hub"
+
+# arm_home NAME DIR...: a hard-linked copy of the restored home without DIR... (the ones this arm writes) and without
+# the files a run rewrites in place (nanochat loader copy, UI records); the eval download cache is shared.
+arm_home() {
+    local name=$1 home=$scratch/$1/home dir; shift
+    rm -rf "${scratch:?}/$name" && mkdir -p "$scratch/$name" && cp -al "$src_home" "$home" || return 1
+    for dir in "$@" "$runs/00-eval" nanochat ui-state eval/hub; do rm -rf "${home:?}/$dir"; done
+    mkdir -p "$home/eval" && ln -s "$scratch/eval-hub" "$home/eval/hub"
+    printf '%s' "$home"
+}
+
+# step ARM STEP HOME RUN_DIR COMMAND...: one step in the arm's home; a failure is recorded and the job goes on.
+step() {
+    local arm=$1 name=$2 home=$3 run_dir=$4 log=$out/logs/$1-$2 started device=- result=ok; shift 4
+    progress "$arm $name"
+    note "STEP $arm $name start"
+    started=$(date +%s)
+    if [ "$step_cap" -gt 0 ]; then (export NANOPIPE_HOME=$home; timeout -k 30 "$step_cap" "$@") > "$log.out" 2> "$log.err"
+    else (export NANOPIPE_HOME=$home; "$@") > "$log.out" 2> "$log.err"; fi
+    rc=$?
+    wall=$(( $(date +%s) - started ))
+    if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then result="stopped: exceeded the ${step_cap}s step cap"
+    elif [ "$rc" -ne 0 ]; then result="failed: exit $rc"
+    elif [ -n "$run_dir" ] && { [ ! -f "$run_dir/DONE" ] || [ ! -f "$run_dir/metrics.json" ]; }; then rc=1; result="failed: exit 0 without DONE and metrics.json"
+    fi
+    [ -z "$run_dir" ] || [ ! -f "$run_dir/metrics.json" ] || device=$(jq -r '.device // "-"' "$run_dir/metrics.json")
+    ARM=$arm STEP=$name RC=$rc WALL=$wall RESULT=$result DEVICE=$device HOME_DIR=$home jq -c -n \
+        '{arm:env.ARM,step:env.STEP,rc:(env.RC|tonumber),wall_s:(env.WALL|tonumber),result:env.RESULT,device:env.DEVICE,home:env.HOME_DIR}' >> "$out/wall.jsonl"
+    note "STEP $arm $name exit=$rc wall=${wall}s $result"
+    [ "$rc" -eq 0 ] || failed+=("$arm $name: $result")
+    return "$rc"
+}
+
+keep() {  # keep ARM DIR: hard links of an arm's new run directory under PASS1_JOB_OUT (synced)
+    [ ! -d "$2" ] || { mkdir -p "$out/runs/$1" && rm -rf "${out:?}/runs/$1/$(basename "$2")" && cp -al "$2" "$out/runs/$1/"; }
+}
+
+# ---------------------------------------------------------------- J3: SFT default vs jepa (k = 0)
+for item in "${j3[@]}"; do
+    spec=${item%/*} seed=${item#*/}
+    arm=$( [ "$spec" = default ] && echo default || echo "jepa-l${spec#jepa:}" )
+    seed_args=()
+    [ "$seed" = profile ] || { arm=$arm-s$seed; seed_args=(--seed "$seed"); }
+    home=$(arm_home "j3-$arm" "$runs/06-sft") || { failed+=("j3-$arm: cannot make its home"); continue; }
+    sft=$home/$runs/06-sft
+    if [ "$spec" = default ]; then
+        step "j3-$arm" sft "$home" "$sft" env -u SFT_IMPL -u SFT_JEPA_LAMBDA -u INIT_FROM ./nanopipe run sft --profile "$profile" "${seed_args[@]}"
+    else
+        step "j3-$arm" sft "$home" "$sft" env -u INIT_FROM SFT_IMPL=jepa SFT_JEPA_LAMBDA="${spec#jepa:}" SFT_JEPA_K=0 \
+            ./nanopipe run sft --profile "$profile" "${seed_args[@]}"
+    fi
+    sft_rc=$rc
+    keep "j3-$arm" "$sft"
+    [ "$sft_rc" -eq 0 ] || continue
+    if step "j3-$arm" eval "$home" "" ./nanopipe eval "$sft" --profile "$profile" --json; then
+        cp "$out/logs/j3-$arm-eval.out" "$out/evals/j3-$arm.json"
+    fi
+done
+
+# ---------------------------------------------------------------- D3: typed decisions on our SFT and the control
+if [ "${D3:-1}" = 1 ]; then
+    teacher=0
+    if [ "${D3_TEACHER:-1}" = 1 ]; then
+        progress "d3 teacher"
+        if declare -F teacher_up > /dev/null && teacher_up; then teacher=1
+        else failed+=("d3: the teacher did not start"); fi
+    fi
+    if [ "${D3_TEACHER:-1}" != 1 ] || [ "$teacher" = 1 ]; then
+        backbones=(sft)
+        [ "${D3_HF:-1}" != 1 ] || backbones+=(qwen3-0.6b)
+        for backbone in "${backbones[@]}"; do
+            home=$(arm_home "d3-$backbone" "$runs/06b-decide") || { failed+=("d3-$backbone: cannot make its home"); continue; }
+            decide=$home/$runs/06b-decide
+            if [ "$backbone" = sft ]; then
+                step "d3-$backbone" decide "$home" "$decide" env -u INIT_FROM ./nanopipe run decide --profile "$profile"
+            else
+                step "d3-$backbone" decide "$home" "$decide" env INIT_FROM="$hf_init" ./nanopipe run decide --profile "$profile"
+            fi
+            [ "$rc" -ne 0 ] || cp "$decide/metrics.json" "$out/evals/d3-$backbone.json"
+            keep "d3-$backbone" "$decide"
+        done
+    fi
+    [ "$teacher" != 1 ] || teacher_down
+fi
+
+progress "done"
+FAILED=$(printf '%s\n' "${failed[@]}") jq -n '{failed: (env.FAILED | split("\n") | map(select(. != "")))}' > "$out/summary.json"
+if [ "${#failed[@]}" -gt 0 ]; then
+    note "FAILED ${#failed[@]}: $(printf '%s; ' "${failed[@]}")"
+    exit 1
+fi
+note "every arm finished"
+exit 0

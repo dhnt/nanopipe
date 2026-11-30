@@ -5,6 +5,7 @@
 #   pass1.bsh run --go      the paid run: alarm, launch ONE instance, poll, stop, sync, terminate.
 #   pass1.bsh terminate     terminate every instance this runner tagged (the manual stop).
 #   pass1.bsh instance      on the instance only (started by the boot script): set up, run the chain.
+#   pass1.bsh job           on the instance only (started by `instance`): run PASS1_JOB with the helpers below.
 #
 # Stop conditions (each ends with a final sync and a terminated instance): projected spend reaches
 # PASS1_STOP_USD, checked every PASS1_POLL_S; a stage fails or exceeds its cap; the wall cap; the instance
@@ -23,7 +24,17 @@
 #                           the instance converts the pinned R0 revision itself with the pinned llama.cpp and
 #                           keeps the result at PREFIX/models/, which later runs reuse (PASS1_TEACHER_CACHE=0: never)
 #                           The llama.cpp CUDA build is kept the same way, at PREFIX/cache/ (same opt-out)
-#   PASS1_OVERRIDES         optional profile overrides for the run, KEY=VALUE[,KEY=VALUE]
+#   PASS1_OVERRIDES         optional profile overrides for the run, KEY=VALUE[,KEY=VALUE] (a job's settings too)
+# Follow-up session on an earlier run's checkpoints (optional; the default is the full chain on a fresh home):
+#   PASS1_RESTORE_FROM      run id of an earlier run: after setup, its synced home (PREFIX/runs/ID/home) is
+#                           restored into NANOPIPE_HOME before the work starts
+#   PASS1_JOB               repo-relative path of a Bash# job script committed in the frozen source, run instead
+#                           of the chain under the remaining wall cap (log logs/job.*). It is sourced by
+#                           `pass1.bsh job`, so it can call teacher_up / teacher_down and progress TEXT, and it gets
+#                           NANOPIPE_HOME, PASS1_PROFILE, PIPELINE, PASS1_JOB_OUT (synced to PREFIX/runs/RUN/job)
+#                           and PASS1_JOB_SCRATCH (not synced). Its exit code decides done or failed. A restored
+#                           home is not uploaded again under the new run.
+#   PASS1_EXTRAS            extras for the locked environment, EXTRA[,EXTRA] (e.g. hf for INIT_FROM=hf:)
 # Tunables with defaults are listed in settings() below.
 set -u
 here=$(cd "$(dirname "$0")" && pwd -P)
@@ -66,6 +77,9 @@ settings() {
     torch_index=${PASS1_TORCH_INDEX:-https://download.pytorch.org/whl/cu128}
     bashy_url=${PASS1_BASHY_URL:-https://github.com/qiangli/bashy/releases/download/v1.0.0-rc.41/bashy-scratch-linux-amd64}
     s3_prefix=${PASS1_S3_PREFIX:-}; s3_prefix=${s3_prefix%/}
+    restore_from=${PASS1_RESTORE_FROM:-}
+    job=${PASS1_JOB:-}
+    extras=${PASS1_EXTRAS:-}
     local value
     for value in "$volume_gb" "$wall_cap_s" "$poll_s" "$sync_s" "$beat_s" "$heartbeat_max_s" "$margin_s"; do
         [[ "$value" =~ ^[0-9]+$ ]] || die "not a whole number: $value"
@@ -75,6 +89,16 @@ settings() {
     [ "$sync_s" -le 1800 ] || die "PASS1_SYNC_S must be at most 1800 (a checkpoint sync at least every 30 minutes)"
     [ "$(calc '$a <= $b' "$stop_usd" "$cap_usd")" = true ] || die "PASS1_STOP_USD is above the cap"
     [ -f "$repo_root/profiles/$profile.env" ] || die "unknown profile: $profile"
+    if [ -n "$restore_from" ]; then
+        [[ "$restore_from" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]] && [[ "$restore_from" != *..* ]] ||
+            die "PASS1_RESTORE_FROM is not a run id: $restore_from"
+    fi
+    if [ -n "$job" ]; then
+        [[ "$job" =~ ^[A-Za-z0-9_][A-Za-z0-9_./-]*\.bsh$ ]] && [[ "/$job/" != */../* && "/$job/" != */./* && "$job" != *//* ]] ||
+            die "PASS1_JOB must be a repo-relative path of a .bsh script: $job"
+        [ -f "$repo_root/$job" ] || die "PASS1_JOB is not in the source: $job"
+    fi
+    [ -z "$extras" ] || [[ "$extras" =~ ^[a-z0-9-]+(,[a-z0-9-]+)*$ ]] || die "PASS1_EXTRAS is not EXTRA[,EXTRA]: $extras"
 }
 
 site_settings() {
@@ -122,6 +146,10 @@ frozen_commit() {
     commit=${PASS1_COMMIT:-}
     [ -n "$commit" ] || commit=$(cd "$repo_root" && git rev-parse HEAD) || die "cannot read the frozen commit"
     [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || die "PASS1_COMMIT must be a full commit id"
+    if [ -n "$job" ]; then  # the instance runs the frozen source, so the job must be in it
+        (cd "$repo_root" && git --external=true cat-file -e "$commit:$job" 2>/dev/null) ||
+            die "PASS1_JOB is not committed in the frozen source $commit: $job"
+    fi
 }
 
 # The boot script: fetch the frozen source and bashy, then hand over to `pass1.bsh instance`.
@@ -134,7 +162,7 @@ write_user_data() {
         for key in region s3_prefix run_id commit deadline rate stop_usd poll_s sync_s beat_s margin_s profile pipeline bashy_url torch_version torch_index; do
             printf 'export PASS1_%s=%q\n' "$(printf '%s' "$key" | tr '[:lower:]' '[:upper:]')" "${!key}"
         done
-        for key in PASS1_HF_TOKEN_PARAM PASS1_TEACHER_GGUF_URL PASS1_OVERRIDES PASS1_EVAL_AFTER; do
+        for key in PASS1_HF_TOKEN_PARAM PASS1_TEACHER_GGUF_URL PASS1_OVERRIDES PASS1_EVAL_AFTER PASS1_RESTORE_FROM PASS1_JOB PASS1_EXTRAS; do
             [ -z "${!key:-}" ] || printf 'export %s=%q\n' "$key" "${!key}"
         done
         while IFS='=' read -r key value; do  # per-stage caps set by the operator
@@ -213,11 +241,21 @@ plan: pass 1
   artifacts     synced to the private prefix every ${sync_s}s (runs/$run_id), instance terminated at the end
   stops         projected spend >= USD $stop_usd (checked every ${poll_s}s) | stage failure or cap | wall cap ${wall_cap_s}s
   alarm         budget "$budget_name": limit USD $cap_usd, notification at USD $stop_usd (set before launch)
+PLAN
+    if [ -n "$restore_from$job$extras" ]; then
+        cat <<PLAN
+follow-up
+  restore       ${restore_from:+runs/$restore_from/home into NANOPIPE_HOME after setup (read from the private prefix at run time)}${restore_from:-none (a fresh home)}
+  work          ${job:+the job $job instead of the chain, under the remaining wall cap; outputs to runs/$run_id/job}${job:-the chain}
+  extras        ${extras:-none} (locked environment: uv sync --frozen${extras:+ --extra ${extras//,/ --extra }})
+PLAN
+    fi
+    cat <<PLAN
 cost projection (on-demand USD $price/h from $price_source; + USD $extra_usd_h/h storage)
   rate                      USD $(usd "$rate")/h
   wall cap ($(calc '($a / 360 | round) / 10' "$wall_cap_s") h)          USD $(usd "$(calc '$a * $b / 3600' "$rate" "$wall_cap_s")")
   spend stop                the run is ended after $(calc '($a / 360 | floor) / 10' "$run_limit_s") h at the latest; projected USD $(usd "$(calc '$a * ($b + $c) / 3600' "$rate" "$run_limit_s" "$((poll_s + margin_s))")") <= USD $stop_usd
-  estimate (H2, unmeasured) ~9 h, USD $(usd "$(calc '$a * 9' "$rate")")
+$( [ -n "$job" ] && echo "  estimate                  set by the job; bounded by the stops above" || echo "  estimate (H2, unmeasured) ~9 h, USD $(usd "$(calc '$a * 9' "$rate")")")
 PLAN
 }
 
@@ -382,14 +420,18 @@ i_put_status() {
     local rows=()
     [ ! -s "$work/stages.jsonl" ] || mapfile -t rows < "$work/stages.jsonl"
     RUN=$run_id STATE=$(cat "$work/state") STAGE=$(cat "$work/stage") REASON=$(cat "$work/reason") NOW=$(date +%s) \
-        CODE=${DATA_CODE_SOURCE:-cleared-repos} ROWS=$(json_array "${rows[@]}") jq -c -n \
-        '{run_id:env.RUN,state:env.STATE,stage:env.STAGE,reason:env.REASON,updated:(env.NOW|tonumber),code_source:env.CODE,stages:(env.ROWS|fromjson)}' > "$work/status.tmp" &&
+        CODE=${DATA_CODE_SOURCE:-cleared-repos} ROWS=$(json_array "${rows[@]}") RESTORED=$restore_from JOB=$job jq -c -n \
+        '{run_id:env.RUN,state:env.STATE,stage:env.STAGE,reason:env.REASON,updated:(env.NOW|tonumber),code_source:env.CODE,stages:(env.ROWS|fromjson)}
+         + (if env.RESTORED != "" then {restored_from:env.RESTORED} else {} end) + (if env.JOB != "" then {job:env.JOB} else {} end)' > "$work/status.tmp" &&
         mv "$work/status.tmp" "$work/status.json" &&
         awsx s3 cp "$work/status.json" "$run_url/status.json" --only-show-errors
 }
 i_state() { printf '%s' "$1" > "$work/state"; printf '%s' "${2:--}" > "$work/stage"; printf '%s' "${3:-}" > "$work/reason"; i_put_status; }
+home_excludes=(--exclude 'nanochat/*' --exclude 'eval/hub/*' --exclude 'sources/*')
 i_sync() {
-    awsx s3 sync "$NANOPIPE_HOME" "$run_url/home" --only-show-errors --exclude 'nanochat/*' --exclude 'eval/hub/*' --exclude 'sources/*'
+    # A job on a restored home leaves that home as it was (it is already kept under the earlier run).
+    [ -n "$restore_from" ] && [ -n "$job" ] || awsx s3 sync "$NANOPIPE_HOME" "$run_url/home" --only-show-errors "${home_excludes[@]}"
+    [ -z "$job" ] || [ ! -d "$work/job" ] || awsx s3 sync "$work/job" "$run_url/job" --only-show-errors
     awsx s3 sync "$work/logs" "$run_url/logs" --only-show-errors
     [ ! -s "$work/stages.jsonl" ] || awsx s3 cp "$work/stages.jsonl" "$run_url/stages.jsonl" --only-show-errors
 }
@@ -416,7 +458,11 @@ setup_packages() {
         curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh
 }
 setup_python() {  # the locked environment, then CUDA torch: uv.lock pins the CPU wheel on every platform
-    cd "$repo_root" && uv sync --frozen &&
+    local sync=(uv sync --frozen) extra list=()
+    [ -z "$extras" ] || IFS=, read -r -a list <<< "$extras"
+    for extra in "${list[@]}"; do sync+=(--extra "$extra"); done
+    echo "${sync[*]}"
+    cd "$repo_root" && "${sync[@]}" &&
         uv pip install --python .venv/bin/python --reinstall-package torch "torch==$torch_version" --index-url "$torch_index" &&
         .venv/bin/python -c "import torch, sys; print('TORCH', torch.__version__, torch.cuda.is_available()); sys.exit(0 if torch.cuda.is_available() else 1)" &&
         .venv/bin/python -c "import torch; print('GPU', torch.cuda.get_device_name(0))"
@@ -494,6 +540,7 @@ teacher_up() {
     if [ -n "${teacher_pid:-}" ] && kill -0 "$teacher_pid" 2>/dev/null; then return 0; fi
     local server gguf try
     { read -r server; read -r gguf; } < "$work/teacher.paths"
+    mkdir -p "$work/logs"
     "$server" -m "$gguf" --host 127.0.0.1 --port 8080 --alias "$teacher" -ngl 999 -c 8192 \
         >> "$work/logs/teacher.out" 2>> "$work/logs/teacher.err" &
     teacher_pid=$!
@@ -528,6 +575,7 @@ stage_cap() {  # seconds; PASS1_CAP_<STAGE>_S overrides
     if [ -n "${!key:-}" ]; then printf '%s' "${!key}"; return; fi
     case "$1" in
         pretrain) echo 28800 ;;
+        job) echo "$wall_cap_s" ;;
         longctx|agent-rl) echo 5400 ;;
         data|midtrain|trajectories|rlvr) echo 3600 ;;
         rm) echo 2700 ;;
@@ -557,16 +605,20 @@ i_timed() {  # i_timed NAME KIND LOG COMMAND...: run under the stage cap and the
     wall=$(( $(date +%s) - started ))
 }
 
+apply_overrides() {  # export PASS1_OVERRIDES (KEY=VALUE[,KEY=VALUE]); sets bad_pair on a malformed one
+    local pair pairs=()
+    [ -n "${PASS1_OVERRIDES:-}" ] || return 0
+    IFS=, read -r -a pairs <<< "$PASS1_OVERRIDES"
+    for pair in "${pairs[@]}"; do [[ "$pair" == [A-Z]*=* ]] || { bad_pair=$pair; return 1; }; export "$pair"; done
+}
+
 chain() {
-    local stages stage number dir boundaries=",${PASS1_EVAL_AFTER:-pretrain,midtrain,longctx,sft,dpo,rlvr,agent-rl,distill,release}," pair
+    local stages stage number dir boundaries=",${PASS1_EVAL_AFTER:-pretrain,midtrain,longctx,sft,dpo,rlvr,agent-rl,distill,release},"
     export NANOPIPE_HOME=$work/home PIPELINE=$pipeline BASHY_HINTS=off
     export RLVR_CONTAINER_CMD='bashy oci' PYTORCH_CUDA_ALLOC_CONF=${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}
     local teacher_stages=",${PASS1_TEACHER_STAGES:-trajectories,rm}," teacher_left
     [ ! -s "$work/sandbox.image" ] || export RLVR_SANDBOX_IMAGE=$(cat "$work/sandbox.image")
-    if [ -n "${PASS1_OVERRIDES:-}" ]; then
-        IFS=, read -r -a pairs <<< "$PASS1_OVERRIDES"
-        for pair in "${pairs[@]}"; do [[ "$pair" == [A-Z]*=* ]] || i_finish failed "PASS1_OVERRIDES: not KEY=VALUE: $pair"; export "$pair"; done
-    fi
+    apply_overrides || i_finish failed "PASS1_OVERRIDES: not KEY=VALUE: $bad_pair"
     mkdir -p "$NANOPIPE_HOME" "$work/evals"
     stages=$(cd "$repo_root" && ./nanopipe stages --profile "$profile" --json | jq -r '.stages[] | .number + " " + .name') || i_finish failed "cannot resolve the stage list"
     [ -n "$stages" ] || i_finish failed "empty stage list"
@@ -607,11 +659,49 @@ chain() {
     i_finish done "every selected stage finished with DONE and metrics"
 }
 
+i_restore() {  # the earlier run's home, as its i_sync kept it
+    awsx s3 sync "$s3_prefix/runs/$restore_from/home" "$NANOPIPE_HOME" --only-show-errors "${home_excludes[@]}" || return 1
+    [ -d "$NANOPIPE_HOME/runs/$profile" ] || { echo "no runs/$profile in the restored home"; return 1; }
+    echo "RESTORED runs/$restore_from/home"; ls "$NANOPIPE_HOME/runs/$profile"
+}
+
+i_job() {  # PASS1_JOB in place of the chain: one timed step, then done or failed by its exit code
+    say "JOB $job start" | tee -a "$work/logs/run.log"
+    i_state running job
+    i_timed job job "$work/logs/job" bashy --bashsharp "$here/pass1.bsh" job
+    i_record job job "$rc" "$wall" "$result"
+    say "JOB $job exit=$rc wall=${wall}s $result" | tee -a "$work/logs/run.log"
+    printf '%s' job > "$work/stage"
+    [ "$rc" -eq 0 ] && i_finish done "the job $job finished"
+    [[ "$result" == *"run deadline"* ]] && i_finish stopped "job: $result"
+    i_finish failed "job: $result"
+}
+
+# `pass1.bsh job`: the job's process. It sources the job script, so the teacher helpers run in-process and a
+# stop (the wall cap kills the process group) takes a teacher the job started with it.
+job_main() {
+    settings
+    [ -n "$job" ] || die "PASS1_JOB is not set"
+    work=${PASS1_WORK:?}
+    export NANOPIPE_HOME=$work/home PIPELINE=$pipeline BASHY_HINTS=off PASS1_PROFILE=$profile
+    export PASS1_JOB_OUT=$work/job PASS1_JOB_SCRATCH=$work/job-scratch
+    export RLVR_CONTAINER_CMD='bashy oci' PYTORCH_CUDA_ALLOC_CONF=${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}
+    [ ! -s "$work/sandbox.image" ] || export RLVR_SANDBOX_IMAGE=$(cat "$work/sandbox.image")
+    apply_overrides || die "PASS1_OVERRIDES: not KEY=VALUE: $bad_pair"
+    mkdir -p "$PASS1_JOB_OUT" "$PASS1_JOB_SCRATCH"
+    trap teacher_down EXIT
+    cd "$repo_root" || exit 2
+    # shellcheck disable=SC1090
+    source "$repo_root/$job"
+}
+progress() { printf '%s' "job: $*" > "$work/stage"; }  # shown as the stage in status.json
+
 instance() {
     settings
     run_id=${PASS1_RUN_ID:?} deadline=${PASS1_DEADLINE:?} rate=${PASS1_RATE:?}
     [[ "$s3_prefix" == s3://?* ]] || die "PASS1_S3_PREFIX is not set"
     work=${PASS1_WORK:-/opt/nanopipe}
+    export PASS1_WORK=$work
     run_url=$s3_prefix/runs/$run_id
     mkdir -p "$work/logs" "$work/home"
     export NANOPIPE_HOME=$work/home
@@ -635,6 +725,8 @@ instance() {
         i_step sandbox setup_sandbox
         i_step teacher setup_teacher
     fi
+    [ -z "$restore_from" ] || i_step restore i_restore
+    [ -z "$job" ] || i_job
     chain
 }
 
@@ -643,6 +735,7 @@ case "${1:---dry-run}" in
     run) shift; run "$@" ;;
     terminate) terminate_all ;;
     instance) instance ;;
-    -h|--help|help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//' ;;
+    job) job_main ;;
+    -h|--help|help) sed -n '2,38p' "$0" | sed 's/^# \{0,1\}//' ;;
     *) die "unknown command: $1 (try --help)" ;;
 esac

@@ -102,7 +102,19 @@ elif (service, action) == ("s3", "cp"):
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(src, target)
 elif (service, action) == ("s3", "sync"):
-    pass
+    src, dst = args[2], args[3]
+    if src.startswith("s3://") and not dst.startswith("s3://"):   # a restore: copy from the fake store
+        import fnmatch
+        root = home / "s3" / src.removeprefix("s3://")
+        if not root.is_dir():
+            sys.exit(1)
+        excludes = [args[i + 1] for i, a in enumerate(args) if a == "--exclude"]
+        for path in sorted(root.rglob("*")):
+            rel = path.relative_to(root).as_posix()
+            if path.is_file() and not any(fnmatch.fnmatch(rel, p) for p in excludes):
+                target = Path(dst) / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(path, target)
 elif (service, action) == ("s3", "ls"):
     sys.exit(0 if conf.get("gguf_cached") else 1)
 else:
@@ -377,3 +389,176 @@ def test_chain_stops_at_the_run_deadline(instance):
     ran = work / "home/ran"   # on a loaded machine the deadline can pass before the first stage starts
     assert not ran.exists() or "sft" not in ran.read_text()
     assert status["stages"][-1]["rc"] == 124
+
+
+# ------------------------------------------------------------------ follow-up session (J3/D3): restore + job
+
+JOB = "tools/cloud/jobs/ab-758-759.bsh"
+SOURCE_RUN = "pass1-20261130T105030Z-aa97958"
+
+
+def test_follow_up_settings_are_checked(cloud):
+    run, calls, _ = cloud
+    root_commit = subprocess.run(["git", "rev-list", "--max-parents=0", "HEAD"], cwd=ROOT, capture_output=True,
+                                 text=True, check=True).stdout.split()[0]
+    for env, reason in [({"PASS1_RESTORE_FROM": "../other"}, "not a run id"),
+                        ({"PASS1_RESTORE_FROM": "pass1 x"}, "not a run id"),
+                        ({"PASS1_RESTORE_FROM": "a..b"}, "not a run id"),
+                        ({"PASS1_JOB": "/etc/job.bsh"}, "repo-relative"),
+                        ({"PASS1_JOB": "tools/../../job.bsh"}, "repo-relative"),
+                        ({"PASS1_JOB": "tools/cloud/pass1.sh"}, "repo-relative"),
+                        ({"PASS1_JOB": "tools/cloud/jobs/missing.bsh"}, "not in the source"),
+                        ({"PASS1_JOB": JOB, "PASS1_COMMIT": root_commit}, "not committed in the frozen source"),
+                        ({"PASS1_EXTRAS": "hf;rm -rf"}, "EXTRA[,EXTRA]")]:
+        refused = run("--dry-run", **env)
+        assert refused.returncode == 2 and reason in refused.stderr, (env, refused.stderr)
+    assert not named(calls(), "ec2", "run-instances")
+
+
+def test_dry_run_prints_the_follow_up_plan(cloud):
+    run, calls, fake = cloud
+    env = {"PASS1_RESTORE_FROM": SOURCE_RUN, "PASS1_JOB": JOB, "PASS1_EXTRAS": "hf",
+           "PASS1_OVERRIDES": "J3_ARMS=default jepa:1,D3_HF=1"}
+    result = run("--dry-run", **env)
+    assert result.returncode == 0, result.stderr
+    out = result.stdout
+    assert "DryRunOperation" in out and "follow-up" in out
+    assert f"runs/{SOURCE_RUN}/home into NANOPIPE_HOME" in out
+    assert f"the job {JOB} instead of the chain" in out and "uv sync --frozen --extra hf" in out
+    assert "set by the job" in out and "~9 h" not in out
+    # The same calls as a plain dry run: no restore, no sync, nothing that spends.
+    assert [c[:2] for c in calls() if c[0] == "s3"] == [["s3", "ls"]]
+    assert "follow-up" not in run("--dry-run").stdout
+    result = run("run", "--go", conf={"statuses": [{"state": "done"}]}, **env)
+    assert result.returncode == 0, result.stderr
+    boot = (fake / "user-data.sh").read_text()
+    for line in (f"export PASS1_RESTORE_FROM={SOURCE_RUN}", f"export PASS1_JOB={JOB}", "export PASS1_EXTRAS=hf"):
+        assert line in boot
+
+
+TEST_JOB = r'''# a test job: proves the contract pass1.bsh gives a job
+progress "step one"
+declare -F teacher_up > /dev/null && declare -F teacher_down > /dev/null || exit 7
+teacher_up || exit 8
+mkdir -p "$PASS1_JOB_OUT" "$PASS1_JOB_SCRATCH"
+printf '%s %s %s %s\n' "$NANOPIPE_HOME" "$PASS1_PROFILE" "$PIPELINE" "${J3_ARMS:-unset}" > "$PASS1_JOB_OUT/env.txt"
+ls "$NANOPIPE_HOME/runs/pass1" > "$PASS1_JOB_OUT/restored.txt"
+exit "${FAKE_JOB_RC:-0}"
+'''
+
+
+@pytest.fixture
+def follow_up(instance, tmp_path):
+    chain, calls, work = instance
+    repo = tmp_path / "repo"
+    (repo / "jobs").mkdir()
+    (repo / "jobs/test.bsh").write_text(TEST_JOB)
+    source = tmp_path / f"fake/s3/example-bucket/sprint/runs/{SOURCE_RUN}/home"
+    for rel in ("runs/pass1/05-longctx/DONE", "runs/pass1/06-sft/DONE", "data/pass1/manifest.json"):
+        (source / rel).parent.mkdir(parents=True, exist_ok=True)
+        (source / rel).write_text("ok\n")
+    (source / "nanochat/pass1").mkdir(parents=True)
+    (source / "nanochat/pass1/excluded").write_text("x\n")
+    return chain, calls, work
+
+
+def test_job_runs_on_the_restored_home_instead_of_the_chain(follow_up):
+    chain, calls, work = follow_up
+    result, status = chain(PASS1_RESTORE_FROM=SOURCE_RUN, PASS1_JOB="jobs/test.bsh", PASS1_OVERRIDES="J3_ARMS=default jepa:1")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert status["state"] == "done" and status["restored_from"] == SOURCE_RUN and status["job"] == "jobs/test.bsh"
+    assert [(r["name"], r["kind"], r["rc"]) for r in status["stages"]] == [("job", "job", 0)]
+    assert not (work / "home/ran").exists()                        # the chain did not run
+    assert (work / "job/env.txt").read_text().split() == [str(work / "home"), "pass1", "full", "default", "jepa:1"]
+    assert (work / "job/restored.txt").read_text().split() == ["05-longctx", "06-sft"]
+    assert not (work / "home/nanochat").exists()                   # restored with the original sync's excludes
+    assert "RESTORED" in (work / "logs/setup-restore.log").read_text()
+    syncs = [c for c in calls() if c[:2] == ["s3", "sync"]]
+    assert syncs[0][2] == f"s3://example-bucket/sprint/runs/{SOURCE_RUN}/home" and "nanochat/*" in syncs[0]
+    uploads = [c[3] for c in syncs[1:]]
+    assert uploads and all(u.startswith("s3://example-bucket/sprint/runs/pass1-test/") for u in uploads)
+    assert not [u for u in uploads if u.endswith("/home")]         # the restored home is not uploaded again
+    assert [u for u in uploads if u.endswith("/pass1-test/job")]
+
+
+def test_a_failed_job_or_restore_fails_the_run(follow_up):
+    chain, calls, work = follow_up
+    result, status = chain(PASS1_RESTORE_FROM=SOURCE_RUN, PASS1_JOB="jobs/test.bsh", FAKE_JOB_RC="3")
+    assert result.returncode == 3 and (status["state"], status["reason"]) == ("failed", "job: failed: exit 3")
+    result, status = chain(PASS1_RESTORE_FROM="pass1-nothing-here", PASS1_JOB="jobs/test.bsh")
+    assert result.returncode == 3 and (status["state"], status["reason"]) == ("failed", "setup: restore")
+    assert status["stages"] == []
+
+
+def tree(path: Path) -> dict:
+    return {p.relative_to(path).as_posix(): (p.read_bytes(), p.stat().st_mtime_ns)
+            for p in sorted(path.rglob("*")) if p.is_file() and not p.is_symlink()}
+
+
+def test_ab_job_end_to_end_on_tiny(cloud, tmp_path):
+    """The committed J3/D3 job through `pass1.bsh instance` on a restored tiny home, CPU, offline."""
+    run, calls, fake = cloud
+    source = fake / f"s3/example-bucket/sprint/runs/{SOURCE_RUN}/home"
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("SFT_", "INIT_FROM", "NANOPIPE_", "PASS1_", "D3", "J3_"))}
+    made = subprocess.run(["./nanopipe", "fixture", "--profile", "tiny"], cwd=ROOT, capture_output=True, text=True,
+                          env=dict(env, NANOPIPE_HOME=str(source)))
+    assert made.returncode == 0, made.stderr
+    work = tmp_path / "work"
+    result = run("instance", PASS1_WORK=str(work), PASS1_SETUP="0", PASS1_PROFILE="tiny",
+                 PASS1_RUN_ID="pass1-ab", PASS1_DEADLINE=str(int(time.time()) + 900), PASS1_RATE="1.891",
+                 PASS1_BEAT_S="1", PASS1_RESTORE_FROM=SOURCE_RUN, PASS1_JOB=JOB,
+                 PASS1_OVERRIDES="J3_ARMS=default jepa:1,D3_HF=0,D3_TEACHER=0")
+    job_log = (work / "logs/job.out").read_text() + (work / "logs/job.err").read_text() if (work / "logs/job.out").exists() else ""
+    assert result.returncode == 0, result.stdout + result.stderr + job_log
+    status = json.loads((fake / "s3/example-bucket/sprint/runs/pass1-ab/status.json").read_text())
+    assert status["state"] == "done" and status["stages"][0]["name"] == "job"
+    out = work / "job"
+    rows = [json.loads(line) for line in (out / "wall.jsonl").read_text().splitlines()]
+    assert [(r["arm"], r["step"], r["rc"]) for r in rows] == [
+        ("j3-default", "sft", 0), ("j3-default", "eval", 0), ("j3-jepa-l1", "sft", 0), ("j3-jepa-l1", "eval", 0),
+        ("d3-sft", "decide", 0)]
+    assert all(r["wall_s"] >= 0 and r["result"] == "ok" for r in rows)
+    # Separate homes and outputs per arm.
+    homes = {r["arm"]: Path(r["home"]) for r in rows}
+    assert len(set(homes.values())) == 3 and all(h.is_relative_to(work / "job-scratch") for h in homes.values())
+    default_sft = json.loads((homes["j3-default"] / "runs/tiny/06-sft/metrics.json").read_text())
+    jepa_sft = json.loads((homes["j3-jepa-l1"] / "runs/tiny/06-sft/metrics.json").read_text())
+    assert "impl" not in default_sft["metrics"] and jepa_sft["metrics"]["impl"] == "jepa"
+    assert jepa_sft["metrics"]["jepa_lambda"] == 1.0 and jepa_sft["metrics"]["jepa_k"] == 0
+    for arm in ("j3-default", "j3-jepa-l1"):
+        evaluated = json.loads((out / f"evals/{arm}.json").read_text())
+        assert evaluated["stage"] == "eval" and evaluated["input"] == str(homes[arm] / "runs/tiny/06-sft")
+        assert (out / f"runs/{arm}/06-sft/DONE").read_text() == "ok\n"
+    decided = json.loads((out / "evals/d3-sft.json").read_text())
+    assert decided["stage"] == "decide" and decided["input"] == str(homes["d3-sft"] / "runs/tiny/06-sft")
+    assert json.loads((out / "summary.json").read_text()) == {"failed": []}
+    # The restored home is exactly the source run's home: nothing written, nothing added.
+    assert tree(work / "home") == tree(source)
+    restored_tokenizer = work / "home/tokenizer/tiny/tokenizer.pkl"
+    assert (homes["j3-default"] / "tokenizer/tiny/tokenizer.pkl").stat().st_ino == restored_tokenizer.stat().st_ino
+    for arm in ("j3-default", "j3-jepa-l1"):   # each SFT arm wrote its own run directory, not the restored one
+        assert (homes[arm] / "runs/tiny/06-sft/DONE").stat().st_ino != (work / "home/runs/tiny/06-sft/DONE").stat().st_ino
+    assert (work / "home/runs/tiny/06-sft/DONE").read_text() == "fixture\n" and not (work / "home/runs/tiny/06b-decide/metrics.json").exists()
+    uploads = [c[3] for c in calls() if c[:2] == ["s3", "sync"]][1:]
+    assert not [u for u in uploads if u.endswith("/home")] and [u for u in uploads if u.endswith("/pass1-ab/job")]
+
+
+def test_ab_job_records_a_failed_arm_and_goes_on(cloud, tmp_path):
+    run, calls, fake = cloud
+    source = fake / f"s3/example-bucket/sprint/runs/{SOURCE_RUN}/home"
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("SFT_", "INIT_FROM", "NANOPIPE_", "PASS1_", "D3", "J3_"))}
+    assert subprocess.run(["./nanopipe", "fixture", "--profile", "tiny"], cwd=ROOT, capture_output=True,
+                          env=dict(env, NANOPIPE_HOME=str(source))).returncode == 0
+    work = tmp_path / "work"
+    # SFT_JEPA_BATCH=0 is refused by the jepa arm only; D3 still runs after it.
+    result = run("instance", PASS1_WORK=str(work), PASS1_SETUP="0", PASS1_PROFILE="tiny",
+                 PASS1_RUN_ID="pass1-ab", PASS1_DEADLINE=str(int(time.time()) + 900), PASS1_RATE="1.891",
+                 PASS1_BEAT_S="1", PASS1_RESTORE_FROM=SOURCE_RUN, PASS1_JOB=JOB,
+                 PASS1_OVERRIDES="J3_ARMS=jepa:2,SFT_JEPA_BATCH=0,D3_HF=0,D3_TEACHER=0")
+    assert result.returncode == 3
+    status = json.loads((fake / "s3/example-bucket/sprint/runs/pass1-ab/status.json").read_text())
+    assert (status["state"], status["reason"]) == ("failed", "job: failed: exit 1")
+    rows = [json.loads(line) for line in (work / "job/wall.jsonl").read_text().splitlines()]
+    assert [(r["arm"], r["step"], r["rc"] != 0) for r in rows] == [("j3-jepa-l2", "sft", True), ("d3-sft", "decide", False)]
+    assert json.loads((work / "job/summary.json").read_text())["failed"] == ["j3-jepa-l2 sft: failed: exit 2"]
+    assert (work / "job/evals/d3-sft.json").is_file() and not (work / "job/evals/j3-jepa-l2.json").exists()
