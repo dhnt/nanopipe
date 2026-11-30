@@ -435,8 +435,9 @@ setup_teacher() {  # llama.cpp at the pinned commit with CUDA; the build copy ke
     if [ ! -d "$src" ]; then
         if [ -d "$repo_root/third_party/llama.cpp" ]; then cp -R "$repo_root/third_party/llama.cpp" "$src"
         else
-            mkdir -p "$src" && (cd "$src" && git init -q && git remote add origin https://github.com/ggml-org/llama.cpp.git &&
-                git fetch -q --depth 1 origin 918fe468dbaae80bcdaf975c1b368023f2578ead && git checkout -q --detach FETCH_HEAD) || return 1
+            # The system git: bashy's built-in git has no shallow fetch (fetch --depth: unknown flag).
+            mkdir -p "$src" && (cd "$src" && git --external=true init -q && git --external=true remote add origin https://github.com/ggml-org/llama.cpp.git &&
+                git --external=true fetch -q --depth 1 origin 918fe468dbaae80bcdaf975c1b368023f2578ead && git --external=true checkout -q --detach FETCH_HEAD) || return 1
         fi
     fi
     cmake -S "$src" -B "$src/build" -DGGML_CUDA=ON -DLLAMA_CURL=OFF -DCMAKE_BUILD_TYPE=Release &&
