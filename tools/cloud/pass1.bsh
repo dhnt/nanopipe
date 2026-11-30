@@ -19,8 +19,9 @@
 #   PASS1_SUBNET_ID, PASS1_SECURITY_GROUP_IDS  optional placement (default VPC otherwise)
 #   PASS1_HF_TOKEN_PARAM    optional SSM SecureString name holding a Hugging Face token; when set the
 #                           instance reads it and takes its code rows from The Stack v2
-#   PASS1_TEACHER_GGUF_URL  optional ready-made Q4 GGUF of the cleared teacher; otherwise the instance
-#                           converts the pinned R0 revision itself with the pinned llama.cpp
+#   PASS1_TEACHER_GGUF_URL  optional ready-made Q4 GGUF of the cleared teacher (https:// or s3://); otherwise
+#                           the instance converts the pinned R0 revision itself with the pinned llama.cpp and
+#                           keeps the result at PREFIX/models/, which later runs reuse (PASS1_TEACHER_CACHE=0: never)
 #   PASS1_OVERRIDES         optional profile overrides for the run, KEY=VALUE[,KEY=VALUE]
 # Tunables with defaults are listed in settings() below.
 set -u
@@ -31,6 +32,7 @@ kind_tag=nanopipe-run-kind
 teacher=qwen3-coder-30b-a3b-instruct
 teacher_repo=Qwen/Qwen3-Coder-30B-A3B-Instruct
 teacher_rev=b2cff646eb4bb1d68355c01b18ae02e7cf42d120
+teacher_gguf_name=$teacher-${teacher_rev:0:12}-q4_k_m.gguf
 
 say() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
 die() { printf 'pass1: %s\n' "$*" >&2; exit 2; }
@@ -179,6 +181,11 @@ prepare() {
     frozen_commit
     resolve_image
     resolve_price
+    teacher_cached=0
+    if [ -z "${PASS1_TEACHER_GGUF_URL:-}" ] && [ "${PASS1_TEACHER_CACHE:-1}" = 1 ] &&
+        awsx s3 ls "$s3_prefix/models/$teacher_gguf_name" > /dev/null 2>&1; then
+        PASS1_TEACHER_GGUF_URL=$s3_prefix/models/$teacher_gguf_name; teacher_cached=1
+    fi
     run_id=${PASS1_RUN_ID:-pass1-$(date -u +%Y%m%dT%H%M%SZ)-${commit:0:7}}
     run_url=$s3_prefix/runs/$run_id
     deadline=$(( $(date +%s) + run_limit_s ))
@@ -191,6 +198,7 @@ prepare() {
 print_plan() {
     local gguf="converted on the instance from the pinned revision"
     [ -z "${PASS1_TEACHER_GGUF_URL:-}" ] || gguf="ready-made GGUF from PASS1_TEACHER_GGUF_URL"
+    [ "${teacher_cached:-0}" != 1 ] || gguf="the GGUF an earlier run converted (private prefix, models/$teacher_gguf_name)"
     local code="cleared-repos (R0 permissive repositories, at most ${code_epochs:-4} passes)"
     [ -z "${PASS1_HF_TOKEN_PARAM:-}" ] || code="stack-v2 (Hugging Face token from the parameter store)"
     cat <<PLAN
@@ -435,13 +443,20 @@ setup_teacher() {  # llama.cpp at the pinned commit with CUDA; the build copy ke
         cmake --build "$src/build" -j "$(nproc)" --target llama-server llama-quantize || return 1
     if [ ! -f "$gguf" ]; then
         if [ -n "${PASS1_TEACHER_GGUF_URL:-}" ]; then
-            curl -fL --retry 3 -o "$gguf.part" "$PASS1_TEACHER_GGUF_URL" && mv "$gguf.part" "$gguf" || return 1
+            if [[ "$PASS1_TEACHER_GGUF_URL" == s3://* ]]; then
+                awsx s3 cp "$PASS1_TEACHER_GGUF_URL" "$gguf.part" --only-show-errors && mv "$gguf.part" "$gguf" || return 1
+            else
+                curl -fL --retry 3 -o "$gguf.part" "$PASS1_TEACHER_GGUF_URL" && mv "$gguf.part" "$gguf" || return 1
+            fi
         else
             "$repo_root/.venv/bin/hf" download "$teacher_repo" --revision "$teacher_rev" --local-dir "$models/hf" &&
                 uv venv "$work/convert-venv" && uv pip install --python "$work/convert-venv/bin/python" -r "$src/requirements/requirements-convert_hf_to_gguf.txt" &&
                 "$work/convert-venv/bin/python" "$src/convert_hf_to_gguf.py" "$models/hf" --outtype f16 --outfile "$models/f16.gguf" &&
                 rm -rf "$models/hf" &&
                 "$src/build/bin/llama-quantize" "$models/f16.gguf" "$gguf" Q4_K_M && rm -f "$models/f16.gguf" || return 1
+            # Keep it for later runs; a failed upload costs only the next run's conversion time.
+            awsx s3 cp "$gguf" "$s3_prefix/models/$teacher_gguf_name" --only-show-errors ||
+                echo "WARN could not keep the converted teacher at models/$teacher_gguf_name"
         fi
     fi
     "$src/build/bin/llama-server" -m "$gguf" --host 127.0.0.1 --port 8080 --alias "$teacher" -ngl 999 -c 8192 \

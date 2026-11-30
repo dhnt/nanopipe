@@ -103,6 +103,8 @@ elif (service, action) == ("s3", "cp"):
         shutil.copy(src, target)
 elif (service, action) == ("s3", "sync"):
     pass
+elif (service, action) == ("s3", "ls"):
+    sys.exit(0 if conf.get("gguf_cached") else 1)
 else:
     sys.stderr.write("fake aws: unexpected call: " + " ".join(args) + "\n")
     sys.exit(250)
@@ -164,8 +166,24 @@ def test_dry_run_proves_the_launch_and_spends_nothing(cloud):
     assert {t["ResourceType"] for t in tags} == {"instance", "volume"}
     assert all({"Key": "example-managed", "Value": "yes"} in t["Tags"] for t in tags)
     # Nothing that costs or changes anything: no budget, no upload, no sync, no terminate.
-    assert {c[0] for c in calls()} <= {"sts", "ssm", "ec2", "pricing"}
+    # The one S3 call is a read: is a converted teacher already kept in the private prefix?
+    assert [c[:2] for c in calls() if c[0] == "s3"] == [["s3", "ls"]]
+    assert {c[0] for c in calls()} <= {"sts", "ssm", "ec2", "pricing", "s3"}
+    assert "converted on the instance" in result.stdout
     assert {c[1] for c in calls() if c[0] == "ec2"} == {"describe-images", "run-instances"}
+
+
+def test_a_kept_teacher_is_reused(cloud):
+    run, calls, fake = cloud
+    result = run("--dry-run", conf={"gguf_cached": True})
+    assert result.returncode == 0, result.stderr
+    assert "the GGUF an earlier run converted" in result.stdout
+    result = run("--dry-run", conf={"gguf_cached": True}, PASS1_TEACHER_CACHE="0")
+    assert "converted on the instance" in result.stdout
+    result = run("run", "--go", conf={"gguf_cached": True, "statuses": [{"state": "done"}]})
+    assert result.returncode == 0, result.stderr
+    boot = (fake / "user-data.sh").read_text()
+    assert "export PASS1_TEACHER_GGUF_URL=s3://example-bucket/sprint/models/qwen3-coder-30b-a3b-instruct-b2cff646eb4b-q4_k_m.gguf" in boot
 
 
 def test_dry_run_reports_a_refused_launch_and_bad_settings(cloud):
