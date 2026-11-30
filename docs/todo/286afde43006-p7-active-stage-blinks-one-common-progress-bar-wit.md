@@ -3,12 +3,15 @@ id: 286afde43006
 kind: feature
 title: 'P7: active stage blinks; one common progress bar with overall % and stage %, real ETA'
 seq: 56
-status: todo
+status: done
 priority: p1
 created: 2026-11-30T20:49:50.510024Z
+assignee: claude-opus5.5
 sprint: 758
 sprint_id: dc94e64d-1887-5ef9-a67b-c72e2d85cdc1
 sprint_title: 'nanopipe: LLM-JEPA as a swappable SFT implementation'
+closed: 2026-11-30T21:40:03.513015Z
+closed_by: claude-opus5.5
 ---
 
 Owner shaping 2026-11-30, viewing the console: 'instead of the current swinging bar -- change it to: blinking outer circle on the active stage (circle with number) and a common bar with real eta, i.e percentage of overall progress and the percentage of the stage'.
