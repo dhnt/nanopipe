@@ -27,5 +27,16 @@ Run `nanopipe ui --profile tiny --port 8766`, then open the printed loopback URL
 | Show stage status (shown for copying) | `STAGES=... NANOPIPE_HOME=... nanopipe status --profile P --json --all` |
 | Evaluate a checkpoint (shown for copying) | `STAGES=... NANOPIPE_HOME=... nanopipe eval RUN_DIR --profile P --json` |
 | Start and stop UI | `nanopipe ui --profile P --port N`; `nanopipe ui --stop` |
+| Circle state colour, icon and text | `nanopipe status --profile P --json --all`: `stages[].state` (pending, running, paused, stopped, done, failed, skipped, refused) |
+| Running stage progress bar | `nanopipe status --profile P --json --all`: `stages[].progress.step`, `progress.total` |
+| Per-stage ETA on each circle | `nanopipe eta --profile P --json`: `stages[].likely_s`, `basis` (also `status --json --all`: `eta`) |
+| Header finish: likely and at latest | `nanopipe eta --profile P --json`: `likely`, `latest`, `unknown` |
+| State meaning | `nanopipe status STAGE --profile P --json`: `stages[].note` |
+| Algorithm note | `nanopipe status STAGE --profile P --json`: `stages[].algorithm`; `nanopipe stages --profile P --json --all`: `stages[].note` |
+| Step, loss, rate and stage ETA line | `nanopipe status STAGE --profile P --json`: `stages[].progress` (`step`, `total`, `loss`, `rate`, `eta_s`) and `eta.stages[]` |
+| Pause button (running stage) | `nanopipe pause NAME --profile P --json` |
+| Resume button (paused, stopped or failed stage) | `nanopipe resume NAME --profile P --json` |
+| Rerun from start button (a stage that is not resumable) | `nanopipe resume NAME --restart --profile P --json` |
+| Stop button (running stage) | `nanopipe stop NAME --profile P --json` |
 
-The page is read only. Copying a displayed command uses the browser's usual text selection. Evaluation is offered only for checkpoint stages. A skipped stage's run command selects that stage alone; prerequisite and `INIT_FROM` rules still apply.
+Pause, resume and stop post to the page's bridge, which runs exactly the CLI verb shown in each button's tooltip and shows its `message`; there is no UI-only action. Starting a stage, `stop --now`, `start --chain`, `resume --chain` and `logs` are CLI only. Apart from those three buttons the page is read only. Copying a displayed command uses the browser's usual text selection. Evaluation is offered only for checkpoint stages. A skipped stage's run command selects that stage alone; prerequisite and `INIT_FROM` rules still apply.

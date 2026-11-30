@@ -91,6 +91,28 @@ def serve(profile: str, port_text: str, root: str, home: str, selection: str, st
                 except Exception as exc:
                     self.respond(500,'application/json',json.dumps({'error':str(exc)}).encode()); return
             self.respond(404,'text/plain',b'Not found')
+        def do_POST(self):
+            # Pause, resume and stop run the same CLI verbs an agent runs; nothing is UI-only.
+            if self.path != '/api/control':
+                self.respond(404,'text/plain',b'Not found'); return
+            origin = self.headers.get('Origin')
+            if self.headers.get('Content-Type','').split(';')[0].strip() != 'application/json' or (
+                    origin and origin not in (f'http://127.0.0.1:{port_text}', f'http://localhost:{port_text}')):
+                self.respond(403,'application/json',json.dumps({'ok':False,'message':'refused: not this page'}).encode()); return
+            try:
+                body = json.loads(self.rfile.read(int(self.headers.get('Content-Length') or 0)) or b'{}')
+                action, stage = body.get('action'), body.get('stage')
+                if action not in ('pause','resume','stop') or not isinstance(stage,str) or not stage.replace('-','').isalnum():
+                    self.respond(400,'application/json',json.dumps({'ok':False,'message':'unknown action or stage'}).encode()); return
+                command = [bashy_path,'--bashsharp',str(Path(root)/'nanopipe'),action,stage,'--profile',profile,'--json']
+                if action == 'resume' and body.get('restart'): command.append('--restart')
+                result = subprocess.run(command, cwd=root, env=env, capture_output=True, text=True)
+                try: payload = json.loads(result.stdout)
+                except ValueError: payload = {'ok':False,'stage':stage,'state':None,'message':result.stderr.strip() or f'exit {result.returncode}'}
+                payload['exit'] = result.returncode
+                self.respond(200,'application/json',json.dumps(payload).encode())
+            except Exception as exc:
+                self.respond(500,'application/json',json.dumps({'ok':False,'message':str(exc)}).encode())
         def respond(self, code, mime, body):
             self.send_response(code)
             self.send_header('Content-Type',mime)
@@ -116,7 +138,7 @@ if [ "$mode" = state ]; then
     if [ -n "$init_from" ]; then export INIT_FROM=$init_from; else unset INIT_FROM; fi
     stage_json=$("$root/nanopipe" stages --profile "$profile" --json --all) || exit 2
     status_json=$("$root/nanopipe" status --profile "$profile" --json --all) || exit 2
-    STAGE_JSON=$stage_json STATUS_JSON=$status_json jq -cn '{stages:(env.STAGE_JSON|fromjson),status:(env.STATUS_JSON|fromjson)}'
+    STAGE_JSON=$stage_json STATUS_JSON=$status_json jq -cn '{stages:(env.STAGE_JSON|fromjson),status:(env.STATUS_JSON|fromjson|del(.eta)),eta:(env.STATUS_JSON|fromjson|.eta)}'
     exit $?
 fi
 profile=$1; port=$2; root=$3; home=$4
