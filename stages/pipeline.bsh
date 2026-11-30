@@ -32,10 +32,17 @@ pipeline_select() {
     fi
     # The evaluation side branch is runnable even when the chosen rung omits it.
     # Its stage entry point chooses NANOPIPE_EVAL_RUN or the pretrain run itself.
+    # The decide side branch (06b) is runnable the same way; it reads INIT_FROM
+    # or else the profile's sft run, never the rung's last checkpoint.
     pipeline_eval_implicit=0
+    pipeline_decide_implicit=0
     if [ "${command_name:-}" = run ] && [ "${pipeline_arg:-}" = eval ] && [[ " ${selected[*]} " != *" eval "* ]]; then
         selected+=(eval)
         pipeline_eval_implicit=1
+    fi
+    if [ "${command_name:-}" = run ] && [ "${pipeline_arg:-}" = decide ] && [[ " ${selected[*]} " != *" decide "* ]]; then
+        selected+=(decide)
+        pipeline_decide_implicit=1
     fi
     [ "${#selected[@]}" -gt 0 ] || { pipeline_error 'empty stage list'; return 2; }
     local previous_order=0 seen_data=0 seen_tokenizer=0 last_checkpoint="" name order kind consumes input impl key file row
@@ -64,7 +71,7 @@ pipeline_select() {
             input=data
         fi
         if [[ " $consumes " == *checkpoint* ]]; then
-            if [ -n "$last_checkpoint" ]; then input=$last_checkpoint
+            if [ -n "$last_checkpoint" ] && ! { [ "$name" = decide ] && [ "$pipeline_decide_implicit" = 1 ]; }; then input=$last_checkpoint
             elif [ "$name" = eval ]; then input=""
             elif [ -n "${INIT_FROM:-}" ]; then
                 # An external base model (hf:<repo>@<sha>) only for stages whose
@@ -74,6 +81,7 @@ pipeline_select() {
                     pipeline_error "$name: INIT_FROM=hf: is refused for stage $name; only decide accepts an external base model yet"; return 2
                 fi
                 input=$INIT_FROM
+            elif [ "$name" = decide ]; then input=sft
             else pipeline_error "$name: no earlier checkpoint and no INIT_FROM"; return 2
             fi
         fi
@@ -118,7 +126,8 @@ pipeline_display_rows() {
         for row in "${resolved[@]}"; do
             if [ "$(printf '%s' "$row" | jq -r .name)" = "$name" ]; then selected_row=$row; break; fi
         done
-        [ "$name" != eval ] || [ -n "$selected_row" ] || continue
+        # Side branches that read a checkpoint (eval, decide) are listed only when selected.
+        [ "$name" != eval ] && [ "$name" != decide ] || [ -n "$selected_row" ] || continue
         if [ -n "$selected_row" ]; then
             display+=("$(printf '%s' "$selected_row" | jq -c '. + {selected:true}')")
         else

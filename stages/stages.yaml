@@ -247,6 +247,26 @@
         "default": "00-eval.bsh"
       },
       "description": "Score a checkpoint on benchmark and held out suites."
+    },
+    {
+      "name": "decide",
+      "order": 15,
+      "number": "06b",
+      "kind": "side",
+      "consumes": [
+        "checkpoint"
+      ],
+      "produces": [
+        "decider",
+        "metrics"
+      ],
+      "file": "06b-decide.bsh",
+      "accepts_external_init": true,
+      "implementations": {
+        "default": "06b-decide.bsh",
+        "cosine": "06b-decide.bsh"
+      },
+      "description": "Train a calibrated typed-decision head on a checkpoint."
     }
   ]
 }

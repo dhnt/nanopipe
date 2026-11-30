@@ -21,6 +21,7 @@ its own metric.
 | 05 | long context | 2k → 8k → 16k curriculum |
 | 05a | trajectories | Teacher episodes in the sandbox → SFT set, preference pairs (side stage) |
 | 06 | SFT | Instruction, reasoning and tool-use trajectories from a local open-weight teacher |
+| 06b | decide | Calibrated typed decisions (choice, score, yes/no) in one forward pass: cosine head on a checkpoint (side stage) |
 | 07 | reward model | Bradley–Terry reward model trained on AI-feedback and verifier-ranked pairs |
 | 08 | DPO | Preference tuning on strong-vs-weak pairs |
 | 09 | RLVR | GRPO with DAPO-style fixes; rewards from tests and checkers |
@@ -71,6 +72,11 @@ interface is in [`docs/plan.md`](docs/plan.md#5a-interfaces-every-stage-shares-s
 
 `stages/05a-trajectories.bsh` is a side stage that writes teacher trajectories, preference pairs and a
 dataset card for stages 06 to 08; see [`data/trajectories/README.md`](data/trajectories/README.md).
+
+`stages/06b-decide.bsh` is a side stage, run on demand (`./nanopipe run decide --profile P`), that trains a
+calibrated typed-decision head on the profile's SFT run, or on `INIT_FROM` (a completed run, or a pinned
+permissive Hugging Face model `hf:<org>/<name>@<sha>`). It writes `decider/` and metrics (accuracy, Brier, ECE,
+flips under reversed options, latency) and feeds no later stage; see [`docs/plan-decide.md`](docs/plan-decide.md).
 
 Long GPU runs belong only on the approved GPU host after the host safety gate.
 
