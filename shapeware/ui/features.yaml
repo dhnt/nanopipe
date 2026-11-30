@@ -16,3 +16,10 @@
   intent: Map every page field and action to CLI JSON or a CLI command in docs/ui.md.
   acceptance:
     - UI-03 checks every mapped field and action.
+- id: live-control
+  effort: 3
+  status: verified
+  intent: Show each stage's state by colour, icon and text, a running stage's progress and ETA, the state's meaning and the algorithm, the run's likely and latest finish, and pause, resume and stop buttons that run the CLI verbs.
+  acceptance:
+    - UI-04 observes running, paused and stopped circles, the progress bar, ETA, notes, a resume control and the unknown finish.
+    - UI-05 checks the parity rows, the CLI keys and that the bridge runs the CLI verb.

@@ -29,3 +29,23 @@ $ ui-probe parity --json
 {"actions":6,"fields":13,"home":true,"selection":true,"stage_keys":true,"status_keys":true,"table":true}
 ```
 exit: 0
+
+## Live states, notes, ETA and controls (UI-04, UI-05)
+
+`ui-probe live` writes run records as the runner does (data running with a loop report at step 3 of 8, tokenizer paused, pretrain stopped), reads `stages --json --all` and `status --json --all` (which carries the chain `eta`), and renders the page with the selected stage pretrain. `ui-probe control-parity` reads `status pretrain --json`, `eta --json`, the parity table and the page bridge. Each circle shows its state by colour (`data-state`), icon and text; a running stage shows a progress bar and its ETA; the details panel shows the state's meaning and the algorithm note; the header shows the likely and latest finish, or that it is unknown; the pause, resume and stop buttons run the CLI verbs named in their tooltips.
+
+### UI-04
+The page shows running, paused and stopped stages by colour, icon and text, a progress bar and ETA on the running circle, the state note and algorithm of the selected stage, its resume control as the CLI verb, and an honest unknown finish when some stage has no estimate.
+```console
+$ ui-probe live --json
+{"algorithm":true,"basis":["measured","unknown","unknown"],"circles":["▶ running","⏸ paused","■ stopped"],"colours":["running","paused","stopped"],"controls":["nanopipe resume pretrain --profile tiny --json"],"eta":true,"finish":"finish unknown (no estimate for tokenizer, pretrain)","note":true,"progress":[3,8]}
+```
+exit: 0
+
+### UI-05
+Every new page field and action is in the parity table with its CLI path, the CLI JSON has the keys the page reads, and the page bridge runs the CLI verb itself.
+```console
+$ ui-probe control-parity --json
+{"actions":4,"bridge":true,"cli_verbs":true,"eta_keys":true,"fields":7,"status_keys":true,"table":true}
+```
+exit: 0

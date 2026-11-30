@@ -400,3 +400,96 @@ $ jq -c '[.event, .source, .stage, .error]' "$NANOPIPE_HOME/trace/tiny/05-longct
 ["fail","pipeline","longctx","longctx: missing input DONE: ...runs/tiny/04-midtrain/DONE"]
 ```
 exit: 0
+
+## Stage states and control (P-39 to P-48)
+
+- **State.** A stage is in exactly one of `pending`, `running`, `paused`, `stopped`, `done`, `failed`, `skipped`, `refused`. The open forms `status STAGE --json` and `status --all --json` carry, per stage, `stage`, `number`, `state`, a one-line `note` on what the state means, the implementation's `algorithm` note, `resumable`, the live `progress` (`step`, `total`, `loss`, `rate`, `eta_s`, `updated`, or null) and the last trace events in `trace_tail`, plus the chain `eta`. The plain `status --json` and `stages --json` keep their closed tables (P-02, P-26).
+- **Control file.** `nanopipe pause|stop STAGE` writes the word `pause` or `stop` to `trace/<profile>/<NN>-<stage>/control`; the stage's loop reads it at its next progress report. A resumable stage (pretrain) saves its resume point and exits 75 (`paused`); a stage without one treats pause as stop and exits 76 (`stopped`). The stage consumes the file.
+- **Verbs.** `start`, `pause`, `resume`, `stop` and `logs` take `--json` and answer `{"ok","stage","state","message"}`; exit codes are 0 ok, 2 usage, 3 not running, 4 not resumable (`resume --restart` reruns from the start), 5 already running. `start` and `resume` run detached.
+- **ETA.** `nanopipe eta --json` gives the likely and latest finish (ISO-8601 UTC, or null when a stage has no estimate), the remaining seconds and per stage `basis`: `done`, `measured` (the running loop's rate), `history` (earlier `end` wall times of the profile), `cap` (`estimate_s` in the registry) or `unknown`.
+
+### P-39
+`status STAGE --json` is the open form. The finished pretrain has state `done`, the meaning of that state, its algorithm note and no live progress, and the chain ETA rides along.
+```console
+$ nanopipe status pretrain --profile tiny --json
+{"profile":"tiny","home":"...","stages":[{"stage":"pretrain","number":"03","state":"done","note":"Finished; the run directory holds DONE.","algorithm":"Next-token cross-entropy; Muon on hidden matrices + AdamW on the rest; warmup-stable LR (the decay is midtrain).","resumable":true,"progress":null,"trace_tail":"...","...":"..."}],"eta":"..."}
+```
+exit: 0
+
+### P-40
+Every implementation in the open stage table names its algorithm, and only pretrain is resumable.
+```console
+$ nanopipe stages --profile tiny --json --all | jq -c '[[.stages[] | select(.resumable) | .name], ([.stages[] | select(.note | length > 20)] | length)]'
+[["pretrain"],13]
+```
+exit: 0
+
+### P-41
+Pause refuses a stage that is not running, with exit 3.
+```console
+$ nanopipe pause pretrain --profile tiny --json
+{"ok":false,"stage":"pretrain","state":"done","message":"pretrain is not running (state done)"}
+```
+exit: 3
+
+### P-42
+Keep P-18's uninterrupted checkpoint, clear the run's checkpoint and resume point so the next run starts from scratch like P-18 did, and pause that run (the same seed) through its control file: it saves its resume point after the first step and exits 75.
+```console
+$ sh -c 'cp "$NANOPIPE_HOME/runs/tiny/03-pretrain/ckpt/model_000000.pt" "$NANOPIPE_HOME/uninterrupted.pt" && rm -r "$NANOPIPE_HOME/runs/tiny/03-pretrain/.resume" "$NANOPIPE_HOME/runs/tiny/03-pretrain/ckpt" && echo pause > "$NANOPIPE_HOME/trace/tiny/03-pretrain/control" && nanopipe run pretrain --profile tiny --seed 7'
+...nanopipe: pretrain: paused (resume point saved)...
+```
+exit: 75
+
+### P-43
+The paused stage reports its state, its progress at step 1 of 8, that it can resume, and the `paused` trace event.
+```console
+$ nanopipe status pretrain --profile tiny --json | jq -c '.stages[0] | [.state, .progress.step, .progress.total, .resumable, .trace_tail[-1].event]'
+["paused",1,8,true,"paused"]
+```
+exit: 0
+
+### P-44
+`resume` continues the paused run detached (with its own seed) from the resume point, and it ends with the same checkpoint bytes as the uninterrupted run of P-18.
+```console
+$ sh -c 'nanopipe resume pretrain --profile tiny > /dev/null && until [ "$(nanopipe status pretrain --profile tiny --json | jq -r ".stages[0].state")" != running ]; do sleep 1; done; nanopipe status pretrain --profile tiny --json | jq -r ".stages[0].state" && cmp "$NANOPIPE_HOME/uninterrupted.pt" "$NANOPIPE_HOME/runs/tiny/03-pretrain/ckpt/model_000000.pt" && echo same'
+done
+same
+```
+exit: 0
+
+### P-45
+The trace keeps every transition of pretrain: the run of P-18, the paused run, the resumed run.
+```console
+$ jq -r 'select(.event != "progress" and .event != "fail") | .event' "$NANOPIPE_HOME/trace/tiny/03-pretrain/trace.jsonl"
+start
+end
+start
+paused
+start
+end
+```
+exit: 0
+
+### P-46
+A stage without a resume point treats pause as stop: midtrain exits 76 as `stopped`.
+```console
+$ sh -c 'echo pause > "$NANOPIPE_HOME/trace/tiny/04-midtrain/control" && nanopipe run midtrain --profile tiny'
+...nanopipe: midtrain: stopped (not resumable: resume reruns it from the start)...
+```
+exit: 76
+
+### P-47
+`resume` refuses a stage that is not resumable unless `--restart` asks for a rerun from the start: exit 4.
+```console
+$ nanopipe resume midtrain --profile tiny --json
+{"ok":false,"stage":"midtrain","state":"stopped","message":"midtrain is not resumable; `nanopipe resume midtrain --restart` reruns it from the start"}
+```
+exit: 4
+
+### P-48
+The run ETA labels each stage's estimate: done stages, midtrain from its earlier wall time (P-25), and an honest `unknown` for stages with no rate, history or cap, which leaves the likely finish null.
+```console
+$ nanopipe eta --profile tiny --json | jq -c '[.likely, [.stages[] | [.stage, .basis]][0:6]]'
+[null,[["data","done"],["tokenizer","done"],["pretrain","done"],["midtrain","history"],["longctx","unknown"],["trajectories","unknown"]]]
+```
+exit: 0

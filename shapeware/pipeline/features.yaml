@@ -104,3 +104,14 @@
     - P-36 shows pretrain's start and end events.
     - P-37 shows pretrain's last progress report at its final step.
     - P-38 shows a command-line refusal recorded as a fail event.
+- id: stage-control
+  effort: 5
+  status: verified
+  intent: Give every stage one inspectable state with a note and its algorithm, and let an agent pause, resume and stop a long run from the CLI, with a run ETA that labels its basis.
+  acceptance:
+    - P-39 shows the open status form with state, note, algorithm and the chain ETA.
+    - P-40 shows an algorithm note for every implementation and pretrain as the resumable stage.
+    - P-41 refuses to pause a stage that is not running (exit 3).
+    - P-42 to P-45 pause pretrain, resume it to the uninterrupted checkpoint bytes and keep each transition in the trace.
+    - P-46 and P-47 stop a stage without a resume point and refuse to resume it without --restart (exit 4).
+    - P-48 labels each stage's ETA basis and reports an unknown finish as null.

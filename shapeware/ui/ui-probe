@@ -25,7 +25,46 @@ with tempfile.TemporaryDirectory(prefix='nanopipe-ui-spec-') as temporary:
             target.parent.mkdir(parents=True, exist_ok=True)
             (home / 'runs/tiny' / f'{number}-{name}').mkdir(parents=True, exist_ok=True)
             target.write_text(json.dumps({'state':state,'started':'2026-01-01T00:00:00Z','started_epoch':1767225600,'finished':None,'wall_s':None}))
+    if mode == 'live':
+        # Records as the runner writes them: data running with a loop report, tokenizer paused, pretrain stopped.
+        import time
+        now = time.time()
+        for number, name, state in [('01','data','running'),('02','tokenizer','paused'),('03','pretrain','stopped')]:
+            target = home / 'ui-state/tiny' / f'{number}-{name}.json'
+            target.parent.mkdir(parents=True, exist_ok=True)
+            (home / 'runs/tiny' / f'{number}-{name}').mkdir(parents=True, exist_ok=True)
+            target.write_text(json.dumps({'state':state,'started':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(now-60)),'started_epoch':now-60,'finished':None,'wall_s':None}))
+        progress = home / 'trace/tiny/01-data/progress.json'
+        progress.parent.mkdir(parents=True, exist_ok=True)
+        progress.write_text(json.dumps({'time':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(now)),'stage':'data','step':3,'total':8,'loss':None,'steps_per_s':0.5,'eta_s':10.0}))
     status = cli('status')
+    if mode == 'live':
+        eta = status.pop('eta')
+        run = subprocess.run(['node', str(impl / 'tests/ui_dom.cjs')], input=json.dumps({'stages':stages,'status':status,'eta':eta}), text=True, capture_output=True, cwd=impl)
+        if run.returncode: raise RuntimeError(run.stderr)
+        dom = json.loads(run.stdout)
+        circles = {c['name']:c for c in dom['circles']}
+        result = {'circles':[circles[n]['text'] for n in ('data','tokenizer','pretrain')], 'colours':[r['state'] for r in dom['actual'][:3]],
+                  'progress':circles['data']['progress'], 'eta':circles['data']['eta'] != '', 'basis':[s['basis'] for s in eta['stages']],
+                  'note':any(n.startswith('■ stopped: Stopped') for n in dom['notes']), 'algorithm':any(n.startswith('Algorithm: ') for n in dom['notes']),
+                  'controls':[c['title'] for c in dom['controls']], 'finish':dom['summary'].rsplit(' · ', 1)[-1]}
+        print(json.dumps(result, sort_keys=True))
+        raise SystemExit(0)
+    if mode == 'control-parity':
+        docs = (impl / 'docs/ui.md').read_text()
+        fields = ['Circle state colour, icon and text','Running stage progress bar','Per-stage ETA on each circle','Header finish: likely and at latest','State meaning','Algorithm note','Step, loss, rate and stage ETA line']
+        actions = ['Pause button (running stage)','Resume button (paused, stopped or failed stage)','Rerun from start button (a stage that is not resumable)','Stop button (running stage)']
+        detail = subprocess.run(['nanopipe','status','pretrain','--profile','tiny','--json'], env=env, cwd=impl, capture_output=True, text=True)
+        eta = subprocess.run(['nanopipe','eta','--profile','tiny','--json'], env=env, cwd=impl, capture_output=True, text=True)
+        row, timing = json.loads(detail.stdout)['stages'][0], json.loads(eta.stdout)
+        bridge = (impl / 'stages/ui.bsh').read_text()
+        result = {'table':all(f'| {r} |' in docs for r in fields+actions), 'fields':len(fields), 'actions':len(actions),
+                  'status_keys':{'state','note','algorithm','resumable','progress','trace_tail'} <= row.keys(),
+                  'eta_keys':{'likely','latest','remaining_s','stages','unknown'} <= timing.keys(),
+                  'cli_verbs':all(f'`nanopipe {v} NAME' in docs for v in ('pause','resume','stop')),
+                  'bridge':"str(Path(root)/'nanopipe'),action,stage,'--profile',profile,'--json'" in bridge}
+        print(json.dumps(result, sort_keys=True))
+        raise SystemExit(0)
     if mode == 'inventory':
         data = json.dumps({'stages':stages,'status':status})
         run = subprocess.run(['node', str(impl / 'tests/ui_dom.cjs')], input=data, text=True, capture_output=True, cwd=impl)

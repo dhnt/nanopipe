@@ -471,7 +471,10 @@ def resume(root: Path, profile: str, name: str | None, chain: bool, selected: li
     if not resumable(name) and not restart:
         raise Refusal("not_resumable", f"{name} is not resumable; `nanopipe resume {name} --restart` reruns it "
                       "from the start", name, current)
-    result = start(root, profile, name, False, selected)
+    # The resume point is tied to the run's seed: reuse the one the interrupted run started with.
+    begun = _last(_events(name, profile), "start")
+    seed = str(begun["seed"]) if begun and begun.get("seed") is not None and resumable(name) else ""
+    result = start(root, profile, name, False, selected, seed)
     how = "continues from its resume point" if resumable(name) else "reruns from the start (not resumable)"
     result["message"] = f"{name} {how} (pid {result['pid']})"
     return result
