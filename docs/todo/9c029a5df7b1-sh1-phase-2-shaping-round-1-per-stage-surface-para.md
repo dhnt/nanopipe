@@ -3,14 +3,17 @@ id: 9c029a5df7b1
 kind: task
 title: 'SH1: Phase 2: shaping round 1 per stage surface (parallel), then pass-1 run and report'
 seq: 18
-status: todo
+status: done
 priority: p1
 labels:
     - nanopipe
 created: 2026-11-29T04:21:48.016598Z
+assignee: claude-opus5.5
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
 sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
+closed: 2026-11-30T07:12:24.642549Z
+closed_by: claude-opus5.5
 ---
 
 Phase 2. Depends on: L1.

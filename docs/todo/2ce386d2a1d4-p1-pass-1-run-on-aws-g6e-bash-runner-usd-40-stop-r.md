@@ -3,16 +3,18 @@ id: 2ce386d2a1d4
 kind: task
 title: 'P1: Pass-1 run on AWS g6e (Bash# runner, USD 40 stop) + report'
 seq: 29
-status: todo
+status: done
 priority: p1
 labels:
     - nanopipe
     - cloud
 created: 2026-11-29T17:31:31.865133Z
-assignee: claude-fable5.2
+assignee: claude-opus5.5
 sprint: 750
 sprint_id: f4ffc26c-98a7-5e48-b7dc-5f8e06198782
 sprint_title: 'nanopipe: small frontier-shaped LLM pipeline in Bash#'
+closed: 2026-11-30T07:12:23.109459Z
+closed_by: claude-opus5.5
 ---
 
 Owner decision (2026-11-29): run pass 1 on AWS. Budget: the standing cap of USD 50, stopping at USD 40; one paid run. Depends on: SH1a, SH1c, UI1 and SH1e accepted, and the GPU-host smoke re-run passing on the final code.
