@@ -92,6 +92,16 @@ environment). `--dry-run` proves the launch request and prints the plan and the 
 spending; `run --go` is the paid run and needs the conductor's go. `./nanopipe source --profile pass1` fetches
 the cleared code repositories the profile names in `DATA_CODE_REPOS`.
 
+A running cloud run is inspected and steered through its private prefix alone, with no SSH:
+`pass1.bsh status RUN_ID [--json]` prints the state, stage, progress (step/total, loss, stage ETA), spend,
+the spend projected at the likely and latest finish, and the run ETA (`nanopipe eta` on the instance, the latest
+finish capped at the run deadline); `pass1.bsh logs RUN_ID STAGE [--trace]` prints the synced stage log or
+trace. `pass1.bsh pause|resume|stop RUN_ID [--stage S]` writes `runs/RUN_ID/control.json`, which the
+instance heartbeat applies within `PASS1_BEAT_S` through `nanopipe pause|resume|stop` and records in `run.log`
+and `status.json` (`.controls`). A paused run keeps its instance and still counts against the spend stop and the
+wall cap (the launcher's POLL line shows `run=paused` and appends `eta=<likely> latest=<latest>`); `stop` ends the
+chain gracefully, syncs and terminates; `terminate` stays the hard stop.
+
 ## Licence
 
 MIT. See [`NOTICE`](NOTICE) and `THIRD_PARTY.md` for source licences.

@@ -86,7 +86,12 @@ elif (service, action) == ("s3", "cp"):
     store = home / "s3"
     if dst == "-":
         statuses = conf.get("statuses")
-        if statuses is not None:
+        kept = store / src.removeprefix("s3://")
+        if not (src.endswith("/status.json") and statuses is not None):   # any other key: the fake store
+            if not kept.is_file():
+                sys.exit(1)
+            sys.stdout.write(kept.read_text())
+        elif statuses is not None:
             index = min(state["status_reads"], len(statuses) - 1)
             state["status_reads"] += 1
             save()
@@ -115,6 +120,17 @@ elif (service, action) == ("s3", "sync"):
                 target = Path(dst) / rel
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(path, target)
+elif (service, action) == ("s3", "rm"):
+    (home / "s3" / args[2].removeprefix("s3://")).unlink(missing_ok=True)
+elif (service, action) == ("s3", "ls") and "--recursive" in args:
+    root = home / "s3"
+    under = root / args[2].removeprefix("s3://")
+    rows = sorted(p for p in under.rglob("*") if p.is_file()) if under.is_dir() else []
+    if not rows:
+        sys.exit(1)
+    for path in rows:   # date time size key (the key relative to the bucket)
+        rel = path.relative_to(root).as_posix().split("/", 1)[1]
+        print(f"2026-11-30 12:00:00 {{path.stat().st_size:>10}} {{rel}}")
 elif (service, action) == ("s3", "ls"):
     sys.exit(0 if conf.get("gguf_cached") else 1)
 else:
@@ -135,13 +151,16 @@ def cloud(tmp_path):
     tool.write_text(FAKE_AWS.format(python=sys.executable))
     tool.chmod(0o755)
 
-    def run(*args, conf=None, **env):
+    def run(*args, conf=None, background=False, **env):
         (fake / "conf.json").write_text(json.dumps(dict({"price": "1.861"}, **(conf or {}))))
         full = {k: v for k, v in os.environ.items() if not k.startswith("PASS1_")}
         full.update(SITE, FAKE_AWS_DIR=str(fake), PATH=f"{fake / 'bin'}{os.pathsep}{os.environ['PATH']}",
                     BASHY_HINTS="off", PASS1_POLL_S="0", PASS1_TERMINATE_WAIT_S="0", PASS1_TERMINATE_TRIES="2",
                     PASS1_OUT=str(tmp_path / "out"))
         full.update(env)
+        if background:
+            return subprocess.Popen([str(RUNNER), *args], cwd=ROOT, env=full, stdout=subprocess.PIPE,
+                                    stderr=subprocess.PIPE, text=True)
         return subprocess.run([str(RUNNER), *args], cwd=ROOT, env=full, capture_output=True, text=True, timeout=120)
 
     def calls():
@@ -316,20 +335,48 @@ def test_manual_terminate(cloud):
 # ------------------------------------------------------------------ the chain on the instance
 
 FAKE_NANOPIPE = r'''#!/bin/sh
-# Stands in for ./nanopipe on the instance: three stages, behaviour chosen by FAKE_STAGE_<name>.
+# Stands in for ./nanopipe on the instance: three stages, behaviour chosen by FAKE_STAGE_<name>, and the P3
+# control verbs (pause/resume/stop/status/eta) over a state file and the control file of the P3 interface.
 command=$1; shift
+argv="$*"
+stage=${1:-}
+case "$stage" in data) number=01 ;; pretrain) number=03 ;; sft) number=06 ;; *) number=00 ;; esac
+dir=$NANOPIPE_HOME/runs/pass1/$number-$stage
+trace=$NANOPIPE_HOME/trace/pass1/$number-$stage
+finish() { mkdir -p "$dir" "$trace"; echo '{"device":"cuda","metrics":{}}' > "$dir/metrics.json"; echo ok > "$dir/DONE"; echo done > "$trace/state"; }
+answer() { echo "$command $argv" >> "$NANOPIPE_HOME/verbs"; echo '{"ok":true,"stage":"'"$stage"'","state":"'"$1"'","message":"'"$2"'"}'; }
 case "$command" in
     stages) echo '{"stages":[{"number":"01","name":"data"},{"number":"03","name":"pretrain"},{"number":"06","name":"sft"}]}' ;;
+    eta) [ -z "${FAKE_ETA:-}" ] || echo "$FAKE_ETA" ;;
+    status) echo '{"stages":[{"stage":"'"$stage"'","state":"'"$(cat "$trace/state" 2>/dev/null || echo pending)"'"}]}' ;;
+    pause|stop|resume) echo "$command $argv" >> "$NANOPIPE_HOME/verbs.all" ;;
+esac
+case "$command" in
+    pause) [ "$(cat "$trace/state" 2>/dev/null)" = running ] || exit 3
+        echo pause > "$trace/control"; answer pausing "pausing $stage" ;;
+    stop) [ "$(cat "$trace/state" 2>/dev/null)" = running ] || exit 3
+        echo stop > "$trace/control"; answer stopping "stopping $stage" ;;
+    resume) [ "$(cat "$trace/state" 2>/dev/null)" = paused ] || exit 4
+        rm -f "$trace/control"; echo running > "$trace/state"
+        ( sleep "${FAKE_RESUMED_S:-1}"; finish ) > /dev/null 2>&1 < /dev/null &
+        answer running "resumed $stage from its resume point" ;;
     run)
-        stage=$1
-        case "$stage" in data) number=01 ;; pretrain) number=03 ;; sft) number=06 ;; esac
         eval "mode=\${FAKE_STAGE_$stage:-ok}"
-        dir=$NANOPIPE_HOME/runs/pass1/$number-$stage
         mkdir -p "$dir"
         echo "$stage PRETRAIN_STEPS=${PRETRAIN_STEPS:-unset}" >> "$NANOPIPE_HOME/ran"
         case "$mode" in
             fail) echo "nanopipe: boom" >&2; exit 2 ;;
-            slow) sleep 20 ;;
+            slow) sleep "${FAKE_SLOW_S:-20}"; finish ;;
+            pausable) mkdir -p "$trace"; rm -f "$trace/control"; echo running > "$trace/state"
+                i=0
+                while [ "$i" -lt 120 ]; do
+                    case "$(cat "$trace/control" 2>/dev/null)" in
+                        pause) echo paused > "$trace/state"; exit 75 ;;
+                        stop) echo stopped > "$trace/state"; exit 76 ;;
+                    esac
+                    sleep 0.25; i=$((i + 1))
+                done
+                finish ;;
             progress) trace=$NANOPIPE_HOME/trace/pass1/$number-$stage; mkdir -p "$trace"
                 echo '{"stage":"'"$stage"'","step":41200,"total":91553,"loss":3.12,"eta_s":16812,"steps_per_s":2.5,"time":"t"}' > "$trace/progress.json"
                 echo "nanopipe: $stage step 41200/91553" >&2
@@ -361,6 +408,13 @@ def instance(tmp_path, cloud):
         status = json.loads((fake / "s3/example-bucket/sprint/runs/pass1-test/status.json").read_text())
         return result, status
 
+    def start(deadline_in=600, **env):
+        """The same in the background, for tests that steer it while it runs."""
+        return run("instance", PASS1_REPO_DIR=str(repo), PASS1_WORK=str(work), PASS1_SETUP="0",
+                   PASS1_RUN_ID="pass1-test", PASS1_DEADLINE=str(int(time.time()) + deadline_in),
+                   PASS1_RATE="1.891", PASS1_BEAT_S="1", background=True, **env)
+
+    chain.start = start
     return chain, calls, work
 
 
@@ -587,3 +641,313 @@ def test_ab_job_records_a_failed_arm_and_goes_on(cloud, tmp_path):
     assert [(r["arm"], r["step"], r["rc"] != 0) for r in rows] == [("j3-jepa-l2", "sft", True), ("d3-sft", "decide", False)]
     assert json.loads((work / "job/summary.json").read_text())["failed"] == ["j3-jepa-l2 sft: failed: exit 2"]
     assert (work / "job/evals/d3-sft.json").is_file() and not (work / "job/evals/j3-jepa-l2.json").exists()
+
+
+# ------------------------------------------------------------------ P4: inspect and steer a run (no SSH)
+
+RUN_PREFIX = "s3/example-bucket/sprint/runs/pass1-test"
+
+
+def put(fake: Path, rel: str, value) -> Path:
+    path = fake / RUN_PREFIX / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(value if isinstance(value, str) else json.dumps(value))
+    return path
+
+
+def test_help_documents_the_inspect_and_control_verbs(cloud):
+    run, calls, _ = cloud
+    out = run("--help").stdout
+    for verb in ("status RUN_ID [--json]", "logs RUN_ID STAGE [--trace]", "pause|resume|stop RUN_ID [--stage S]",
+                 "control.json", "exits 75", "(exit 76)", "eta=<likely> latest=<latest>", "terminate every instance"):
+        assert verb in out, verb
+    assert calls() == []
+
+
+def test_control_verbs_write_the_control_key(cloud):
+    run, calls, fake = cloud
+    put(fake, "status.json", {"run_id": "pass1-test", "state": "running", "stage": "pretrain"})
+    result = run("pause", "pass1-test", "--stage", "pretrain", PASS1_BY="agent-a")
+    assert result.returncode == 0, result.stderr
+    assert "CONTROL pause pretrain requested for run pass1-test" in result.stdout
+    control = json.loads((fake / RUN_PREFIX / "control.json").read_text())
+    assert control["action"] == "pause" and control["stage"] == "pretrain" and control["by"] == "agent-a"
+    datetime.strptime(control["at"], "%Y-%m-%dT%H:%M:%SZ")
+    assert run("stop", "pass1-test").returncode == 0     # replaces the earlier request; no stage = the running one
+    assert json.loads((fake / RUN_PREFIX / "control.json").read_text()).keys() == {"action", "at", "by"}
+    assert run("resume", "pass1-test", "--stage=pretrain").returncode == 0
+    assert json.loads((fake / RUN_PREFIX / "control.json").read_text())["action"] == "resume"
+    # Usage errors exit 2 before any AWS call; no run or an ended run exit 3.
+    before = len(calls())
+    for args, reason in [(("pause",), "missing RUN_ID"), (("stop", "../x"), "not a run id"),
+                         (("pause", "pass1-test", "--stage", "Bad Stage"), "not a stage name"),
+                         (("resume", "pass1-test", "--force"), "unknown option"), (("pause", "a", "b"), "one RUN_ID"),
+                         (("status", "pass1-test", "--yaml"), "unknown option"), (("logs", "pass1-test"), "usage")]:
+        refused = run(*args)
+        assert refused.returncode == 2 and reason in refused.stderr, (args, refused.stderr)
+    assert len(calls()) == before
+    missing = run("stop", "pass1-other")
+    assert missing.returncode == 3 and "no status for run pass1-other" in missing.stderr
+    put(fake, "status.json", {"run_id": "pass1-test", "state": "done", "stage": "release"})
+    (fake / RUN_PREFIX / "control.json").unlink()
+    ended = run("pause", "pass1-test")
+    assert ended.returncode == 3 and "has ended (state done)" in ended.stderr
+    assert not (fake / RUN_PREFIX / "control.json").exists()
+    assert {c[0] for c in calls()} == {"s3"} and not named(calls(), "ec2", "terminate-instances")
+
+
+def test_status_prints_state_progress_spend_and_eta(cloud):
+    run, calls, fake = cloud
+    status = {"run_id": "pass1-test", "state": "paused", "stage": "pretrain", "reason": "", "updated": time.time() - 30,
+              "progress": {"stage": "pretrain", "step": 41200, "total": 91553, "loss": 3.1234, "eta_s": 16812.4},
+              "spend": {"rate_usd_h": 1.891, "elapsed_s": 7200, "spent_usd": 3.78,
+                        "projected_usd": {"likely": 12.61, "latest": 22.69}, "stop_usd": 40},
+              "eta": {"likely": "2026-11-30T21:05:00Z", "latest": "2026-12-01T03:00:00Z", "deadline": "2026-12-01T03:00:00Z",
+                      "basis": "nanopipe eta", "beyond_deadline": False},
+              "controls": [{"at": "2026-11-30T12:00:00Z", "action": "pause", "stage": "pretrain", "by": "agent-a", "rc": 0,
+                            "note": "pausing pretrain"}]}
+    put(fake, "status.json", status)
+    result = run("status", "pass1-test")
+    assert result.returncode == 0, result.stderr
+    out = result.stdout
+    assert "state=paused  stage=pretrain" in out
+    assert "progress  step=41200/91553 loss=3.123 eta=4h40m" in out
+    assert "spend     USD 3.78 after 7200s at USD 1.891/h; projected USD 12.61 at the likely finish, USD 22.69 at the latest (stop USD 40)" in out
+    assert "eta       likely 2026-11-30T21:05:00Z  latest 2026-12-01T03:00:00Z" in out and "BEYOND" not in out
+    assert "control   last: pause pretrain at 2026-11-30T12:00:00Z by agent-a: rc=0 pausing pretrain" in out
+    as_json = run("status", "pass1-test", "--json")
+    assert as_json.returncode == 0 and json.loads(as_json.stdout)["eta"] == status["eta"]
+    put(fake, "status.json", {"run_id": "pass1-test", "state": "setup", "stage": "boot"})   # an older or early status
+    early = run("status", "pass1-test").stdout
+    assert "progress  -" in early and "spend     -" in early and "eta       -" in early
+    missing = run("status", "pass1-other")
+    assert missing.returncode == 3 and "no status" in missing.stderr
+
+
+def test_logs_reads_the_synced_log_and_trace(cloud):
+    run, calls, fake = cloud
+    put(fake, "logs/pretrain.out", "out line\n")
+    put(fake, "logs/pretrain.err", "nanopipe: pretrain step 41200/91553\n")
+    put(fake, "logs/run.log", "STAGE pretrain start\n")
+    put(fake, "home/trace/pass1/03-pretrain/trace.jsonl", '{"event":"start"}\n')
+    put(fake, "home/trace/pass1/03-pretrain/progress.json", "{}")
+    put(fake, "home/trace/pass1/13-pretrain-x/trace.jsonl", '{"event":"other"}\n')
+    logs = run("logs", "pass1-test", "pretrain")
+    assert logs.returncode == 0, logs.stderr
+    assert "== logs/pretrain.out ==\nout line" in logs.stdout and "step 41200/91553" in logs.stdout
+    assert "STAGE pretrain start" in run("logs", "pass1-test", "run").stdout
+    trace = run("logs", "pass1-test", "pretrain", "--trace")
+    assert trace.returncode == 0, trace.stderr
+    assert trace.stdout == '== home/trace/pass1/03-pretrain/trace.jsonl ==\n{"event":"start"}\n'
+    assert run("logs", "pass1-test", "sft").returncode == 3
+    assert run("logs", "pass1-test", "sft", "--trace").returncode == 3
+
+
+def test_poll_shows_a_paused_run_and_the_run_eta(cloud):
+    run, calls, fake = cloud
+    eta = {"likely": "2026-11-30T21:05:00Z", "latest": "2026-12-01T03:00:00Z"}
+    statuses = [{"state": "paused", "stage": "pretrain", "eta": eta}, {"state": "done", "stage": "release"}]
+    result = run("run", "--go", conf={"statuses": statuses})
+    assert result.returncode == 0, result.stdout + result.stderr
+    poll = [line for line in result.stdout.splitlines() if "POLL " in line]
+    assert "run=paused stage=pretrain" in poll[0]
+    assert poll[0].endswith("eta=2026-11-30T21:05:00Z latest=2026-12-01T03:00:00Z")
+    assert "latest=" not in poll[1]
+
+
+@pytest.mark.parametrize("conf,env,code,reason", [
+    ({"statuses": [{"state": "paused", "stage": "pretrain"}], "age_s": 75960}, {"PASS1_WALL_CAP_S": "90000"}, 4,
+     "projected spend USD 40.06 >= USD 40"),
+    ({"statuses": [{"state": "paused", "stage": "pretrain"}], "age_s": 43260}, {}, 5, "wall cap 43200s"),
+    ({"statuses": [{"state": "stopped", "stage": "pretrain", "reason": "pretrain: stopped: by control"}]}, {}, 5,
+     "stopped on the instance: pretrain: stopped: by control"),
+])
+def test_a_paused_run_still_counts_against_the_stops(cloud, conf, env, code, reason):
+    run, calls, _ = cloud
+    result = run("run", "--go", conf=conf, **env)
+    assert result.returncode == code, result.stdout + result.stderr
+    assert f"STOP {reason}" in result.stdout and "TERMINATED i-0fake" in result.stdout
+
+
+def wait_for(check, timeout=60.0, what="condition"):
+    end = time.time() + timeout
+    while time.time() < end:
+        value = check()
+        if value:
+            return value
+        time.sleep(0.2)
+    raise AssertionError(f"timed out waiting for {what}")
+
+
+def remote_status(fake: Path) -> dict:
+    try:
+        return json.loads((fake / RUN_PREFIX / "status.json").read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def stage_state(work: Path, stage="03-pretrain") -> str:
+    path = work / f"home/trace/pass1/{stage}/state"
+    return path.read_text().strip() if path.exists() else ""
+
+
+@pytest.fixture
+def steered(instance, tmp_path):
+    chain, calls, work = instance
+    return chain, calls, work, tmp_path / "fake"
+
+
+def finished(proc, timeout=90):
+    out, err = proc.communicate(timeout=timeout)
+    return proc.returncode, out + err
+
+
+def test_heartbeat_pauses_and_resumes_the_chain(steered):
+    chain, calls, work, fake = steered
+    proc = chain.start(FAKE_STAGE_pretrain="pausable", PASS1_EVAL_AFTER="none")
+    try:
+        wait_for(lambda: stage_state(work) == "running", what="pretrain running")
+        put(fake, "control.json", {"action": "pause", "at": "2026-11-30T12:00:00Z", "by": "agent-a"})
+        paused = wait_for(lambda: (s := remote_status(fake)).get("state") == "paused" and s, what="status paused")
+        assert paused["stage"] == "pretrain" and not (fake / RUN_PREFIX / "control.json").exists()
+        assert paused["controls"][0] | {"at": None} == {"at": None, "action": "pause", "stage": "pretrain", "by": "agent-a",
+                                                     "requested_at": "2026-11-30T12:00:00Z", "rc": 0, "note": "pausing pretrain"}
+        time.sleep(2)                                   # it waits: nothing advances while paused
+        assert remote_status(fake)["state"] == "paused" and "sft" not in (work / "home/ran").read_text()
+        put(fake, "control.json", {"action": "resume", "at": "2026-11-30T12:05:00Z", "by": "agent-a"})
+        code, output = finished(proc)
+    finally:
+        proc.kill()
+    assert code == 0, output
+    status = remote_status(fake)
+    assert status["state"] == "done"
+    assert [(r["name"], r["rc"], r["result"]) for r in status["stages"]] == [("data", 0, "ok"), ("pretrain", 0, "ok"), ("sft", 0, "ok")]
+    assert [(c["action"], c["rc"]) for c in status["controls"]] == [("pause", 0), ("resume", 0)]
+    log = (work / "logs/run.log").read_text()
+    assert "CONTROL pause pretrain rc=0 by agent-a" in log and "CONTROL resume pretrain rc=0" in log
+    assert "STAGE pretrain paused" in log and "STAGE pretrain resumed" in log
+    assert (work / "home/verbs").read_text().split("\n")[:2] == ["pause pretrain --json --profile pass1",
+                                                                "resume pretrain --json --profile pass1"]
+
+
+def test_stop_ends_the_chain_gracefully(steered):
+    chain, calls, work, fake = steered
+    proc = chain.start(FAKE_STAGE_pretrain="pausable")
+    try:
+        wait_for(lambda: stage_state(work) == "running", what="pretrain running")
+        put(fake, "control.json", {"action": "stop", "stage": "pretrain", "at": "2026-11-30T12:00:00Z", "by": "agent-b"})
+        code, output = finished(proc)
+    finally:
+        proc.kill()
+    assert code == 3, output
+    status = remote_status(fake)
+    assert (status["state"], status["reason"]) == ("stopped", "pretrain: stopped: by control")
+    assert [(r["name"], r["rc"]) for r in status["stages"]] == [("data", 0), ("pretrain", 76)]
+    assert "sft" not in (work / "home/ran").read_text()
+    assert status["controls"][0]["action"] == "stop" and status["controls"][0]["rc"] == 0
+    syncs = [c for c in calls() if c[:2] == ["s3", "sync"]]
+    assert [c for c in syncs if c[3].endswith("/runs/pass1-test/home")]          # the artifacts synced at the end
+
+
+def test_stop_while_paused_and_the_deadline_while_paused(steered):
+    chain, calls, work, fake = steered
+    proc = chain.start(FAKE_STAGE_pretrain="pausable")
+    try:
+        wait_for(lambda: stage_state(work) == "running", what="pretrain running")
+        put(fake, "control.json", {"action": "pause"})
+        wait_for(lambda: remote_status(fake).get("state") == "paused", what="status paused")
+        put(fake, "control.json", {"action": "stop"})
+        code, output = finished(proc)
+    finally:
+        proc.kill()
+    assert code == 3, output
+    status = remote_status(fake)
+    assert (status["state"], status["reason"]) == ("stopped", "pretrain: stopped: by control")
+    # The stage was not running, so nanopipe stop said so; the chain still ends at once.
+    assert status["controls"][1]["action"] == "stop" and "next step boundary" in status["controls"][1]["note"]
+    # Paused with no resume: the run deadline (wall cap or spend stop) still ends it.
+    proc = chain.start(deadline_in=8, FAKE_STAGE_pretrain="pausable")
+    try:
+        wait_for(lambda: stage_state(work) == "running", what="pretrain running")
+        put(fake, "control.json", {"action": "pause"})
+        code, output = finished(proc)
+    finally:
+        proc.kill()
+    assert code == 3, output
+    status = remote_status(fake)
+    assert status["state"] == "stopped" and status["reason"] == "pretrain: stopped: run deadline (wall cap or spend stop)"
+    assert "stop pretrain --now --json --profile pass1" in (work / "home/verbs.all").read_text()
+
+
+def test_a_refused_control_is_recorded_and_the_run_goes_on(steered):
+    chain, calls, work, fake = steered
+    proc = chain.start(FAKE_STAGE_pretrain="slow", FAKE_SLOW_S="4", PASS1_EVAL_AFTER="none")
+    try:
+        wait_for(lambda: "pretrain" in ((work / "home/ran").read_text() if (work / "home/ran").exists() else ""), what="pretrain")
+        put(fake, "control.json", {"action": "explode"})
+        wait_for(lambda: remote_status(fake).get("controls"), what="the control recorded")
+        put(fake, "control.json", {"action": "resume"})               # pretrain is running, not paused
+        code, output = finished(proc)
+    finally:
+        proc.kill()
+    assert code == 0, output
+    controls = remote_status(fake)["controls"]
+    assert (controls[0]["rc"], controls[0]["note"]) == (2, "refused: unknown action 'explode'")
+    assert controls[1]["action"] == "resume" and controls[1]["rc"] == 4
+
+
+def test_status_carries_the_run_eta_capped_at_the_deadline(steered):
+    chain, calls, work, fake = steered
+    started = int(time.time()) - 3600
+    within = json.dumps({"likely": "2099-01-01T00:00:00Z", "remaining_s": {"likely": 100, "latest": 200},
+                         "stages": [{"stage": "pretrain", "likely_s": 100, "latest_s": 200, "basis": "measured"}]})
+    proc = chain.start(FAKE_STAGE_pretrain="slow", FAKE_SLOW_S="4", FAKE_ETA=within, PASS1_STARTED=str(started))
+    try:
+        status = wait_for(lambda: (s := remote_status(fake)).get("eta", {}).get("basis") == "nanopipe eta" and s, what="eta")
+    finally:
+        proc.kill()
+    eta, spend = status["eta"], status["spend"]
+    likely = datetime.strptime(eta["likely"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()
+    assert abs(likely - (status["updated"] + 100)) <= 2 and eta["remaining_s"]["latest"] in range(198, 201)
+    assert eta["beyond_deadline"] is False and eta["stages"][0]["basis"] == "measured"
+    assert spend["rate_usd_h"] == 1.891 and spend["stop_usd"] == 40 and 3599 <= spend["elapsed_s"] <= 3700
+    assert abs(spend["spent_usd"] - 1.891 * spend["elapsed_s"] / 3600) <= 0.01
+    assert abs(spend["projected_usd"]["likely"] - 1.891 * (spend["elapsed_s"] + 100) / 3600) <= 0.01
+    # A chain ETA past the run deadline: both finishes are capped at it and flagged.
+    beyond = json.dumps({"likely": "2099-01-01T00:00:00Z", "latest": "2099-01-02T00:00:00.123+00:00"})
+    (fake / RUN_PREFIX / "status.json").unlink()
+    proc = chain.start(deadline_in=600, FAKE_STAGE_pretrain="slow", FAKE_SLOW_S="4", FAKE_ETA=beyond)
+    try:
+        status = wait_for(lambda: (s := remote_status(fake)).get("eta", {}).get("basis") == "nanopipe eta" and s, what="eta")
+    finally:
+        proc.kill()
+    eta = status["eta"]
+    assert eta["beyond_deadline"] is True and eta["latest"] == eta["deadline"] == eta["likely"]
+    assert 590 <= eta["remaining_s"]["latest"] <= 600
+
+
+JOB_STEERED = r'''# a test job: reports its own ETA, then runs until stopped
+eta 120 600
+sleep 60
+'''
+
+
+def test_a_job_reports_its_own_eta_and_can_be_stopped(follow_up, tmp_path):
+    chain, calls, work = follow_up
+    fake = tmp_path / "fake"
+    (tmp_path / "repo/jobs/steered.bsh").write_text(JOB_STEERED)
+    proc = chain.start(PASS1_RESTORE_FROM=SOURCE_RUN, PASS1_JOB="jobs/steered.bsh")
+    try:
+        status = wait_for(lambda: (s := remote_status(fake)).get("eta", {}).get("basis") == "job" and s, what="job eta")
+        assert status["eta"]["remaining_s"]["likely"] in range(110, 121) and status["eta"]["remaining_s"]["latest"] in range(590, 601)
+        put(fake, "control.json", {"action": "pause"})
+        wait_for(lambda: remote_status(fake).get("controls"), what="pause refused")
+        put(fake, "control.json", {"action": "stop"})
+        code, output = finished(proc, timeout=60)
+    finally:
+        proc.kill()
+    assert code == 3, output
+    status = remote_status(fake)
+    assert (status["state"], status["reason"]) == ("stopped", "job: stopped: by control")
+    assert [(c["action"], c["rc"]) for c in status["controls"]] == [("pause", 2), ("stop", 0)]
+    assert "a job cannot be paused" in status["controls"][0]["note"]

@@ -3,7 +3,29 @@
 #
 #   pass1.bsh --dry-run     prove the launch would succeed (DryRunOperation); print plan and cost. No spend.
 #   pass1.bsh run --go      the paid run: alarm, launch ONE instance, poll, stop, sync, terminate.
-#   pass1.bsh terminate     terminate every instance this runner tagged (the manual stop).
+#   pass1.bsh terminate     terminate every instance this runner tagged (the hard stop; no final sync).
+#
+# Inspect and steer a run from any machine with read/write on the private prefix (no SSH, no instance access):
+#   pass1.bsh status RUN_ID [--json]        state, stage, progress (step/total, loss, stage ETA), spend, projected
+#                                           spend and the run ETA (likely/latest finish) from runs/RUN_ID/status.json
+#   pass1.bsh logs RUN_ID STAGE [--trace]   the synced log of a stage (logs/STAGE.out/.err; `run` = run.log,
+#                                           `job` = the job) or, with --trace, its trace (home/trace/*/NN-STAGE/)
+#   pass1.bsh pause|resume|stop RUN_ID [--stage S]
+#                                           write runs/RUN_ID/control.json; the instance heartbeat applies it within
+#                                           PASS1_BEAT_S through `nanopipe pause|resume|stop` (default: the running
+#                                           stage), deletes it, and logs it in run.log and status.json (.controls).
+#                                           A later request before the next beat replaces an earlier one.
+#     pause   the stage saves its resume point and exits 75; the chain waits, the instance stays up and STILL
+#             counts against the spend stop and the wall cap (POLL shows run=paused). A stage with no resume
+#             point treats pause as stop. A job cannot be paused.
+#     resume  the stage continues from its resume point (detached); the chain goes on when it is done.
+#     stop    graceful: the stage stops (exit 76), the chain ends, artifacts sync, the instance terminates. Outside
+#             a stage (setup, an eval) the run ends at the next step boundary; a job is ended with its processes.
+#   Exit codes of these verbs: 0 ok, 2 usage, 3 no such run (no status.json) or the run has ended.
+#
+# Run ETA: status.json .eta = the chain ETA of `nanopipe eta --json` (a job reports its own with `eta SECONDS`),
+# its latest finish capped at the run deadline (wall cap or spend stop); .spend projects the spend at the likely
+# and latest finish. The launcher's POLL line appends eta=<likely> latest=<latest>.
 #   pass1.bsh instance      on the instance only (started by the boot script): set up, run the chain.
 #   pass1.bsh job           on the instance only (started by `instance`): run PASS1_JOB with the helpers below.
 #
@@ -33,7 +55,8 @@
 #                           `pass1.bsh job`, so it can call teacher_up / teacher_down and progress TEXT, and it gets
 #                           NANOPIPE_HOME, PASS1_PROFILE, PIPELINE, PASS1_JOB_OUT (synced to PREFIX/runs/RUN/job)
 #                           and PASS1_JOB_SCRATCH (not synced). Its exit code decides done or failed. A restored
-#                           home is not uploaded again under the new run.
+#                           home is not uploaded again under the new run. `eta LIKELY_S [LATEST_S]` reports the
+#                           job's remaining time as the run ETA.
 #   PASS1_EXTRAS            extras for the locked environment, EXTRA[,EXTRA] (e.g. hf for INIT_FROM=hf:)
 # Tunables with defaults are listed in settings() below.
 set -u
@@ -159,7 +182,7 @@ write_user_data() {
     {
         printf '#!/bin/bash\nset -u\nexec >> /var/log/nanopipe-pass1.log 2>&1\n'
         printf 'shutdown -h +%d\n' $(( (run_limit_s + margin_s + 600) / 60 ))
-        for key in region s3_prefix run_id commit deadline rate stop_usd poll_s sync_s beat_s margin_s profile pipeline bashy_url torch_version torch_index; do
+        for key in region s3_prefix run_id commit started deadline rate stop_usd poll_s sync_s beat_s margin_s profile pipeline bashy_url torch_version torch_index; do
             printf 'export PASS1_%s=%q\n' "$(printf '%s' "$key" | tr '[:lower:]' '[:upper:]')" "${!key}"
         done
         for key in PASS1_HF_TOKEN_PARAM PASS1_TEACHER_GGUF_URL PASS1_OVERRIDES PASS1_EVAL_AFTER PASS1_RESTORE_FROM PASS1_JOB PASS1_EXTRAS; do
@@ -218,7 +241,8 @@ prepare() {
     fi
     run_id=${PASS1_RUN_ID:-pass1-$(date -u +%Y%m%dT%H%M%SZ)-${commit:0:7}}
     run_url=$s3_prefix/runs/$run_id
-    deadline=$(( $(date +%s) + run_limit_s ))
+    started=$(date +%s)
+    deadline=$((started + run_limit_s))
     scratch=$(mktemp -d) || die "cannot create a temp directory"
     user_data=$scratch/user-data.sh
     write_user_data "$user_data"
@@ -338,8 +362,11 @@ poll_progress='.progress // empty | "step=\(.step)/\(.total)"
     + (if (.eta_s|type) == "number" then (.eta_s | floor) as $s | ($s % 3600 / 60 | floor | tostring) as $m
         | " eta=\($s / 3600 | floor)h\(if ($m|length) < 2 then "0" + $m else $m end)m" else "" end)'
 
+# The run ETA (status.json .eta) as POLL fields: eta=<likely finish> latest=<latest finish>.
+poll_eta='.eta // empty | select(.likely != null or .latest != null) | "eta=\(.likely // "-") latest=\(.latest // "-")"'
+
 poll() {  # sets stop_reason and stop_code
-    local desc state launched elapsed status istate stage updated now spent projected progress misses=0
+    local desc state launched elapsed status istate stage updated now spent projected progress run_eta misses=0
     while :; do
         now=$(date +%s)
         if desc=$(awsx ec2 describe-instances --instance-ids "$instance_id" --output json 2>/dev/null); then
@@ -359,7 +386,9 @@ poll() {  # sets stop_reason and stop_code
         spent=$(calc '$a * $b / 3600' "$rate" "$elapsed")
         projected=$(calc '$a * ($b + $c) / 3600' "$rate" "$elapsed" "$((poll_s + margin_s))")
         progress=$(printf '%s' "$status" | jq -r "$poll_progress" 2>/dev/null) || progress=""
-        say "POLL instance=$state run=$istate stage=$stage elapsed=${elapsed}s spent=USD $(usd "$spent") projected=USD $(usd "$projected")${progress:+ $progress}"
+        run_eta=$(printf '%s' "$status" | jq -r "$poll_eta" 2>/dev/null) || run_eta=""
+        # A paused run (state paused) is polled and stopped like a running one: it still spends.
+        say "POLL instance=$state run=$istate stage=$stage elapsed=${elapsed}s spent=USD $(usd "$spent") projected=USD $(usd "$projected")${progress:+ $progress}${run_eta:+ $run_eta}"
         stop_reason=""
         if [ "$istate" = done ]; then stop_reason="complete"; stop_code=0
         elif [ "$istate" = failed ]; then stop_reason="stage failure: $(printf '%s' "$status" | jq -r '.reason // "unknown"')"; stop_code=3
@@ -421,6 +450,98 @@ terminate_all() {
     terminate_ids $ids
 }
 
+# ---------------------------------------------------------------- controller: inspect and steer a run
+
+remote_run() {  # remote_run RUN_ID: settings for reading a run's prefix; sets run_id, run_url
+    settings
+    [[ "$s3_prefix" == s3://?*/?* ]] || die "set PASS1_S3_PREFIX to the sprint's private prefix (s3://BUCKET/PATH)"
+    run_id=${1:-}
+    [ -n "$run_id" ] || die "missing RUN_ID (try --help)"
+    [[ "$run_id" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]] && [[ "$run_id" != *..* ]] || die "not a run id: $run_id"
+    run_url=$s3_prefix/runs/$run_id
+}
+remote_status() {  # the run's status.json on stdout; exit 3 when there is none
+    local status
+    status=$(awsx s3 cp "$run_url/status.json" - 2>/dev/null) && printf '%s' "$status" | jq -e 'type == "object"' > /dev/null 2>&1 ||
+        { printf 'pass1: no status for run %s (not launched, not booted yet, or a wrong PASS1_S3_PREFIX)\n' "$run_id" >&2; exit 3; }
+    printf '%s\n' "$status"
+}
+
+run_status() {  # status RUN_ID [--json]
+    local json=0 arg id=""
+    for arg in "$@"; do
+        case "$arg" in --json) json=1 ;; -*) die "status: unknown option $arg" ;; *) [ -z "$id" ] || die "status: one RUN_ID"; id=$arg ;; esac
+    done
+    remote_run "$id"
+    local status; status=$(remote_status) || exit 3
+    if [ "$json" = 1 ]; then printf '%s\n' "$status"; return 0; fi
+    printf '%s' "$status" | NOW=$(date +%s) jq -r '([ '"$poll_progress"' ][0] // "") as $progress | (env.NOW|tonumber) as $now
+        | def amount: if type == "number" then "USD \(. * 100 | round / 100)" else "-" end;
+        "run       \(.run_id // "-")  state=\(.state // "-")  stage=\(.stage // "-")"
+          + (if (.reason // "") != "" then "  reason=\(.reason)" else "" end)
+          + "  updated \(if (.updated|type) == "number" then "\($now - .updated | floor)s ago" else "-" end)",
+        "progress  \(if $progress == "" then "-" else $progress end)",
+        (.spend // null | if . == null then "spend     -" else
+          "spend     \(.spent_usd | amount) after \(.elapsed_s // "-")s at USD \(.rate_usd_h)/h; projected \(.projected_usd.likely | amount) at the likely finish, \(.projected_usd.latest | amount) at the latest (stop USD \(.stop_usd))" end),
+        (.eta // null | if . == null then "eta       -" else
+          "eta       likely \(.likely // "-")  latest \(.latest // "-")  (deadline \(.deadline // "-"), basis \(.basis // "-"))"
+          + (if .beyond_deadline == true then "  BEYOND THE DEADLINE: the run will be stopped before it finishes" else "" end) end),
+        (.controls // [] | last // null | if . == null then empty else
+          "control   last: \(.action) \(.stage // "-") at \(.at) by \(.by // "-"): rc=\(.rc) \(.note // "")" end)'
+}
+
+run_logs() {  # logs RUN_ID STAGE [--trace]
+    local trace=0 arg args=() stage key found=0 name
+    for arg in "$@"; do
+        case "$arg" in --trace) trace=1 ;; -*) die "logs: unknown option $arg" ;; *) args+=("$arg") ;; esac
+    done
+    [ "${#args[@]}" -eq 2 ] || die "usage: pass1.bsh logs RUN_ID STAGE [--trace]"
+    remote_run "${args[0]}"
+    stage=${args[1]}
+    [[ "$stage" =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "not a stage name: $stage"
+    if [ "$trace" = 1 ]; then
+        # home/trace/<profile>/<NN>-<stage>/trace.jsonl; the number is the stage's, so list and match.
+        local bucket=${s3_prefix#s3://}; bucket=${bucket%%/*}
+        while read -r _ _ _ key; do
+            [[ "$key" =~ /home/trace/[^/]+/[0-9]+[a-z]?-$stage/trace\.jsonl$ ]] || continue
+            found=1; printf '== %s ==\n' "${key#*/runs/$run_id/}"
+            awsx s3 cp "s3://$bucket/$key" - || exit 1
+        done < <(awsx s3 ls "$run_url/home/trace/" --recursive 2>/dev/null)
+        [ "$found" = 1 ] || { printf 'pass1: no synced trace for stage %s in run %s\n' "$stage" "$run_id" >&2; exit 3; }
+        return 0
+    fi
+    for name in "$stage.log" "$stage.out" "$stage.err"; do
+        local text
+        text=$(awsx s3 cp "$run_url/logs/$name" - 2>/dev/null) || continue
+        found=1; printf '== logs/%s ==\n%s\n' "$name" "$text"
+    done
+    [ "$found" = 1 ] || { printf 'pass1: no synced log for %s in run %s\n' "$stage" "$run_id" >&2; exit 3; }
+}
+
+run_control() {  # pause|resume|stop RUN_ID [--stage S]: write runs/RUN_ID/control.json for the heartbeat
+    local action=$1 id="" stage=""; shift
+    while [ "$#" -gt 0 ]; do
+        case "$1" in
+            --stage) [ "$#" -gt 1 ] || die "--stage requires a stage name"; stage=$2; shift 2 ;;
+            --stage=*) stage=${1#--stage=}; shift ;;
+            -*) die "$action: unknown option $1" ;;
+            *) [ -z "$id" ] || die "$action: one RUN_ID"; id=$1; shift ;;
+        esac
+    done
+    remote_run "$id"
+    [ -z "$stage" ] || [[ "$stage" =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "not a stage name: $stage"
+    local status state file
+    status=$(remote_status) || exit 3
+    state=$(printf '%s' "$status" | jq -r '.state // "-"')
+    [[ "$state" != @(done|failed|stopped) ]] || { printf 'pass1: run %s has ended (state %s); nothing to %s\n' "$run_id" "$state" "$action" >&2; exit 3; }
+    file=$(mktemp) || die "cannot create a temp file"
+    ACTION=$action STAGE=$stage AT=$(date -u +%Y-%m-%dT%H:%M:%SZ) BY=${PASS1_BY:-$(id -un 2>/dev/null || echo agent)} jq -c -n \
+        '{action:env.ACTION,at:env.AT,by:env.BY} + (if env.STAGE != "" then {stage:env.STAGE} else {} end)' > "$file"
+    if ! awsx s3 cp "$file" "$run_url/control.json" --only-show-errors; then rm -f "$file"; die "cannot write runs/$run_id/control.json"; fi
+    rm -f "$file"
+    say "CONTROL $action ${stage:-<the running stage>} requested for run $run_id (state $state); the heartbeat applies it within ${beat_s}s: see pass1.bsh status $run_id"
+}
+
 # ---------------------------------------------------------------- on the instance
 
 i_progress() {  # the newest stage progress report under the run home (trace/*/*/progress.json), or {}
@@ -431,17 +552,60 @@ i_progress() {  # the newest stage progress report under the run home (trace/*/*
     done
     [ -n "$latest" ] && jq -c '{stage,phase,step,total,loss,eta_s,steps_per_s,time}' "$latest" 2>/dev/null || echo '{}'
 }
+# The run ETA and spend as {eta, spend}: the chain ETA of `nanopipe eta --json` (P3) or, for a job, its own
+# (`eta`); without either, the running stage's progress ETA. The latest finish is capped at the run deadline
+# (wall cap or spend stop), and the spend is projected at the likely and the latest finish.
+i_eta() {
+    local raw='{}' progress=${1:-'{}'} state
+    state=$(cat "$work/state" 2>/dev/null)
+    if [ -n "$job" ]; then
+        [ ! -s "$work/job.eta" ] || raw=$(cat "$work/job.eta")
+    elif [[ "$state" != @(setup|done|failed|stopped) ]]; then
+        raw=$(cd "$repo_root" && timeout -k 5 30 ./nanopipe eta --json --profile "$profile" < /dev/null 2>/dev/null) || raw='{}'
+    fi
+    printf '%s' "$raw" | jq -e 'type == "object"' > /dev/null 2>&1 || raw='{}'
+    RAW=$raw PROGRESS=$progress STATE=$state NOW=$(date +%s) STARTED=$started DEADLINE=$deadline RATE=$rate STOP=$stop_usd JOB=$job jq -c -n '
+        (env.RAW|fromjson) as $e | (env.PROGRESS|fromjson) as $p | (env.NOW|tonumber) as $now
+        | (env.STARTED|tonumber) as $started | (env.DEADLINE|tonumber) as $deadline | (env.RATE|tonumber) as $rate
+        | def at($k): if ($e.remaining_s[$k]? | type) == "number" then ($e.at // $now) + $e.remaining_s[$k]
+              elif ($e[$k]? | type) == "string" then ($e[$k] | sub("\\.[0-9]+"; "") | sub("\\+00:00$"; "Z") | fromdateiso8601? // null)
+              else null end;
+          def iso: if . == null then null else floor | todate end;
+          def usd: if . == null then null else ($rate * (. - $started) / 3600 * 100 | round / 100) end;
+        (if (env.STATE | test("^(done|failed|stopped)$")) then {l: $now, t: $now, basis: "ended"}
+         elif at("likely") != null then {l: at("likely"), t: at("latest"), basis: (if env.JOB != "" then "job" else "nanopipe eta" end)}
+         elif ($p.eta_s | type) == "number" then {l: ($now + $p.eta_s), t: null, basis: "stage progress"}
+         else {l: null, t: null, basis: "deadline"} end) as $r
+        | ([($r.t // $deadline), $deadline] | min) as $latest
+        | (if $r.l == null then null else ([$r.l, $latest] | min) end) as $likely
+        | {eta: ({likely: ($likely | iso), latest: ($latest | iso),
+                  remaining_s: {likely: (if $likely == null then null else ([$likely - $now, 0] | max | floor) end),
+                                latest: ([$latest - $now, 0] | max | floor)},
+                  deadline: ($deadline | iso), basis: $r.basis,
+                  beyond_deadline: ((($r.l // 0) > $deadline) or (($r.t // 0) > $deadline))}
+                 + (if ($e.stages? | type) == "array" then {stages: $e.stages} else {} end)),
+           spend: {rate_usd_h: $rate, started: ($started | iso), elapsed_s: ([$now - $started, 0] | max),
+                   spent_usd: ($now | usd), projected_usd: {likely: ($likely | usd), latest: ($latest | usd)},
+                   stop_usd: (env.STOP|tonumber)}}'
+}
 i_put_status() {
-    local rows=()
+    local rows=() controls=() progress tmp
     [ ! -s "$work/stages.jsonl" ] || mapfile -t rows < "$work/stages.jsonl"
+    [ ! -s "$work/controls.jsonl" ] || mapfile -t controls < "$work/controls.jsonl"
+    progress=$(i_progress)
+    tmp=$(mktemp "$work/status.XXXXXX") || return 1   # the chain and the heartbeat both write it
     RUN=$run_id STATE=$(cat "$work/state") STAGE=$(cat "$work/stage") REASON=$(cat "$work/reason") NOW=$(date +%s) \
-        CODE=${DATA_CODE_SOURCE:-cleared-repos} ROWS=$(json_array "${rows[@]}") RESTORED=$restore_from JOB=$job PROGRESS=$(i_progress) jq -c -n \
+        CODE=${DATA_CODE_SOURCE:-cleared-repos} ROWS=$(json_array "${rows[@]}") RESTORED=$restore_from JOB=$job PROGRESS=$progress \
+        CONTROLS=$(json_array "${controls[@]}") ETA=$(i_eta "$progress" 2>/dev/null || echo '{}') jq -c -n \
         '{run_id:env.RUN,state:env.STATE,stage:env.STAGE,reason:env.REASON,updated:(env.NOW|tonumber),code_source:env.CODE,stages:(env.ROWS|fromjson)}
          + (if env.RESTORED != "" then {restored_from:env.RESTORED} else {} end) + (if env.JOB != "" then {job:env.JOB} else {} end)
          + ((env.PROGRESS|fromjson) as $p | if ($p.stage // "") != "" and (env.STAGE == $p.stage or (env.STAGE|startswith($p.stage + " "))
-              or (env.STAGE|startswith("job"))) then {progress:$p} else {} end)' > "$work/status.tmp" &&
-        mv "$work/status.tmp" "$work/status.json" &&
+              or (env.STAGE|startswith("job"))) then {progress:$p} else {} end)
+         + ((env.ETA | fromjson? // {}) | if type == "object" then . else {} end)
+         + (if env.CONTROLS != "[]" then {controls:(env.CONTROLS|fromjson)} else {} end)' > "$tmp" &&
+        mv "$tmp" "$work/status.json" &&
         awsx s3 cp "$work/status.json" "$run_url/status.json" --only-show-errors
+    rm -f "$tmp"
 }
 i_state() { printf '%s' "$1" > "$work/state"; printf '%s' "${2:--}" > "$work/stage"; printf '%s' "${3:-}" > "$work/reason"; i_put_status; }
 home_excludes=(--exclude 'nanochat/*' --exclude 'eval/hub/*' --exclude 'sources/*')
@@ -452,6 +616,53 @@ i_sync() {
     awsx s3 sync "$work/logs" "$run_url/logs" --only-show-errors
     [ ! -s "$work/stages.jsonl" ] || awsx s3 cp "$work/stages.jsonl" "$run_url/stages.jsonl" --only-show-errors
 }
+i_beat_sync() {  # every beat: the logs and the stage traces (small), so `pass1.bsh logs` reads them fresh
+    awsx s3 sync "$work/logs" "$run_url/logs" --only-show-errors
+    [ -n "$restore_from" ] && [ -n "$job" ] || [ ! -d "$NANOPIPE_HOME/trace" ] ||
+        awsx s3 sync "$NANOPIPE_HOME/trace" "$run_url/home/trace" --only-show-errors
+}
+kill_tree() {  # TERM a process and its descendants (a job and the stages it runs)
+    local child
+    for child in $(pgrep -P "$1" 2>/dev/null); do kill_tree "$child"; done
+    kill -TERM "$1" 2>/dev/null
+}
+# The heartbeat applies runs/RUN/control.json (written by `pass1.bsh pause|resume|stop`) once: through the P3
+# verbs for the named or the running stage, then deletes it and records the action (run.log, status .controls).
+i_control() {
+    local ctl action stage by requested state current target rc=0 note=""
+    ctl=$(awsx s3 cp "$run_url/control.json" - 2>/dev/null) || return 0
+    awsx s3 rm "$run_url/control.json" --only-show-errors || say "WARN could not delete control.json" >> "$work/logs/run.log"
+    # Applied once, even where the instance role cannot delete the key.
+    [ "$ctl" != "$(cat "$work/control.last" 2>/dev/null)" ] || return 0
+    printf '%s' "$ctl" > "$work/control.last"
+    action=$(printf '%s' "$ctl" | jq -r '.action // "" | tostring' 2>/dev/null) || action=""
+    stage=$(printf '%s' "$ctl" | jq -r '.stage // "" | tostring' 2>/dev/null) || stage=""
+    by=$(printf '%s' "$ctl" | jq -r '.by // "" | tostring' 2>/dev/null) || by=""
+    requested=$(printf '%s' "$ctl" | jq -r '.at // "" | tostring' 2>/dev/null) || requested=""
+    state=$(cat "$work/state"); current=$(cat "$work/stage")
+    target=${stage:-$current}
+    if [[ "$action" != @(pause|resume|stop) ]]; then rc=2; note="refused: unknown action '$action'"
+    elif [ -n "$stage" ] && ! [[ "$stage" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then rc=2; note="refused: not a stage name"
+    else
+        [ "$action" != stop ] || : > "$work/stop.requested"
+        if [ -n "$job" ]; then
+            target=job
+            if [ "$action" = stop ] && [ -s "$work/job.pid" ]; then kill_tree "$(cat "$work/job.pid")"; note="the job is being ended"
+            elif [ "$action" = stop ]; then note="stop requested: the run ends before the job starts"
+            else rc=2; note="refused: a job cannot be paused or resumed, only stopped"; fi
+        elif [[ "$target" =~ ^[a-z0-9][a-z0-9-]*$ ]] && [[ "$state" == @(running|paused) ]]; then
+            (cd "$repo_root" && ./nanopipe "$action" "$target" --json --profile "$profile") > "$work/control.out" 2>&1 < /dev/null; rc=$?
+            note=$(jq -r '.message // empty' "$work/control.out" 2>/dev/null | head -n 1)
+            [ -n "$note" ] || note="nanopipe $action: exit $rc"
+            [ "$action" != stop ] || [ "$rc" -eq 0 ] || note="$note; the run ends at the next step boundary"
+        elif [ "$action" = stop ]; then note="stop requested: no stage is running ($state $current); the run ends at the next step boundary"
+        else rc=3; note="refused: no stage is running ($state $current)"; fi
+    fi
+    AT=$(date -u +%Y-%m-%dT%H:%M:%SZ) ACTION=$action STAGE=$target BY=$by REQ=$requested RC=$rc NOTE=$note jq -c -n \
+        '{at:env.AT,action:env.ACTION,stage:env.STAGE,by:env.BY,requested_at:env.REQ,rc:(env.RC|tonumber),note:env.NOTE}' >> "$work/controls.jsonl"
+    say "CONTROL $action $target rc=$rc by ${by:--}: $note" >> "$work/logs/run.log"
+}
+stop_requested() { [ -f "$work/stop.requested" ]; }
 i_finish() {  # i_finish STATE REASON: last sync, last status, then the caller shuts the machine down
     trap - EXIT
     [ -z "${beat_pid:-}" ] || kill "$beat_pid" 2>/dev/null
@@ -464,6 +675,7 @@ i_finish() {  # i_finish STATE REASON: last sync, last status, then the caller s
 }
 i_step() {  # i_step NAME COMMAND...: one logged setup step; a failure ends the run
     local name=$1; shift
+    ! stop_requested || i_finish stopped "stopped by control before setup: $name"
     say "SETUP $name" | tee -a "$work/logs/run.log"
     i_state setup "$name"
     "$@" > "$work/logs/setup-$name.log" 2>&1 || i_finish failed "setup: $name"
@@ -622,6 +834,36 @@ i_timed() {  # i_timed NAME KIND LOG COMMAND...: run under the stage cap and the
     wall=$(( $(date +%s) - started ))
 }
 
+# A stage that exited 75 is paused: wait (the heartbeat keeps beating and applies resume or stop) until it is
+# done, stopped or failed after a resume, or the run deadline passes. Sets rc and result; adds the wait to wall.
+i_await() {
+    local stage=$1 began st
+    began=$(date +%s)
+    say "STAGE $stage paused" | tee -a "$work/logs/run.log"
+    i_state paused "$stage"
+    rc=""
+    while [ -z "$rc" ]; do
+        st=$(cd "$repo_root" && ./nanopipe status "$stage" --json --profile "$profile" < /dev/null 2>/dev/null |
+            STAGE=$stage jq -r '[.stages[]? | select(.stage == env.STAGE) | .state][0] // "unknown"' 2>/dev/null) || st=unknown
+        if [ "$(date +%s)" -ge "$deadline" ]; then
+            (cd "$repo_root" && ./nanopipe stop "$stage" --now --json --profile "$profile") > /dev/null 2>&1 < /dev/null
+            rc=124; result="stopped: run deadline (wall cap or spend stop)"; break
+        fi
+        case "$st" in
+            done) rc=0; result=ok ;;
+            stopped) rc=76 ;;
+            failed) rc=1; result="failed: after resume" ;;
+            running)  # resumed; a stop is passed to it by the heartbeat and it ends itself (stopped)
+                [ "$(cat "$work/state")" = running ] || { say "STAGE $stage resumed" | tee -a "$work/logs/run.log"; i_state running "$stage"; } ;;
+            *)  if stop_requested; then rc=76
+                elif [ "$(cat "$work/state")" != paused ]; then say "STAGE $stage paused" | tee -a "$work/logs/run.log"; i_state paused "$stage"; fi ;;
+        esac
+        [ -n "$rc" ] || sleep "$beat_s"
+    done
+    [ "$rc" -ne 76 ] || result="stopped: by control"
+    wall=$((wall + $(date +%s) - began))
+}
+
 apply_overrides() {  # export PASS1_OVERRIDES (KEY=VALUE[,KEY=VALUE]); sets bad_pair on a malformed one
     local pair pairs=()
     [ -n "${PASS1_OVERRIDES:-}" ] || return 0
@@ -642,12 +884,15 @@ chain() {
     teacher_left=$(while read -r number stage; do [[ "$teacher_stages" == *",$stage,"* ]] && echo "$stage"; done <<< "$stages" | wc -l | tr -d ' ')
     while read -r number stage; do
         [ -n "$stage" ] || continue
+        ! stop_requested || i_finish stopped "stopped by control before $stage"
         say "STAGE $stage start" | tee -a "$work/logs/run.log"
         i_state running "$stage"
         if [[ "$teacher_stages" == *",$stage,"* ]]; then
             teacher_up || i_finish failed "$stage: the teacher did not start"
         fi
         i_timed "$stage" stage "$work/logs/$stage" ./nanopipe run "$stage" --profile "$profile"
+        [ "$rc" -ne 75 ] || i_await "$stage"     # paused: wait for resume, stop or the deadline
+        [ "$rc" -ne 76 ] || result="stopped: by control"
         dir=$NANOPIPE_HOME/runs/$profile/$number-$stage
         if [ "$rc" -eq 0 ] && { [ ! -f "$dir/DONE" ] || [ ! -f "$dir/metrics.json" ]; }; then rc=1; result="failed: exit 0 without DONE and metrics.json"; fi
         if [ "$rc" -eq 0 ] && [ "$(jq -r '.device // "cuda"' "$dir/metrics.json")" = cpu ] && [ "${PASS1_ALLOW_CPU:-0}" != 1 ] &&
@@ -661,9 +906,10 @@ chain() {
         say "STAGE $stage exit=$rc wall=${wall}s $result" | tee -a "$work/logs/run.log"
         i_sync
         if [ "$rc" -ne 0 ]; then
-            [[ "$result" == *"run deadline"* ]] && i_finish stopped "$stage: $result"
+            [[ "$result" == *"run deadline"* || "$rc" -eq 76 ]] && i_finish stopped "$stage: $result"
             i_finish failed "$stage: $result"
         fi
+        ! stop_requested || i_finish stopped "stopped by control after $stage"
         if [[ "$boundaries" == *",$stage,"* ]]; then  # benchmark table at the stage boundary; a miss is recorded, not fatal
             i_state running "eval after $stage"
             i_timed "$stage" eval "$work/logs/eval-$stage" ./nanopipe eval "$dir" --profile "$profile" --json
@@ -683,13 +929,17 @@ i_restore() {  # the earlier run's home, as its i_sync kept it
 }
 
 i_job() {  # PASS1_JOB in place of the chain: one timed step, then done or failed by its exit code
+    ! stop_requested || i_finish stopped "stopped by control before the job"
     say "JOB $job start" | tee -a "$work/logs/run.log"
     i_state running job
     i_timed job job "$work/logs/job" bashy --bashsharp "$here/pass1.bsh" job
+    rm -f "$work/job.pid"
+    if [ "$rc" -ne 0 ] && stop_requested; then result="stopped: by control"; fi
     i_record job job "$rc" "$wall" "$result"
     say "JOB $job exit=$rc wall=${wall}s $result" | tee -a "$work/logs/run.log"
     printf '%s' job > "$work/stage"
     [ "$rc" -eq 0 ] && i_finish done "the job $job finished"
+    [[ "$result" == "stopped: by control" ]] && i_finish stopped "job: $result"
     [[ "$result" == *"run deadline"* ]] && i_finish stopped "job: $result"
     i_finish failed "job: $result"
 }
@@ -706,16 +956,21 @@ job_main() {
     [ ! -s "$work/sandbox.image" ] || export RLVR_SANDBOX_IMAGE=$(cat "$work/sandbox.image")
     apply_overrides || die "PASS1_OVERRIDES: not KEY=VALUE: $bad_pair"
     mkdir -p "$PASS1_JOB_OUT" "$PASS1_JOB_SCRATCH"
+    printf '%s' "$$" > "$work/job.pid"   # `pass1.bsh stop` ends the job through this
     trap teacher_down EXIT
     cd "$repo_root" || exit 2
     # shellcheck disable=SC1090
     source "$repo_root/$job"
 }
 progress() { printf '%s' "job: $*" > "$work/stage"; }  # shown as the stage in status.json
+eta() {  # eta LIKELY_S [LATEST_S]: the job's remaining time, reported as the run ETA in status.json
+    [[ "${1:-}" =~ ^[0-9]+$ ]] && [[ "${2:-0}" =~ ^[0-9]+$ ]] || { echo "eta: LIKELY_S [LATEST_S] in whole seconds" >&2; return 2; }
+    printf '{"at":%s,"remaining_s":{"likely":%s%s}}' "$(date +%s)" "$1" "${2:+,\"latest\":$2}" > "$work/job.eta"
+}
 
 instance() {
     settings
-    run_id=${PASS1_RUN_ID:?} deadline=${PASS1_DEADLINE:?} rate=${PASS1_RATE:?}
+    run_id=${PASS1_RUN_ID:?} deadline=${PASS1_DEADLINE:?} rate=${PASS1_RATE:?} started=${PASS1_STARTED:-$(date +%s)}
     [[ "$s3_prefix" == s3://?* ]] || die "PASS1_S3_PREFIX is not set"
     work=${PASS1_WORK:-/opt/nanopipe}
     export PASS1_WORK=$work
@@ -723,13 +978,17 @@ instance() {
     mkdir -p "$work/logs" "$work/home"
     export NANOPIPE_HOME=$work/home
     : > "$work/stages.jsonl"
+    rm -f "$work/controls.jsonl" "$work/control.last" "$work/stop.requested" "$work/job.eta" "$work/job.pid"
     i_state setup boot
     trap 'i_finish failed "the runner exited unexpectedly"' EXIT
-    # Heartbeat every beat_s; artifacts (checkpoints, metrics, logs) every sync_s, at most 30 minutes.
+    # Heartbeat every beat_s: apply a control request, status (progress, ETA, spend), logs and traces;
+    # artifacts (checkpoints, metrics) every sync_s, at most 30 minutes.
     (
         waited=0
         while sleep "$beat_s"; do
+            i_control
             i_put_status
+            i_beat_sync
             waited=$((waited + beat_s))
             if [ "$waited" -ge "$sync_s" ]; then i_sync; waited=0; fi
         done
@@ -751,8 +1010,11 @@ case "${1:---dry-run}" in
     --dry-run|dry-run|plan) dry_run ;;
     run) shift; run "$@" ;;
     terminate) terminate_all ;;
+    status) shift; run_status "$@" ;;
+    logs) shift; run_logs "$@" ;;
+    pause|resume|stop) run_control "$@" ;;
     instance) instance ;;
     job) job_main ;;
-    -h|--help|help) sed -n '2,38p' "$0" | sed 's/^# \{0,1\}//' ;;
+    -h|--help|help) sed -n '2,/^set -u$/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//' ;;
     *) die "unknown command: $1 (try --help)" ;;
 esac
