@@ -18,6 +18,14 @@ Code that may be copied into stage fences (all permissive):
   ggml-org/llama.cpp               MIT           918fe468  GGUF export (stage 12)
   qiangli/bashy                    BSD-3-Clause  57155416  domain corpus (docs/examples) and Bash# reference
 
+Reference code for Sprints 758/759 (pinned 2026-11-30; see THIRD_PARTY.md section 6):
+  galilai-group/llm-jepa           Apache-2.0    ea0017c6  JEPA embedding loss reference (stage 06 jepa)
+  NandhaKishorM/laya               Apache-2.0    3ae0152e  decision calibration reference (stage 06b)
+  mpuig/system-one                 MIT           ed076ed4  decision head reference (stage 06b)
+Control model: Qwen/Qwen3-0.6B (Apache-2.0, c1899de2), loaded at run time, not redistributed.
+Excluded for 758/759: Spider data (CC BY-SA 4.0), closed typed-decision product outputs,
+the typed-decisions benchmark (labels from that product, no licence). NL-RX (MIT): cleared, not used.
+
 Not used in the first version:
   pytorch/torchtitan               BSD-3-Clause  b3e6a66d  multi-node scale-up only (cleared 2026-11-29)
 

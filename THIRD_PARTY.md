@@ -129,6 +129,43 @@ replacement above is final for v1. Licence re-checks happen at download
 time in S2/S3 (record the digest in the data manifest); any licence
 change there re-opens that row before use.
 
+## 6. Follow-up sprints 758 (LLM-JEPA) and 759 (typed decisions)
+
+Checked 2026-11-30 (stories J0 `ad6fb34c1017` and D0 `e8f5e3336fd9`) with the GitHub REST API (licence and
+default-branch HEAD) and the Hugging Face Hub API (licence tag and revision). Nothing was downloaded, cloned or
+vendored for this record.
+
+### Code and papers
+
+| Source | URL | Pinned commit / revision | Licence | Used for | Attribution |
+|---|---|---|---|---|---|
+| galilai-group/llm-jepa | https://github.com/galilai-group/llm-jepa | `ea0017c654ad917066ff32afc88276bea8ca5f7e` (main, 2026-04-15) | Apache-2.0 | reference for the stage-06 `jepa` implementation (cosine embedding term over paired views) | Apache-2.0 notice in an origin header if any code is adapted |
+| NandhaKishorM/laya | https://github.com/NandhaKishorM/laya | `3ae0152e3646563e2002839979bc4f739fc1e607` (main, 2026-11-30) | Apache-2.0 | reference for per-(type, option count) temperature calibration in stage 06b | Apache-2.0 notice in an origin header if any code is adapted |
+| mpuig/system-one | https://github.com/mpuig/system-one | `ed076ed47d5e09187b66697982f6aa65263387dc` (main, 2026-09-23) | MIT (code; its released weights keep their base model's licence and are not used) | reference for the decoder decision head and ECE reporting | MIT notice in an origin header if any code is adapted |
+| LLM-JEPA paper (Huang, LeCun, Balestriero), arXiv 2509.14252 | https://arxiv.org/abs/2509.14252 | v-latest, read 2026-11-29 | CC BY-NC-SA 4.0 (text) | cited only; no text is copied (non-commercial share-alike) | citation |
+| "Small Heads, Strong Decisions" (Rastogi), arXiv 2611.15592 | https://arxiv.org/abs/2611.15592 | read 2026-11-29 | CC BY 4.0 | cited; design of the cosine head | citation |
+| "Jeva: System One Models from First Principles" (Li & Wang), arXiv 2610.18773 | https://arxiv.org/abs/2610.18773 | read 2026-11-29 | CC BY 4.0 | cited; two-order agreement filter for teacher labels | citation |
+
+### Models
+
+| Model | URL | Revision | Licence | Used for |
+|---|---|---|---|---|
+| Qwen/Qwen3-0.6B | https://huggingface.co/Qwen/Qwen3-0.6B | `c1899de289a04d12100db370d81485cdf75e47ca` | Apache-2.0 | Sprint 759 control backbone (`DECIDE_BACKBONE=hf:Qwen/Qwen3-0.6B@c1899de...`); loaded through `INIT_FROM=hf:` (K4); not redistributed |
+
+### Training data for 758 / 759
+
+| Source | Status | Use |
+|---|---|---|
+| Local teacher trajectories (section 2) | cleared (ours) | J1 pairs (task description, verified command or Bash#); D1 sandbox-verified yes/no decisions |
+| GSM8K train (section 2, MIT) | cleared | J1 pairs (question, worked answer); D1 yes/no "is this final answer correct" built from gold answers |
+| Local teacher labels (section 3 teachers, Apache-2.0) | cleared | D1 questions with no gold answer, kept only when the teacher answers the same under two option orders |
+| NL-RX (regex pairs), https://github.com/nicholaslocascio/deep-regex | cleared (MIT, GitHub API 2026-11-30); **not used in MVP** | outside the nanopipe domain (bash, Bash#, todo); a later grid may add it |
+| Spider (text-to-SQL), https://huggingface.co/datasets/xlangai/spider | **excluded** | the data is CC BY-SA 4.0 (Hub tag; the code repo is Apache-2.0): share-alike, outside the permissive-only rule |
+| Targets distilled from a closed typed-decision product's API (used by several open decision models) | **excluded** | the product's terms are not permissive; never training data |
+| The public "typed-decisions" benchmark | **excluded** | its labels come from that closed product and its licence is not stated |
+
+No public classification set beyond GSM8K is used in the Sprint 759 MVP.
+
 ## Stage 01 incorporated material
 
 - The MinHash implementation in `src/nanopipe/data/minhash.py` adapts the
