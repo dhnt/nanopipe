@@ -34,3 +34,5 @@ Owner shaping 2026-11-30: 'pipeline ui enhancement: add links to the input/outpu
    - docs/ui.md parity rows for each new field and action.
    - New numbered ui and pipeline assertions, red on the previous build; no existing assertion edited.
    - Tests for the listing, the text cap and path-escape refusal.
+
+**Owner intent (2026-11-30):** "all the changes are for humans: easier to understand: acronym/explanation; easier to navigate: links to input/output". The console is the human surface; agents use the CLI.

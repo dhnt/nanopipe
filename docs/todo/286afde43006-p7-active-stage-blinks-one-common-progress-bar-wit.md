@@ -33,3 +33,5 @@ Owner shaping 2026-11-30, viewing the console: 'instead of the current swinging 
    - It is exposed by `nanopipe stages --json --all`, with a parity-table row.
    - Examples: SFT = supervised fine-tuning; DPO = direct preference optimization; RLVR = reinforcement learning from verifiable rewards; RM = reward model; agent-rl = agent reinforcement learning; longctx = long-context extension; midtrain = mid-training.
    - A new ui assertion and test cover it.
+
+**Owner intent (2026-11-30):** "all the changes are for humans: easier to understand: acronym/explanation; easier to navigate: links to input/output". The console is the human surface; agents use the CLI.
