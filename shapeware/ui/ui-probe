@@ -65,6 +65,45 @@ with tempfile.TemporaryDirectory(prefix='nanopipe-ui-spec-') as temporary:
                   'bridge':"str(Path(root)/'nanopipe'),action,stage,'--profile',profile,'--json'" in bridge}
         print(json.dumps(result, sort_keys=True))
         raise SystemExit(0)
+    if mode in ('title', 'theme', 'active'):
+        import re
+        html = (impl / 'ui/index.html').read_text()
+        if mode == 'title':
+            result = {'title':re.search(r'<title>([^<]*)</title>', html).group(1), 'heading':re.search(r'<h1>([^<]*)</h1>', html).group(1)}
+        elif mode == 'theme':
+            names = lambda block: sorted({d.split(':')[0] for d in block.split(';') if d})
+            light = re.search(r':root\{(--[^}]*)\}', html).group(1)
+            dark = re.search(r':root\[data-theme=dark\]\{([^}]*)\}', html).group(1)
+            auto = re.search(r'@media \(prefers-color-scheme:dark\)\{:root:not\(\[data-theme=light\]\)\{([^}]*)\}\}', html).group(1)
+            used = set(re.findall(r'var\((--[a-z-]+)\)', html)) - {'--dot'}
+            script = html.split('<script id="theme-script">')[1].split('</script>')[0]
+            driver = r"""const vm=require('vm');const input=JSON.parse(require('fs').readFileSync(0,'utf8'));const attrs={},store={};let click=null;
+const button={textContent:'',attributes:{},setAttribute(k,v){this.attributes[k]=v},addEventListener(e,f){click=f}};
+const document={documentElement:{setAttribute(k,v){attrs[k]=v},removeAttribute(k){delete attrs[k]}},getElementById:()=>button};
+const localStorage={getItem:k=>k in store?store[k]:null,setItem:(k,v)=>{store[k]=v}};const seen=[];
+vm.runInNewContext(input.script,{document,localStorage});seen.push(attrs['data-theme']??'auto');for(let i=0;i<3;i++){click();seen.push(attrs['data-theme']??'auto')}
+const again={};vm.runInNewContext(input.script,{document:{documentElement:{setAttribute(k,v){again[k]=v},removeAttribute(){}},getElementById:()=>null},localStorage:{getItem:()=>'dark',setItem(){}}});
+console.log(JSON.stringify({cycle:seen,remembered:again['data-theme']??'auto'}))"""
+            run = subprocess.run(['node','-e',driver], input=json.dumps({'script':script}), text=True, capture_output=True)
+            if run.returncode: raise RuntimeError(run.stderr)
+            seen = json.loads(run.stdout)
+            result = {'same_colours':names(light)==names(dark)==names(auto) and used <= set(names(light)), 'follows_system':bool(auto),
+                      'cycle':seen['cycle'], 'remembered':seen['remembered']}
+        else:
+            rows = {r['name']:r for r in status['stages']}
+            status.pop('eta', None)
+            rows['data'].update(state='running', progress={'step':2,'total':8,'loss':4.0,'rate':1.0,'eta_s':6,'updated':'x'})
+            rows['tokenizer'].update(state='paused', progress={'step':3,'total':8,'loss':4.0,'rate':1.0,'eta_s':5,'updated':'x'})
+            rows['pretrain'].update(state='pending')
+            eta = {'likely':'2026-11-30T20:00:00Z','latest':'2026-11-30T21:30:00Z','unknown':[],'remaining_s':{'likely':60,'latest':600},
+                   'stages':[{'stage':'data','likely_s':6,'latest_s':6,'basis':'measured'},{'stage':'tokenizer','likely_s':5,'latest_s':5,'basis':'measured'},
+                             {'stage':'pretrain','likely_s':90,'latest_s':300,'basis':'history'}]}
+            run = subprocess.run(['node', str(impl / 'tests/ui_dom.cjs')], input=json.dumps({'stages':stages,'status':status,'eta':eta}), text=True, capture_output=True, cwd=impl)
+            if run.returncode: raise RuntimeError(run.stderr)
+            circles = {c['name']:c for c in json.loads(run.stdout)['circles']}
+            result = {n:{'bar':circles[n]['progress'] is not None,'eta':circles[n]['eta'] != ''} for n in ('data','tokenizer','pretrain')}
+        print(json.dumps(result, sort_keys=True))
+        raise SystemExit(0)
     if mode == 'inventory':
         data = json.dumps({'stages':stages,'status':status})
         run = subprocess.run(['node', str(impl / 'tests/ui_dom.cjs')], input=data, text=True, capture_output=True, cwd=impl)

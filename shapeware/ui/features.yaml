@@ -23,3 +23,11 @@
   acceptance:
     - UI-04 observes running, paused and stopped circles, the progress bar, ETA, notes, a resume control and the unknown finish.
     - UI-05 checks the parity rows, the CLI keys and that the bridge runs the CLI verb.
+- id: view-shaping
+  effort: 2
+  status: verified
+  intent: "Owner shaping 2026-11-30: title \"Nanopipe\", dark/light mode that follows the system with a remembered toggle, and progress and ETA only on the active stage."
+  acceptance:
+    - UI-06 observes the title and heading "Nanopipe".
+    - UI-07 observes matching theme colour sets, the system default, the Auto/Light/Dark cycle and the remembered choice.
+    - UI-08 observes a bar on the running and paused circles, an ETA only on the running one, and nothing on a pending one.

@@ -49,3 +49,36 @@ $ ui-probe control-parity --json
 {"actions":4,"bridge":true,"cli_verbs":true,"eta_keys":true,"fields":7,"status_keys":true,"table":true}
 ```
 exit: 0
+
+## View: title, colour theme and the active stage (UI-06 to UI-08)
+
+These come from owner shaping on 2026-11-30, made while viewing the console. `ui-probe title` reads the page's title and heading. `ui-probe theme` checks three things:
+- the light theme, the chosen dark theme and the system-following dark theme define the same colour set, covering every colour the page uses;
+- the header toggle cycles Auto, then Light, then Dark;
+- a stored choice applies when the page loads.
+
+The probe runs the page's own theme script in a small harness to check the last two. `ui-probe active` renders a running, a paused and a pending stage, each with an estimate. The theme is a view preference, not a pipeline action, so it has no CLI path; docs/ui.md says so.
+
+### UI-06
+The page title and its heading are both "Nanopipe".
+```console
+$ ui-probe title --json
+{"heading":"Nanopipe","title":"Nanopipe"}
+```
+exit: 0
+
+### UI-07
+The page follows the system's light or dark setting by default. A header toggle cycles Auto, Light and Dark, and the choice is remembered in the browser. Both themes define every colour the page uses.
+```console
+$ ui-probe theme --json
+{"cycle":["auto","light","dark","auto"],"follows_system":true,"remembered":"dark","same_colours":true}
+```
+exit: 0
+
+### UI-08
+A circle shows a progress bar only for the active stage (running or paused) and an ETA only for the running stage. A pending stage's estimate stays in the header's finish line and in its details.
+```console
+$ ui-probe active --json
+{"data":{"bar":true,"eta":true},"pretrain":{"bar":false,"eta":false},"tokenizer":{"bar":true,"eta":false}}
+```
+exit: 0
