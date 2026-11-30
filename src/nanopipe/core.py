@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import shutil
 import sys
@@ -316,6 +317,21 @@ def stage_trace(name: str, profile: str, **start):
             signal.signal(signal.SIGTERM, previous_handler if previous_handler is not None else signal.SIG_DFL)
 
 
+def finite_json(value):
+    """Return value with every NaN or infinite float replaced by None, so json.dumps writes valid JSON.
+
+    Stages use NaN as an "empty" marker (a mean over no steps). JSON has no NaN: jq, the UI and the cloud status
+    refuse such a file, so metrics.json records null instead.
+    """
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    if isinstance(value, dict):
+        return {key: finite_json(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [finite_json(item) for item in value]
+    return value
+
+
 @contextmanager
 def stage_run(name: str, profile: str, seed: int, input_path: Path, device: str):
     import torch
@@ -342,7 +358,7 @@ def stage_run(name: str, profile: str, seed: int, input_path: Path, device: str)
             if not (directory / "log.txt").is_file():  # a stage implementation may write its own
                 summary = "contract stub completed" if metrics.get("stub") else "completed"
                 (directory / "log.txt").write_text(f"{name} {summary}\n", encoding="utf-8")
-            (directory / "metrics.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+            (directory / "metrics.json").write_text(json.dumps(finite_json(record), indent=2, allow_nan=False) + "\n", encoding="utf-8")
             (directory / "DONE").write_text("ok\n", encoding="utf-8")
         except BaseException:
             (directory / "DONE").unlink(missing_ok=True)
