@@ -28,7 +28,7 @@ Effects: read, write, exec
 Band: unmeasured
 
 ```bash
-IMPL="$(cd ../.. && pwd)" PATH="$(cd ../.. && pwd):$PATH" bashy conform run CONTRACT.md --dir .
+IMPL="$(cd ../.. && pwd)" PATH="$(pwd):$(cd ../.. && pwd):$PATH" bashy conform run CONTRACT.md --dir .
 ```
 
 ### install
