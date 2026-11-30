@@ -349,7 +349,8 @@ case "$command" in
     stages) echo '{"stages":[{"number":"01","name":"data"},{"number":"03","name":"pretrain"},{"number":"06","name":"sft"}]}' ;;
     eta) [ -z "${FAKE_ETA:-}" ] || echo "$FAKE_ETA" ;;
     status) echo '{"stages":[{"stage":"'"$stage"'","state":"'"$(cat "$trace/state" 2>/dev/null || echo pending)"'"}]}' ;;
-    pause|stop|resume) echo "$command $argv" >> "$NANOPIPE_HOME/verbs.all" ;;
+    pause|stop|resume) echo "$command $argv" >> "$NANOPIPE_HOME/verbs.all"
+        echo "$command PIPELINE=${PIPELINE:-unset}" >> "$NANOPIPE_HOME/verbs.env" ;;
 esac
 case "$command" in
     pause) [ "$(cat "$trace/state" 2>/dev/null)" = running ] || exit 3
@@ -828,6 +829,9 @@ def test_heartbeat_pauses_and_resumes_the_chain(steered):
     assert "STAGE pretrain paused" in log and "STAGE pretrain resumed" in log
     assert (work / "home/verbs").read_text().split("\n")[:2] == ["pause pretrain --json --profile pass1",
                                                                 "resume pretrain --json --profile pass1"]
+    # The heartbeat forks before chain() exports the run settings; control verbs load the chain's snapshot.
+    assert "PIPELINE=unset" not in (work / "home/verbs.env").read_text()
+    assert (work / "run.env").stat().st_mode & 0o077 == 0
 
 
 def test_stop_ends_the_chain_gracefully(steered):

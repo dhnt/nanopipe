@@ -651,7 +651,8 @@ i_control() {
             elif [ "$action" = stop ]; then note="stop requested: the run ends before the job starts"
             else rc=2; note="refused: a job cannot be paused or resumed, only stopped"; fi
         elif [[ "$target" =~ ^[a-z0-9][a-z0-9-]*$ ]] && [[ "$state" == @(running|paused) ]]; then
-            (cd "$repo_root" && ./nanopipe "$action" "$target" --json --profile "$profile") > "$work/control.out" 2>&1 < /dev/null; rc=$?
+            ( [ ! -s "$work/run.env" ] || . "$work/run.env"
+              cd "$repo_root" && ./nanopipe "$action" "$target" --json --profile "$profile" ) > "$work/control.out" 2>&1 < /dev/null; rc=$?
             note=$(jq -r '.message // empty' "$work/control.out" 2>/dev/null | head -n 1)
             [ -n "$note" ] || note="nanopipe $action: exit $rc"
             [ "$action" != stop ] || [ "$rc" -eq 0 ] || note="$note; the run ends at the next step boundary"
@@ -878,6 +879,9 @@ chain() {
     local teacher_stages=",${PASS1_TEACHER_STAGES:-trajectories,rm}," teacher_left
     [ ! -s "$work/sandbox.image" ] || export RLVR_SANDBOX_IMAGE=$(cat "$work/sandbox.image")
     apply_overrides || i_finish failed "PASS1_OVERRIDES: not KEY=VALUE: $bad_pair"
+    # The heartbeat was started before setup and these exports: it loads this snapshot before a control verb, so a
+    # resumed stage runs with the chain's pipeline, settings and overrides. Local only (never synced; may hold tokens).
+    (umask 077; export -p > "$work/run.env")
     mkdir -p "$NANOPIPE_HOME" "$work/evals"
     stages=$(cd "$repo_root" && ./nanopipe stages --profile "$profile" --json | jq -r '.stages[] | .number + " " + .name') || i_finish failed "cannot resolve the stage list"
     [ -n "$stages" ] || i_finish failed "empty stage list"
@@ -978,7 +982,7 @@ instance() {
     mkdir -p "$work/logs" "$work/home"
     export NANOPIPE_HOME=$work/home
     : > "$work/stages.jsonl"
-    rm -f "$work/controls.jsonl" "$work/control.last" "$work/stop.requested" "$work/job.eta" "$work/job.pid"
+    rm -f "$work/run.env" "$work/controls.jsonl" "$work/control.last" "$work/stop.requested" "$work/job.eta" "$work/job.pid"
     i_state setup boot
     trap 'i_finish failed "the runner exited unexpectedly"' EXIT
     # Heartbeat every beat_s: apply a control request, status (progress, ETA, spend), logs and traces;
