@@ -3,12 +3,15 @@ id: 6fefe8b5f8a5
 kind: feature
 title: 'P8: links to each stage''s input and output folders and files (view/open)'
 seq: 57
-status: todo
+status: done
 priority: p1
 created: 2026-11-30T20:53:59.115535Z
+assignee: claude-opus5.5
 sprint: 758
 sprint_id: dc94e64d-1887-5ef9-a67b-c72e2d85cdc1
 sprint_title: 'nanopipe: LLM-JEPA as a swappable SFT implementation'
+closed: 2026-11-30T22:15:01.57534Z
+closed_by: claude-opus5.5
 ---
 
 Owner shaping 2026-11-30: 'pipeline ui enhancement: add links to the input/output folder/files so one could view/open'.
