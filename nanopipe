@@ -1,7 +1,7 @@
 #!/usr/bin/env -S bashy --bashsharp
 # nanopipe command line. Stage selection and dispatch live in stages/pipeline.bsh.
 ~~~py as py
-def utility(command: str, profile: str, home_path: str, root_path: str, arg: str = "", extra: str = "", env_file: str = "") -> int:
+def utility(command: str, profile: str, home_path: str, root_path: str, arg: str = "", extra: str = "", env_file: str = "", question_file: str = "") -> int:
     import os
     import sys
     if env_file:
@@ -34,6 +34,11 @@ def utility(command: str, profile: str, home_path: str, root_path: str, arg: str
         elif command == "eval":
             from nanopipe.stages.eval import run
             return run(profile, run_dir=arg, quiet=extra != "json")
+        elif command == "decide":
+            from nanopipe.decide.answer import answer_file
+            if os.name == "nt" and len(question_file) > 2 and question_file[0] == "/" and question_file[2] == "/":
+                question_file = question_file[1].upper() + ":" + question_file[2:]
+            return answer_file(profile, question_file, run_dir=arg, as_json=extra == "json")
         elif command == "chat":
             from nanopipe.stages.release import chat
             print(chat(profile, arg, int(extra or 32)))
@@ -119,6 +124,17 @@ case "$command_name" in
                 *) pipeline_error "unexpected argument: $1"; exit 2 ;;
             esac
         done ;;
+    decide)
+        # One typed question on stdin; --run picks a completed decide run, else the profile's.
+        while [ "$#" -gt 0 ]; do
+            case "$1" in
+                --profile) [ "$#" -gt 1 ] || { pipeline_error '--profile requires a value'; exit 2; }; pipeline_profile_name=$2; shift 2 ;;
+                --run) [ "$#" -gt 1 ] || { pipeline_error '--run requires a value'; exit 2; }; pipeline_arg=$2; shift 2 ;;
+                --json) pipeline_extra=json; shift ;;
+                *) pipeline_error "unexpected argument: $1"; exit 2 ;;
+            esac
+        done
+        if [ -n "$pipeline_arg" ] && [[ "$pipeline_arg" != /* ]]; then pipeline_arg="$(pwd -P)/$pipeline_arg"; fi ;;
     chat)
         if [ "$#" -gt 0 ] && [[ $1 != --* ]]; then pipeline_arg=$1; shift; fi
         while [ "$#" -gt 0 ]; do
@@ -150,5 +166,10 @@ case "$command_name" in
     run) pipeline_stage_run "$pipeline_arg" ;;
     *) fence_env=$(mktemp) || { pipeline_error 'cannot create a temp file'; exit 2; }
        env -0 > "$fence_env" || { pipeline_error 'cannot snapshot the environment'; exit 2; }
-       status := py.utility(command_name, pipeline_profile_name, NANOPIPE_HOME, pipeline_root, pipeline_arg, pipeline_extra, fence_env); exit "$status" ;;
+       fence_question=""
+       if [ "$command_name" = decide ]; then
+           fence_question=$(mktemp) || { pipeline_error 'cannot create a temp file'; exit 2; }
+           cat > "$fence_question" || { pipeline_error 'cannot read the question from stdin'; exit 2; }
+       fi
+       status := py.utility(command_name, pipeline_profile_name, NANOPIPE_HOME, pipeline_root, pipeline_arg, pipeline_extra, fence_env, fence_question); exit "$status" ;;
 esac

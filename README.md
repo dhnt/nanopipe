@@ -77,6 +77,9 @@ dataset card for stages 06 to 08; see [`data/trajectories/README.md`](data/traje
 calibrated typed-decision head on the profile's SFT run, or on `INIT_FROM` (a completed run, or a pinned
 permissive Hugging Face model `hf:<org>/<name>@<sha>`). It writes `decider/` and metrics (accuracy, Brier, ECE,
 flips under reversed options, latency) and feeds no later stage; see [`docs/plan-decide.md`](docs/plan-decide.md).
+`./nanopipe decide --profile P --json < question.json` answers one typed question with that decider (or the
+one of `--run DIR`) and prints `{type, probabilities, answer}` (plus `value` for a score question); its contract
+is [`shapeware/decide/`](shapeware/decide/).
 
 Long GPU runs belong only on the approved GPU host after the host safety gate.
 
