@@ -51,6 +51,10 @@ def utility(command: str, profile: str, home_path: str, root_path: str, arg: str
             import json
             from nanopipe.stages.release import stop
             print(json.dumps(stop(profile)))
+        elif command.startswith("files:"):
+            import json
+            from nanopipe.files import main
+            return main(command.split(":", 1)[1], arg, json.loads(extra or "{}"))
         elif command.startswith("control:"):
             import json
             from nanopipe.control import main
@@ -126,6 +130,19 @@ case "$command_name" in
             pause|logs) [ -n "$pipeline_arg" ] || { pipeline_error "$command_name requires a stage"; exit 2; } ;;
             stop) [ -n "$pipeline_arg" ] || [ "$pipeline_now" = 0 ] || { pipeline_error 'stop --now requires a stage'; exit 2; } ;;
         esac ;;
+    files|open)
+        # files STAGE lists the stage's input folder and run directory; open STAGE shows one in the file manager.
+        pipeline_which=output
+        while [ "$#" -gt 0 ]; do
+            case "$1" in
+                --profile) [ "$#" -gt 1 ] || { pipeline_error '--profile requires a value'; exit 2; }; pipeline_profile_name=$2; shift 2 ;;
+                --json) pipeline_json=1; shift ;;
+                --input|--output) [ "$command_name" = open ] || { pipeline_error "unexpected argument: $1"; exit 2; }; pipeline_which=${1#--}; shift ;;
+                --*) pipeline_error "unexpected argument: $1"; exit 2 ;;
+                *) [ -z "$pipeline_arg" ] || { pipeline_error "unexpected argument: $1"; exit 2; }; pipeline_arg=$1; shift ;;
+            esac
+        done
+        [ -n "$pipeline_arg" ] || { pipeline_error "$command_name requires a stage"; exit 2; } ;;
     stages|fixture|chain|source)
         while [ "$#" -gt 0 ]; do
             case "$1" in
@@ -212,6 +229,7 @@ case "$command_name" in
         fi ;;
     eta|start|pause|resume|logs) pipeline_control_prepare "$command_name" || exit 2; run_fence "control:$command_name" ;;
     chain) pipeline_chain ;;
+    files|open) pipeline_files_prepare "$pipeline_arg" || exit 2; run_fence "files:$command_name" ;;
     run) pipeline_stage_run "$pipeline_arg" ;;
     *) run_fence "$command_name" ;;
 esac

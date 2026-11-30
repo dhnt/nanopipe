@@ -121,6 +121,28 @@ $ ui-probe live-core --json
 ```
 exit: 0
 
+## Input and output folders (UI-15, UI-16)
+
+This comes from owner shaping on 2026-11-30, made while viewing the console, and is for humans: it makes the pipeline easier to navigate. Owner: "pipeline ui enhancement: add links to the input/output folder/files so one could view/open". The CLI comes first: `nanopipe files STAGE --json` lists the stage's input folder (as the runner resolves it) and its run directory, and `nanopipe open STAGE --input|--output` shows one in the file manager (pipeline P-49 to P-54).
+
+`ui-probe files` and `ui-probe views` write the fixture into the temporary home, add a 300 KiB text file to pretrain's run directory and a link `escape` from the home to a folder outside it, and start the page's own bridge (`stages/ui.bsh serve`) on a free loopback port, with `NANOPIPE_OPENER` set to a recorder so no window opens. `files` reads `api/files?stage=pretrain` from the bridge, renders the page with pretrain selected and requests every link the page shows. `views` requests the bridge's read-only views directly. The bridge serves views from the run home and the repository's `data` folder only.
+
+### UI-15
+The details panel shows the selected stage's input and output folders as links that open in a new tab, a short list of their files with each file a link, and an Open folder button per folder whose tooltip is the CLI verb. Every link is served.
+```console
+$ ui-probe files --json
+{"input":{"files":["tokenizer.pkl"],"folder":"view/home/tokenizer/tiny/","open":"nanopipe open pretrain --input --profile tiny --json"},"links_served":true,"new_tab":true,"output":{"files":["DONE","ckpt/meta_000000.json","ckpt/model_000000.pt","notes.txt"],"folder":"view/home/runs/tiny/03-pretrain/","open":"nanopipe open pretrain --output --profile tiny --json"}}
+```
+exit: 0
+
+### UI-16
+The bridge's views are read only and stay inside their roots: a folder listing, a text file inline and capped at 256 KiB with a truncated note, any other file as a download. A path with '..' (also percent-encoded), an absolute path, a link that leaves the root, an unknown root and a request for another host are refused with 403; other methods are not served. Open folder runs `nanopipe open` through the bridge.
+```console
+$ ui-probe views --json
+{"absolute":403,"dotdot":403,"download":"attachment","encoded_dotdot":403,"listing":200,"missing":404,"open":{"exit":0,"opened":true},"other_host":403,"post":404,"put":501,"symlink":403,"text":200,"truncated":true,"unknown_root":403}
+```
+exit: 0
+
 ## Retired assertions
 
 Retired assertions are kept word for word as blockquotes, so the runner does not execute them. Each comes with the SHA-256 of its original text (the heading line through `exit:`, with a trailing newline), the assertion that supersedes it, and the ruling.

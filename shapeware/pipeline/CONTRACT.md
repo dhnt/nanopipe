@@ -493,3 +493,56 @@ $ nanopipe eta --profile tiny --json | jq -c '[.likely, [.stages[] | [.stage, .b
 [null,[["data","done"],["tokenizer","done"],["pretrain","done"],["midtrain","history"],["longctx","unknown"],["trajectories","unknown"]]]
 ```
 exit: 0
+
+## Input and output folders (P-49 to P-54)
+
+Owner shaping 2026-11-30: "pipeline ui enhancement: add links to the input/output folder/files so one could view/open". The console shows these folders to people; agents use these verbs. `nanopipe files STAGE [--json] [--profile P]` lists the stage's input folder, resolved the way `run` resolves it (the `data` or `tokenizer` folder, an earlier stage's run directory, or `INIT_FROM`), and its run directory, each with its files: relative path, size and modified time (open values). An `hf:` input and a stage with no input are not local folders. `nanopipe open STAGE [--input|--output] [--json]` shows one folder in the OS file manager; `NANOPIPE_OPENER` names another command for it. Exit codes: 0 ok, 2 usage, 3 the folder does not exist yet (`files`: the run directory), 4 not a local folder, 5 no file manager. These assertions follow P-48: pretrain is done and release has never run.
+
+### P-49
+`files` names pretrain's input (the tokenizer folder) and lists its run directory.
+```console
+$ sh -c 'nanopipe files pretrain --profile tiny --json | jq -c "[.input.spec, .input.local, (.input.path | endswith(\"/tokenizer/tiny\")), .output.exists, ([.output.files[].path] | index(\"DONE\") != null)]"'
+["tokenizer",true,true,true,true]
+```
+exit: 0
+
+### P-50
+A stage that has not run yet has no folders; `files` says so and exits 3.
+```console
+$ nanopipe files release --profile tiny
+input: .../runs/tiny/11-distill (not created yet)
+output: .../runs/tiny/12-release (not created yet)
+```
+exit: 3
+
+### P-51
+`open` hands the run directory to the file manager command.
+```console
+$ sh -c 'NANOPIPE_OPENER=true nanopipe open pretrain --profile tiny --json | jq -c "[.ok, .which, (.path | endswith(\"/runs/tiny/03-pretrain\"))]"'
+[true,"output",true]
+```
+exit: 0
+
+### P-52
+`open` refuses a folder that does not exist yet: exit 3.
+```console
+$ nanopipe open release --profile tiny --json
+{"ok":false,"stage":"release","which":"output","path":"...","message":"..."}
+```
+exit: 3
+
+### P-53
+`open --input` refuses a stage whose input is not a local folder: exit 4.
+```console
+$ nanopipe open data --input --profile tiny
+nanopipe: data: the input is not a local folder: none
+```
+exit: 4
+
+### P-54
+`files` needs a stage (so does `open`).
+```console
+$ nanopipe files --profile tiny
+nanopipe: files requires a stage
+```
+exit: 2

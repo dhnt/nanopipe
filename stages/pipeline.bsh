@@ -207,6 +207,38 @@ pipeline_control_prepare() {
           restart:(env.RESTART=="1"),trace:(env.TRACE=="1"),follow:(env.FOLLOW=="1"),seed:env.SEED}')
 }
 
+# The folder a stage reads, from its resolved input (a stage name, an INIT_FROM path or hf: spec, or empty):
+# sets input_dir and input_name. Shared by the runner and `nanopipe files|open` (P8), so both name the same folder.
+pipeline_resolve_input() {
+    local input=$1
+    input_dir="" input_name=""
+    [ -n "$input" ] || return 0
+    if [ "$input" = data ]; then input_dir="$NANOPIPE_HOME/data/$pipeline_profile_name"
+    elif [ "$input" = tokenizer ]; then input_dir="$NANOPIPE_HOME/tokenizer/$pipeline_profile_name"
+    elif [ "$input" = "${INIT_FROM:-}" ]; then input_dir=$input
+    else
+        input_dir="$NANOPIPE_HOME/runs/$pipeline_profile_name/$(pipeline_field "$input" number)-$input"
+        input_name=$input
+    fi
+}
+
+# `nanopipe files|open STAGE`: the stage's input folder (as the runner resolves it) and its run directory,
+# handed to nanopipe.files as one JSON object in pipeline_extra. A stage outside the selection has no input.
+pipeline_files_prepare() {
+    local name=$1 row="" candidate number input="" selected_flag=false
+    pipeline_select || return 2
+    number=$(pipeline_field "$name" number)
+    [ -n "$number" ] || { pipeline_error "unknown stage: $name"; return 2; }
+    for candidate in "${resolved[@]}"; do
+        if [ "$(printf '%s' "$candidate" | jq -r .name)" = "$name" ]; then row=$candidate; break; fi
+    done
+    if [ -n "$row" ]; then input=$(printf '%s' "$row" | jq -r '.input // empty'); selected_flag=true; fi
+    pipeline_resolve_input "$input"
+    pipeline_extra=$(INPUT=$input INPUT_DIR=$input_dir RUN_DIR="$NANOPIPE_HOME/runs/$pipeline_profile_name/$number-$name" \
+        SELECTED=$selected_flag JSON=$pipeline_json WHICH=${pipeline_which:-output} jq -cn \
+        '{input:env.INPUT,input_dir:env.INPUT_DIR,run_dir:env.RUN_DIR,selected:(env.SELECTED=="true"),json:(env.JSON=="1"),which:env.WHICH}')
+}
+
 pipeline_stage_run() {
     local name=$1 row file input number input_dir="" token_dir="$NANOPIPE_HOME/tokenizer/$pipeline_profile_name" input_name="" state_file
     pipeline_select || return 2
@@ -224,20 +256,10 @@ pipeline_stage_run() {
     file=$(printf '%s' "$row" | jq -r .file)
     input=$(printf '%s' "$row" | jq -r '.input // empty')
     if [ "$name" = eval ] && [ "$pipeline_eval_implicit" = 1 ]; then input=""; fi
-    if [ -n "$input" ]; then
-        if [ "$input" = data ]; then input_dir="$NANOPIPE_HOME/data/$pipeline_profile_name"
-        elif [ "$input" = tokenizer ]; then input_dir=$token_dir
-        elif [[ "$input" == hf:* ]] && [ "$input" = "${INIT_FROM:-}" ]; then
-            input_dir=$input
-        elif [ "$input" = "${INIT_FROM:-}" ] && [ -n "${INIT_FROM:-}" ]; then
-            input_dir=$input
-            pipeline_validate_init "$name" "$input_dir" || { pipeline_mark_state refused; return 2; }
-            input_name=$(ORDER="$(pipeline_field "$name" order)" jq -r '[.stages[] | select(.kind == "checkpoint" and .order < (env.ORDER|tonumber))][-1].name // empty' "$pipeline_registry")
-        else
-            number=$(pipeline_field "$input" number)
-            input_dir="$NANOPIPE_HOME/runs/$pipeline_profile_name/$number-$input"
-            input_name=$input
-        fi
+    pipeline_resolve_input "$input"
+    if [ -n "$input" ] && [[ "$input" != hf:* ]] && [ "$input" = "${INIT_FROM:-}" ]; then
+        pipeline_validate_init "$name" "$input_dir" || { pipeline_mark_state refused; return 2; }
+        input_name=$(ORDER="$(pipeline_field "$name" order)" jq -r '[.stages[] | select(.kind == "checkpoint" and .order < (env.ORDER|tonumber))][-1].name // empty' "$pipeline_registry")
     fi
     local kind consumes
     kind=$(pipeline_field "$name" kind)

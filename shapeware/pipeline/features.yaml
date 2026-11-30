@@ -115,3 +115,13 @@
     - P-42 to P-45 pause pretrain, resume it to the uninterrupted checkpoint bytes and keep each transition in the trace.
     - P-46 and P-47 stop a stage without a resume point and refuse to resume it without --restart (exit 4).
     - P-48 labels each stage's ETA basis and reports an unknown finish as null.
+- id: stage-files
+  effort: 2
+  status: verified
+  intent: "For humans: easier to navigate (owner shaping 2026-11-30, P8: \"add links to the input/output folder/files so one could view/open\"). The CLI comes first: list a stage's input folder and run directory with their files, and open one in the file manager, with distinct exit codes."
+  acceptance:
+    - P-49 lists pretrain's input (the tokenizer folder) and its run directory.
+    - P-50 reports a stage that has not run yet and exits 3.
+    - P-51 hands the run directory to the file manager command.
+    - P-52 and P-53 refuse a missing folder (exit 3) and an input that is not a local folder (exit 4).
+    - P-54 requires a stage (exit 2).
