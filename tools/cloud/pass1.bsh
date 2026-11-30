@@ -440,7 +440,14 @@ setup_teacher() {  # llama.cpp at the pinned commit with CUDA; the build copy ke
                 git --external=true fetch -q --depth 1 origin 918fe468dbaae80bcdaf975c1b368023f2578ead && git --external=true checkout -q --detach FETCH_HEAD) || return 1
         fi
     fi
-    cmake -S "$src" -B "$src/build" -DGGML_CUDA=ON -DLLAMA_CURL=OFF -DCMAKE_BUILD_TYPE=Release &&
+    # The image ships the CUDA toolkit outside the boot PATH; build for this GPU only (L40S = 89).
+    local nvcc=${PASS1_NVCC:-}
+    [ -n "$nvcc" ] || nvcc=$(command -v nvcc || ls -1 /usr/local/cuda/bin/nvcc /usr/local/cuda-*/bin/nvcc 2>/dev/null | sort -V | tail -1)
+    [ -n "$nvcc" ] && [ -x "$nvcc" ] || { echo "no CUDA compiler (nvcc) on this image"; return 1; }
+    export PATH=$(dirname "$nvcc"):$PATH
+    echo "NVCC $nvcc"; "$nvcc" --version | tail -2
+    cmake -S "$src" -B "$src/build" -DGGML_CUDA=ON -DLLAMA_CURL=OFF -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_CUDA_COMPILER="$nvcc" -DCMAKE_CUDA_ARCHITECTURES="${PASS1_CUDA_ARCH:-89}" &&
         cmake --build "$src/build" -j "$(nproc)" --target llama-server llama-quantize || return 1
     if [ ! -f "$gguf" ]; then
         if [ -n "${PASS1_TEACHER_GGUF_URL:-}" ]; then
