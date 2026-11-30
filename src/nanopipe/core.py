@@ -110,6 +110,134 @@ def save_checkpoint(name: str, profile: str, model, meta: dict) -> None:
     nanochat_save(str(checkpoint_dir(name, profile)), 0, model.state_dict(), None, meta)
 
 
+# ---------------------------------------------------------------- trace and progress
+# Every stage directory keeps an append-only .trace/trace.jsonl (start, progress, end, fail) and, while
+# a loop runs, an atomically replaced .trace/progress.json. They sit in a hidden folder so the run
+# directory still lists exactly DONE, ckpt, log.txt and metrics.json. Writing them never fails a
+# stage: a full disk costs the trace, not a multi-hour run.
+TRACE_DIR = ".trace"
+
+def _stamp(ts: float) -> str:
+    return datetime.fromtimestamp(ts, timezone.utc).isoformat()
+
+
+def trace_event(directory: Path, event: str, **fields) -> None:
+    """Append one event line to the stage directory's ``.trace/trace.jsonl``."""
+    ts = time.time()
+    line = json.dumps({"time": _stamp(ts), "ts": ts, "event": event, **fields}, default=str)
+    try:
+        (Path(directory) / TRACE_DIR).mkdir(parents=True, exist_ok=True)
+        with open(Path(directory) / TRACE_DIR / "trace.jsonl", "a", encoding="utf-8") as handle:
+            handle.write(line + "\n")
+    except OSError as exc:
+        print(f"nanopipe: trace: {exc}", file=sys.stderr, flush=True)
+
+
+def _duration(seconds: float | None) -> str:
+    if seconds is None:
+        return "-"
+    minutes = int(seconds // 60)
+    return f"{minutes // 60}h{minutes % 60:02d}m" if minutes >= 60 else f"{minutes}m{int(seconds % 60):02d}s"
+
+
+def _value(value):
+    """A report value as a plain number; a tensor is read (and synced) only here, when a report is due."""
+    if callable(value):
+        value = value()
+    if hasattr(value, "detach"):
+        value = value.detach().float().item()
+    if isinstance(value, float) and value != value or value in (float("inf"), float("-inf")):
+        return str(value)  # JSON has no NaN or infinity; keep the fact readable
+    return value
+
+
+class _Tracer:
+    """Progress state of one running stage; see ``progress``."""
+
+    def __init__(self, name: str, profile: str, directory: Path):
+        self.name, self.profile, self.directory = name, profile, Path(directory)
+        self.interval = float(os.environ.get("NANOPIPE_PROGRESS_S") or 60)
+        self.started = time.monotonic()
+        self.series = None          # (phase, total) of the loop being reported
+        self.base = (0, 0.0)        # (step, monotonic time) at the first call of the series
+        self.last = None            # monotonic time of the last report
+
+    def progress(self, step: int, total: int, loss=None, phase: str | None = None, **metrics) -> None:
+        now = time.monotonic()
+        if (phase, total) != self.series:
+            self.series, self.base, self.last = (phase, total), (step, now), None
+        if self.last is not None and step < total and now - self.last < self.interval:
+            return None
+        self.last = now
+        done, at = step - self.base[0], now - self.base[1]
+        rate = done / at if done > 0 and at > 0 else None
+        record = {"stage": self.name, "profile": self.profile, **({"phase": phase} if phase else {}),
+                  "step": step, "total": total, "loss": _value(loss),
+                  "steps_per_s": rate, "eta_s": (total - step) / rate if rate else None,
+                  "elapsed_s": now - self.started,
+                  **{key: _value(value) for key, value in metrics.items()}}
+        try:
+            folder = self.directory / TRACE_DIR
+            folder.mkdir(parents=True, exist_ok=True)
+            temp = folder / "progress.json.tmp"
+            temp.write_text(json.dumps({"time": _stamp(time.time()), **record}, default=str) + "\n", encoding="utf-8")
+            os.replace(temp, folder / "progress.json")
+        except OSError as exc:
+            print(f"nanopipe: progress: {exc}", file=sys.stderr, flush=True)
+        trace_event(self.directory, "progress", **record)
+        loss_text = f" loss={record['loss']:.4f}" if isinstance(record["loss"], (int, float)) else ""
+        rate_text = f" {rate:.3g} steps/s" if rate else ""
+        print(f"nanopipe: {self.name}{f' {phase}' if phase else ''} step {step}/{total}{loss_text}{rate_text}"
+              f" eta={_duration(record['eta_s'])}", file=sys.stderr, flush=True)
+        return None
+
+
+_TRACERS: list[_Tracer] = []
+
+
+def progress(step: int, total: int, loss=None, **metrics) -> str | None:
+    """Report loop progress of the running stage: ``step`` of ``total`` done.
+
+    Writes .trace/progress.json, a ``progress`` trace event and one stderr line, at most once per
+    NANOPIPE_PROGRESS_S seconds (default 60), always on the first call of a loop (a new
+    ``phase`` or ``total``) and on the last step. ``loss`` and metric values may be tensors or
+    callables; they are read only when a report is due. Outside a stage run it does nothing.
+    Call it once per step: it is cheap when no report is due.
+
+    Returns the loop's control request: always None for now. The planned pause/stop verbs
+    (P3) will return "pause" or "stop" here, so each loop keeps the value where it will act.
+    """
+    return _TRACERS[-1].progress(step, total, loss, **metrics) if _TRACERS else None
+
+
+@contextmanager
+def stage_trace(name: str, profile: str, directory: Path, **start):
+    """Trace one stage run: ``start`` now, then ``end`` (wall_s) or ``fail`` (the error), appended
+    to .trace/trace.jsonl, which survives reruns and resumes. Inside, ``progress`` reports to this stage.
+    A nested trace of the same directory (a stage entry point inside the shared runner) adds no
+    second start/end."""
+    directory = Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    outer = all(t.directory.resolve() != directory.resolve() for t in _TRACERS)
+    tracer = _Tracer(name, profile, directory)
+    _TRACERS.append(tracer)
+    started = time.time()
+    if outer:
+        trace_event(directory, "start", stage=name, profile=profile, pid=os.getpid(),
+                    impl=os.environ.get("NANOPIPE_IMPL") or "default", **start)
+    try:
+        yield tracer
+        if outer:
+            trace_event(directory, "end", stage=name, profile=profile, wall_s=time.time() - started)
+    except BaseException as exc:
+        if outer:
+            trace_event(directory, "fail", stage=name, profile=profile, wall_s=time.time() - started,
+                        error_type=type(exc).__name__, error=str(exc)[:2000])
+        raise
+    finally:
+        _TRACERS.remove(tracer)
+
+
 @contextmanager
 def stage_run(name: str, profile: str, seed: int, input_path: Path, device: str):
     import torch
@@ -119,27 +247,28 @@ def stage_run(name: str, profile: str, seed: int, input_path: Path, device: str)
     (directory / "log.txt").unlink(missing_ok=True)
     started_ts = time.time()
     metrics = {}
-    try:
-        yield metrics
-        finished_ts = time.time()
-        record = {
-            "stage": name, "profile": profile, "seed": seed, "input": str(input_path),
-            "started": datetime.fromtimestamp(started_ts, timezone.utc).isoformat(),
-            "finished": datetime.fromtimestamp(finished_ts, timezone.utc).isoformat(),
-            "wall_s": finished_ts - started_ts, "device": device,
-            "torch": torch.__version__,
-            "peak_mem_bytes": torch.cuda.max_memory_allocated() if device == "cuda" else 0,
-            "metrics": {"impl": os.environ["NANOPIPE_IMPL"], **metrics}
-            if os.environ.get("NANOPIPE_IMPL") not in (None, "default") else metrics,
-        }
-        if not (directory / "log.txt").is_file():  # a stage implementation may write its own
-            summary = "contract stub completed" if metrics.get("stub") else "completed"
-            (directory / "log.txt").write_text(f"{name} {summary}\n", encoding="utf-8")
-        (directory / "metrics.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
-        (directory / "DONE").write_text("ok\n", encoding="utf-8")
-    except BaseException:
-        (directory / "DONE").unlink(missing_ok=True)
-        raise
+    with stage_trace(name, profile, directory, seed=seed, input=str(input_path), device=device):
+        try:
+            yield metrics
+            finished_ts = time.time()
+            record = {
+                "stage": name, "profile": profile, "seed": seed, "input": str(input_path),
+                "started": datetime.fromtimestamp(started_ts, timezone.utc).isoformat(),
+                "finished": datetime.fromtimestamp(finished_ts, timezone.utc).isoformat(),
+                "wall_s": finished_ts - started_ts, "device": device,
+                "torch": torch.__version__,
+                "peak_mem_bytes": torch.cuda.max_memory_allocated() if device == "cuda" else 0,
+                "metrics": {"impl": os.environ["NANOPIPE_IMPL"], **metrics}
+                if os.environ.get("NANOPIPE_IMPL") not in (None, "default") else metrics,
+            }
+            if not (directory / "log.txt").is_file():  # a stage implementation may write its own
+                summary = "contract stub completed" if metrics.get("stub") else "completed"
+                (directory / "log.txt").write_text(f"{name} {summary}\n", encoding="utf-8")
+            (directory / "metrics.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+            (directory / "DONE").write_text("ok\n", encoding="utf-8")
+        except BaseException:
+            (directory / "DONE").unlink(missing_ok=True)
+            raise
 
 
 FIXTURE_TEXT = [

@@ -23,6 +23,7 @@ from nanopipe.core import (
     UsageError,
     load_checkpoint,
     profile_values,
+    progress,
     save_checkpoint,
     stage_dir,
     stage_run,
@@ -303,6 +304,8 @@ def _train(profile: str, seed: int, extension: TrainingExtension | None = None) 
             losses.append(float(loss.detach()))
             supervised_tokens += target_count
             examples_seen += len(indices)
+            control = progress(step + 1, total_steps, losses[-1],
+                               jepa_loss=extension.losses[-1] if getattr(extension, "losses", None) else None)  # P3 acts on control (pause/stop)
         after_rate = domain_pass_rate(model, tokenizer, cases, seed, max_new_tokens)
         meta = dict(meta)
         meta.update({

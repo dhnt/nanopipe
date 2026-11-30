@@ -93,6 +93,8 @@ def _generate_teacher_sequences(teacher, tokenizer, texts, seq_len: int, count: 
 def distill_student(student, teacher, tokenizer, texts, seq_len: int, steps: int, seed: int):
     import torch
 
+    from nanopipe.core import progress
+
     sequences = _generate_teacher_sequences(teacher, tokenizer, texts, seq_len)
     if not sequences:
         raise ValueError("teacher produced no sequences for distillation")
@@ -104,7 +106,7 @@ def distill_student(student, teacher, tokenizer, texts, seq_len: int, steps: int
     opt = torch.optim.AdamW((p for p in student.parameters() if p.requires_grad), lr=1e-3)
     generator = torch.Generator().manual_seed(seed)
     final_loss = 0.0
-    for _ in range(max(1, steps)):
+    for step in range(max(1, steps)):
         idx = int(torch.randint(len(sequences), (1,), generator=generator))
         ids = sequences[idx]
         x = torch.tensor([ids[:-1]], device=student.get_device())
@@ -114,6 +116,7 @@ def distill_student(student, teacher, tokenizer, texts, seq_len: int, steps: int
         loss.backward()
         opt.step()
         final_loss = float(loss.detach())
+        control = progress(step + 1, max(1, steps), final_loss)  # P3 acts on control (pause/stop)
     return {"distill_sequences": len(sequences), "distill_train_loss": final_loss}
 
 

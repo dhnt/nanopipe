@@ -62,6 +62,10 @@ version for the run; do not use the CPU extra there.
 
 Set `NANOPIPE_HOME` to choose the output root (default `./.nanopipe`). Runs write
 `runs/<profile>/<NN>-<stage>/{ckpt,metrics.json,log.txt,DONE}`.
+Each run also appends `start`, `progress`, `end` or `fail` events to
+`.trace/trace.jsonl` there, keeps the loop's latest report in `.trace/progress.json`,
+and prints one progress line to stderr at most every `NANOPIPE_PROGRESS_S` seconds
+(default 60; always the first and last step).
 The tiny fixture writes `shard_*.parquet`, `tokenizer.pkl`, and nanochat
 `model_000000.pt`/`meta_000000.json` checkpoints. Stage stubs pass a real
 checkpoint forward without training. `DONE` is

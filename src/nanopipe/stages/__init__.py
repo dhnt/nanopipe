@@ -114,6 +114,7 @@ def wsd_decay_train(
     lr_start: float,
     lr_end: float,
     seed: int,
+    phase: str | None = None,
 ) -> tuple[list[float], float, float]:
     """Run ``steps`` AdamW steps with linear WSD-style decay to ``lr_end``.
 
@@ -121,6 +122,8 @@ def wsd_decay_train(
     tensor on the model's device. Returns (per-step losses, first, last).
     """
     import torch.nn.utils as nn_utils
+
+    from nanopipe.core import progress
 
     torch.manual_seed(seed)
     model.train()
@@ -137,6 +140,7 @@ def wsd_decay_train(
         nn_utils.clip_grad_norm_(model.parameters(), 1.0)
         optimizer.step()
         losses.append(float(loss.detach()))
+        control = progress(step + 1, steps, losses[-1], phase=phase)  # P3 acts on control (pause/stop)
     first = losses[0] if losses else float("nan")
     last = losses[-1] if losses else float("nan")
     return losses, first, last

@@ -48,6 +48,9 @@ def test_fixture_is_loadable_and_every_stub_runs(tmp_path, monkeypatch):
         assert set(metrics) == {"stage", "profile", "seed", "input", "started", "finished", "wall_s", "device", "torch", "peak_mem_bytes", "metrics"}
         assert metrics["stage"] == name
         assert metrics["device"] == "cpu"
+        trace = [json.loads(line) for line in (directory / ".trace/trace.jsonl").read_text().splitlines()]
+        assert [trace[0]["event"], trace[-1]["event"]] == ["start", "end"], (name, trace)   # S758 P2
+        assert trace[-1]["wall_s"] >= 0 and {e["event"] for e in trace} <= {"start", "progress", "end"}
         if stage["kind"] == "checkpoint":
             # Stages now train, so weights may change; the contract is that every
             # checkpoint-producing stage writes a loadable nanochat checkpoint of the same shape.

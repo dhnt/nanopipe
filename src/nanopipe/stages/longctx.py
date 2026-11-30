@@ -181,7 +181,8 @@ def run(profile: str, seed: int) -> dict:
                 return model(inputs.to(device), targets.to(device))
             return loss_sum / count
 
-        losses, _, _ = wsd_decay_train(model, compute_loss, steps, lr_start, lr_end, seed + ratio)
+        losses, _, _ = wsd_decay_train(model, compute_loss, steps, lr_start, lr_end, seed + ratio,
+                                     phase=f"seq_len={seq_len}")
         entry["train_loss_mean"] = sum(losses) / len(losses) if losses else float("nan")
         all_losses.extend(losses)
         curriculum.append(entry)

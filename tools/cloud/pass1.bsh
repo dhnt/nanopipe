@@ -332,8 +332,14 @@ on_exit() {
     exit "$rc"
 }
 
+# The running stage's latest progress (status.json .progress) as POLL fields: step=N/M loss=X eta=XhYYm.
+poll_progress='.progress // empty | "step=\(.step)/\(.total)"
+    + (if (.loss|type) == "number" then " loss=\(.loss * 1000 | round / 1000)" else "" end)
+    + (if (.eta_s|type) == "number" then (.eta_s | floor) as $s | ($s % 3600 / 60 | floor | tostring) as $m
+        | " eta=\($s / 3600 | floor)h\(if ($m|length) < 2 then "0" + $m else $m end)m" else "" end)'
+
 poll() {  # sets stop_reason and stop_code
-    local desc state launched elapsed status istate stage updated now spent projected misses=0
+    local desc state launched elapsed status istate stage updated now spent projected progress misses=0
     while :; do
         now=$(date +%s)
         if desc=$(awsx ec2 describe-instances --instance-ids "$instance_id" --output json 2>/dev/null); then
@@ -352,7 +358,8 @@ poll() {  # sets stop_reason and stop_code
         [[ "$updated" =~ ^[0-9]+$ ]] || updated=0
         spent=$(calc '$a * $b / 3600' "$rate" "$elapsed")
         projected=$(calc '$a * ($b + $c) / 3600' "$rate" "$elapsed" "$((poll_s + margin_s))")
-        say "POLL instance=$state run=$istate stage=$stage elapsed=${elapsed}s spent=USD $(usd "$spent") projected=USD $(usd "$projected")"
+        progress=$(printf '%s' "$status" | jq -r "$poll_progress" 2>/dev/null) || progress=""
+        say "POLL instance=$state run=$istate stage=$stage elapsed=${elapsed}s spent=USD $(usd "$spent") projected=USD $(usd "$projected")${progress:+ $progress}"
         stop_reason=""
         if [ "$istate" = done ]; then stop_reason="complete"; stop_code=0
         elif [ "$istate" = failed ]; then stop_reason="stage failure: $(printf '%s' "$status" | jq -r '.reason // "unknown"')"; stop_code=3
@@ -416,13 +423,23 @@ terminate_all() {
 
 # ---------------------------------------------------------------- on the instance
 
+i_progress() {  # the newest stage progress report under the run home (.trace/progress.json), or {}
+    local file latest=""
+    for file in "$NANOPIPE_HOME"/runs/*/*/.trace/progress.json; do
+        [ -f "$file" ] || continue
+        [ -n "$latest" ] && [ ! "$file" -nt "$latest" ] || latest=$file
+    done
+    [ -n "$latest" ] && jq -c '{stage,phase,step,total,loss,eta_s,steps_per_s,time}' "$latest" 2>/dev/null || echo '{}'
+}
 i_put_status() {
     local rows=()
     [ ! -s "$work/stages.jsonl" ] || mapfile -t rows < "$work/stages.jsonl"
     RUN=$run_id STATE=$(cat "$work/state") STAGE=$(cat "$work/stage") REASON=$(cat "$work/reason") NOW=$(date +%s) \
-        CODE=${DATA_CODE_SOURCE:-cleared-repos} ROWS=$(json_array "${rows[@]}") RESTORED=$restore_from JOB=$job jq -c -n \
+        CODE=${DATA_CODE_SOURCE:-cleared-repos} ROWS=$(json_array "${rows[@]}") RESTORED=$restore_from JOB=$job PROGRESS=$(i_progress) jq -c -n \
         '{run_id:env.RUN,state:env.STATE,stage:env.STAGE,reason:env.REASON,updated:(env.NOW|tonumber),code_source:env.CODE,stages:(env.ROWS|fromjson)}
-         + (if env.RESTORED != "" then {restored_from:env.RESTORED} else {} end) + (if env.JOB != "" then {job:env.JOB} else {} end)' > "$work/status.tmp" &&
+         + (if env.RESTORED != "" then {restored_from:env.RESTORED} else {} end) + (if env.JOB != "" then {job:env.JOB} else {} end)
+         + ((env.PROGRESS|fromjson) as $p | if ($p.stage // "") != "" and (env.STAGE == $p.stage or (env.STAGE|startswith($p.stage + " "))
+              or (env.STAGE|startswith("job"))) then {progress:$p} else {} end)' > "$work/status.tmp" &&
         mv "$work/status.tmp" "$work/status.json" &&
         awsx s3 cp "$work/status.json" "$run_url/status.json" --only-show-errors
 }

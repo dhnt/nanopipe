@@ -15,6 +15,7 @@ import torch
 
 from nanopipe.core import (UsageError, checkpoint_dir, data_dir, load_checkpoint, profile_values,
                            save_checkpoint, stage_run, tokenizer_dir)
+from nanopipe.core import progress as report_progress  # `progress` here is the resume state
 from nanopipe.device import compute_dtype, resolve_device
 from .stream import TextStream, TokenStream
 
@@ -194,6 +195,7 @@ def train(profile: str, seed: int | None = None) -> dict:
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             muon.step()
             adamw.step()
+            control = report_progress(step + 1, steps, loss)  # P3 acts on control (pause/stop)
             if (step + 1) % every == 0 or step + 1 == steps:
                 _save_progress(progress_path, {
                     "fingerprint": fingerprint, "model": model.state_dict(), "meta": meta,

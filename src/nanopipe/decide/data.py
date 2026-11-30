@@ -242,8 +242,9 @@ def ask_two_orders(teacher, state: str, question: str, choices: list[str], seed:
 
 
 def teacher_rows(questions: list[dict], teacher, seed: int) -> tuple[list[dict], Counter]:
+    from ..core import progress
     rows, counts = [], Counter()
-    for question in questions:
+    for done, question in enumerate(questions, 1):
         workload = question["workload"]
         spec = WORKLOADS.get(workload)
         if spec is None or spec["type"] == "yesno":
@@ -251,6 +252,7 @@ def teacher_rows(questions: list[dict], teacher, seed: int) -> tuple[list[dict],
         index, outcome = ask_two_orders(teacher, question["state"], spec["question"], _choices(workload), seed)
         counts[f"teacher_{outcome}_{workload}"] += 1
         counts[f"teacher_{outcome}"] += 1
+        control = progress(done, len(questions), phase="teacher", kept=len(rows) + (index is not None))  # P3 acts on control (pause/stop)
         if index is None:
             continue
         label = index if spec["type"] == "choice" else spec["levels"][index]["value"]

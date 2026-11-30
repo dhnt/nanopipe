@@ -295,6 +295,17 @@ def test_unconfirmed_termination_is_loud(cloud):
     assert len(named(calls(), "ec2", "terminate-instances")) >= 1
 
 
+def test_poll_shows_the_running_stage_progress(cloud):
+    run, calls, fake = cloud
+    progress = {"stage": "pretrain", "step": 41200, "total": 91553, "loss": 3.1234, "eta_s": 16812.4}
+    statuses = [{"state": "running", "stage": "pretrain", "progress": progress}, {"state": "done", "stage": "release"}]
+    result = run("run", "--go", conf={"statuses": statuses})
+    assert result.returncode == 0, result.stdout + result.stderr
+    poll = [line for line in result.stdout.splitlines() if "POLL " in line]
+    assert poll[0].endswith("step=41200/91553 loss=3.123 eta=4h40m") and "stage=pretrain elapsed=" in poll[0]
+    assert "step=" not in poll[1]
+
+
 def test_manual_terminate(cloud):
     run, calls, _ = cloud
     assert "no pass-1 instance" in run("terminate").stdout
@@ -319,6 +330,10 @@ case "$command" in
         case "$mode" in
             fail) echo "nanopipe: boom" >&2; exit 2 ;;
             slow) sleep 20 ;;
+            progress) mkdir -p "$dir/.trace"
+                echo '{"stage":"'"$stage"'","step":41200,"total":91553,"loss":3.12,"eta_s":16812,"steps_per_s":2.5,"time":"t"}' > "$dir/.trace/progress.json"
+                echo "nanopipe: $stage step 41200/91553" >&2
+                echo '{"device":"cuda","metrics":{}}' > "$dir/metrics.json"; echo ok > "$dir/DONE" ;;
             cpu) echo '{"device":"cpu","metrics":{}}' > "$dir/metrics.json"; echo ok > "$dir/DONE" ;;
             nodone) echo '{"device":"cuda","metrics":{}}' > "$dir/metrics.json" ;;
             *) echo '{"device":"cuda","metrics":{}}' > "$dir/metrics.json"; echo ok > "$dir/DONE" ;;
@@ -379,6 +394,16 @@ def test_chain_stops_at_the_first_non_pass(instance, env, state, reason):
     assert [r["name"] for r in status["stages"]] == ["data", "pretrain"]
     assert "sft" not in (work / "home/ran").read_text()
     assert [c for c in calls() if c[:2] == ["s3", "sync"]]
+
+
+def test_status_carries_the_running_stage_progress(instance):
+    chain, calls, work = instance
+    result, status = chain(FAKE_STAGE_sft="progress", PASS1_EVAL_AFTER="none")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert status["stage"] == "sft"
+    assert status["progress"] == {"stage": "sft", "phase": None, "step": 41200, "total": 91553, "loss": 3.12,
+                                  "eta_s": 16812, "steps_per_s": 2.5, "time": "t"}
+    assert "step 41200/91553" in (work / "logs/sft.err").read_text()
 
 
 def test_chain_stops_at_the_run_deadline(instance):

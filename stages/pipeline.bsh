@@ -1,5 +1,5 @@
 # Registry driven stage selection and execution. Sourced by the Bash# launcher.
-pipeline_error() { printf 'nanopipe: %s\n' "$*" >&2; return 2; }
+pipeline_error() { pipeline_last_error="$*"; printf 'nanopipe: %s\n' "$*" >&2; return 2; }
 
 pipeline_registry=${NANOPIPE_STAGE_REGISTRY:-$pipeline_root/stages/stages.yaml}
 pipeline_ladders=${NANOPIPE_PIPELINES_REGISTRY:-$pipeline_root/stages/pipelines.yaml}
@@ -183,6 +183,7 @@ pipeline_stage_run() {
     number=$(printf '%s' "$row" | jq -r .number)
     pipeline_run_dir="$NANOPIPE_HOME/runs/$pipeline_profile_name/$number-$name"
     pipeline_state_file="$NANOPIPE_HOME/ui-state/$pipeline_profile_name/$number-$name.json"
+    pipeline_stage_name=$name pipeline_stage_began=$(date +%s) pipeline_last_error=""
     pipeline_mark_state running
     file=$(printf '%s' "$row" | jq -r .file)
     input=$(printf '%s' "$row" | jq -r '.input // empty')
@@ -238,8 +239,10 @@ pipeline_stage_run() {
             done
         fi
         pipeline_mark_state done
-    elif [ "$result" -eq 2 ]; then pipeline_mark_state refused
-    else pipeline_mark_state failed; fi
+    else
+        [ -n "$pipeline_last_error" ] || pipeline_last_error="the stage exited with status $result"
+        if [ "$result" -eq 2 ]; then pipeline_mark_state refused; else pipeline_mark_state failed; fi
+    fi
     return "$result"
 }
 
@@ -257,6 +260,24 @@ pipeline_mark_state() {
         STATE=$state STARTED=$started FINISHED=$now WALL=$((now_epoch-started_epoch)) jq -cn '{state:env.STATE,started:env.STARTED,finished:env.FINISHED,wall_s:(env.WALL|tonumber)}' > "$temp_file"
     fi
     mv "$temp_file" "$file"
+    [ "$state" != refused ] && [ "$state" != failed ] || pipeline_trace_fail "$state"
+}
+
+# The stage trace (.trace/trace.jsonl in the run directory, written by the Python stage runner) gets a
+# fail event from here when a stage is refused or exits non-zero before its own trace recorded one.
+pipeline_trace_fail() {
+    local folder="$pipeline_run_dir/.trace" now
+    mkdir -p "$folder" || return 0
+    if [ -s "$folder/trace.jsonl" ] && BEGAN=$pipeline_stage_began jq -e -s \
+        'any(.[]; .event == "fail" and .ts >= (env.BEGAN|tonumber))' "$folder/trace.jsonl" >/dev/null 2>&1; then
+        return 0
+    fi
+    now=$(date +%s)
+    NOW=$now NAME=$pipeline_stage_name PROFILE=$pipeline_profile_name STATE=$1 ERROR=${pipeline_last_error:-exit status} \
+        WALL=$((now - pipeline_stage_began)) jq -cn \
+        '{time:(env.NOW|tonumber|todate),ts:(env.NOW|tonumber),event:"fail",stage:env.NAME,profile:env.PROFILE,
+          source:"pipeline",state:env.STATE,wall_s:(env.WALL|tonumber),error_type:"Refused",error:env.ERROR}
+         | if env.STATE == "failed" then .error_type = "ExitStatus" else . end' >> "$folder/trace.jsonl"
 }
 
 pipeline_validate_init() {

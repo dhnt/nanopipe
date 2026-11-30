@@ -13,7 +13,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from ..core import UsageError, home, profile_values, tokenizer_dir
+from ..core import UsageError, home, profile_values, progress, stage_trace, tokenizer_dir
 from ..source import ROOT, ensure_source
 from ..trajectories.generate import (available_needs, count_tokens, dataset_card, episode_seed,
                                      preference_pairs, run_episode, sft_examples)
@@ -110,78 +110,81 @@ def generate(profile: str, seed: int | None = None, overrides: dict[str, str] | 
 
     directory = run_dir(profile)
     directory.mkdir(parents=True, exist_ok=True)
-    (directory / "DONE").unlink(missing_ok=True)
-    started = time.time()
-    samples, max_turns, timeout = int(cfg["TRAJ_SAMPLES"]), int(cfg["TRAJ_MAX_TURNS"]), float(cfg["TRAJ_CMD_TIMEOUT"])
-    needs = available_needs(tasks, sandbox)
-    runnable = [t for t in tasks if all(needs[n] for n in t["needs"])]
-    log = [f"teacher={teacher.name} sandbox={sandbox.name} tasks={len(tasks)} runnable={len(runnable)} samples={samples} seed={seed}",
-           *(f"need {need}: {'ok' if ok else 'MISSING'}" for need, ok in needs.items())]
-    trajectories = []
-    for task in runnable:
-        for sample in range(samples):
-            t = run_episode(task, teacher, sandbox, sample=sample, seed=episode_seed(seed, task["id"], sample),
-                            max_turns=max_turns, cmd_timeout=timeout)
-            t["n_tokens"] = count_tokens(tokenizer, t)
-            trajectories.append(t)
-            log.append(f'{t["id"]} steps={len(t["steps"])} passed={t["passed"]} tokens={t["n_tokens"]}' + (f' error={t["error"]}' if t["error"] else ""))
+    with stage_trace(NAME, profile, directory, seed=seed, input=_display(tasks_path), device="cpu"):
+        (directory / "DONE").unlink(missing_ok=True)
+        started = time.time()
+        samples, max_turns, timeout = int(cfg["TRAJ_SAMPLES"]), int(cfg["TRAJ_MAX_TURNS"]), float(cfg["TRAJ_CMD_TIMEOUT"])
+        needs = available_needs(tasks, sandbox)
+        runnable = [t for t in tasks if all(needs[n] for n in t["needs"])]
+        log = [f"teacher={teacher.name} sandbox={sandbox.name} tasks={len(tasks)} runnable={len(runnable)} samples={samples} seed={seed}",
+               *(f"need {need}: {'ok' if ok else 'MISSING'}" for need, ok in needs.items())]
+        trajectories = []
+        for task in runnable:
+            for sample in range(samples):
+                t = run_episode(task, teacher, sandbox, sample=sample, seed=episode_seed(seed, task["id"], sample),
+                                max_turns=max_turns, cmd_timeout=timeout)
+                t["n_tokens"] = count_tokens(tokenizer, t)
+                trajectories.append(t)
+                control = progress(len(trajectories), len(runnable) * samples,
+                                   passed=lambda: sum(x["passed"] for x in trajectories))  # P3 acts on control (pause/stop)
+                log.append(f'{t["id"]} steps={len(t["steps"])} passed={t["passed"]} tokens={t["n_tokens"]}' + (f' error={t["error"]}' if t["error"] else ""))
 
-    labelled = [t for t in trajectories if not t["error"]]
-    sft = sft_examples(labelled)
-    pairs = preference_pairs(labelled)
-    leaks = sum(1 for t in trajectories if t["task_id"] in held_ids or t["prompt_sha256"] in held_hashes or t["split"] != "train")
-    if leaks:
-        raise RuntimeError(f"{NAME}: {leaks} held-out episode(s) reached the output; refusing to write the set")
-    passed = sum(t["passed"] for t in labelled)
-    tokens = [t["n_tokens"] for t in sft]
-    description = sandbox.describe()
-    metrics = {
-        **counts,
-        "tasks_skipped_missing_tool": len(tasks) - len(runnable),
-        "episodes": len(trajectories), "episodes_error": len(trajectories) - len(labelled),
-        "passed": passed, "failed": len(labelled) - passed,
-        "pass_rate": passed / len(labelled) if labelled else 0.0,
-        "sft_examples": len(sft), "pairs": len(pairs), "tasks_with_pair": len({p["task_id"] for p in pairs}),
-        "commands_run": sum(len(t["steps"]) for t in trajectories),
-        "mean_turns": sum(len(t["steps"]) for t in labelled) / len(labelled) if labelled else 0.0,
-        "invalid_turns": sum(t["invalid_turns"] for t in trajectories),
-        "sft_tokens_mean": sum(tokens) / len(tokens) if tokens else 0.0, "sft_tokens_max": max(tokens, default=0),
-        "sft_over_seq_len": sum(n > int(cfg["SEQ_LEN"]) for n in tokens),
-        "heldout_leaks": leaks,
-        "sandbox_unsafe": int(sandbox.unsafe), "network_isolated": int(description["network_isolated"]),
-        "teacher_fake": int(teacher.name == "fake"),
-    }
-    if os.environ.get("NANOPIPE_IMPL"):
-        metrics["impl"] = os.environ["NANOPIPE_IMPL"]
-    by_domain = {}
-    for t in labelled:
-        d = by_domain.setdefault(t["domain"], {"episodes": 0, "passed": 0, "failed": 0})
-        d["episodes"] += 1
-        d["passed" if t["passed"] else "failed"] += 1
-    finished = time.time()
-    stamp = lambda ts: datetime.fromtimestamp(ts, timezone.utc).isoformat()
-    info = {
-        "profile": profile, "seed": seed, "generated": stamp(finished), "teacher_name": teacher.name,
-        "teacher": teacher.identity, "sandbox": description, "tasks_file": _display(tasks_path),
-        "tasks_sha256": hashlib.sha256(tasks_path.read_bytes()).hexdigest(),
-        "heldout_file": _display(heldout_path) if heldout_path else None, "split": "train",
-        "samples": samples, "max_turns": max_turns, "cmd_timeout": timeout, "temperature": cfg["TRAJ_TEMPERATURE"],
-        "max_new_tokens": cfg["TRAJ_MAX_NEW_TOKENS"], "tools": needs, "domains": by_domain, "metrics": metrics,
-    }
-    _write_jsonl(directory / "trajectories.jsonl", trajectories)
-    _write_jsonl(directory / "sft.jsonl", sft)
-    _write_jsonl(directory / "pairs.jsonl", pairs)
-    (directory / "card.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
-    (directory / "dataset_card.md").write_text(dataset_card(info), encoding="utf-8")
-    (directory / "log.txt").write_text("\n".join(log) + "\n", encoding="utf-8")
-    record = {
-        "stage": NAME, "profile": profile, "seed": seed, "input": _display(tasks_path),
-        "started": stamp(started), "finished": stamp(finished), "wall_s": finished - started,
-        "device": "cpu", "torch": torch.__version__, "peak_mem_bytes": 0, "metrics": metrics,
-    }
-    (directory / "metrics.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
-    (directory / "DONE").write_text("ok\n", encoding="utf-8")
-    return record
+        labelled = [t for t in trajectories if not t["error"]]
+        sft = sft_examples(labelled)
+        pairs = preference_pairs(labelled)
+        leaks = sum(1 for t in trajectories if t["task_id"] in held_ids or t["prompt_sha256"] in held_hashes or t["split"] != "train")
+        if leaks:
+            raise RuntimeError(f"{NAME}: {leaks} held-out episode(s) reached the output; refusing to write the set")
+        passed = sum(t["passed"] for t in labelled)
+        tokens = [t["n_tokens"] for t in sft]
+        description = sandbox.describe()
+        metrics = {
+            **counts,
+            "tasks_skipped_missing_tool": len(tasks) - len(runnable),
+            "episodes": len(trajectories), "episodes_error": len(trajectories) - len(labelled),
+            "passed": passed, "failed": len(labelled) - passed,
+            "pass_rate": passed / len(labelled) if labelled else 0.0,
+            "sft_examples": len(sft), "pairs": len(pairs), "tasks_with_pair": len({p["task_id"] for p in pairs}),
+            "commands_run": sum(len(t["steps"]) for t in trajectories),
+            "mean_turns": sum(len(t["steps"]) for t in labelled) / len(labelled) if labelled else 0.0,
+            "invalid_turns": sum(t["invalid_turns"] for t in trajectories),
+            "sft_tokens_mean": sum(tokens) / len(tokens) if tokens else 0.0, "sft_tokens_max": max(tokens, default=0),
+            "sft_over_seq_len": sum(n > int(cfg["SEQ_LEN"]) for n in tokens),
+            "heldout_leaks": leaks,
+            "sandbox_unsafe": int(sandbox.unsafe), "network_isolated": int(description["network_isolated"]),
+            "teacher_fake": int(teacher.name == "fake"),
+        }
+        if os.environ.get("NANOPIPE_IMPL"):
+            metrics["impl"] = os.environ["NANOPIPE_IMPL"]
+        by_domain = {}
+        for t in labelled:
+            d = by_domain.setdefault(t["domain"], {"episodes": 0, "passed": 0, "failed": 0})
+            d["episodes"] += 1
+            d["passed" if t["passed"] else "failed"] += 1
+        finished = time.time()
+        stamp = lambda ts: datetime.fromtimestamp(ts, timezone.utc).isoformat()
+        info = {
+            "profile": profile, "seed": seed, "generated": stamp(finished), "teacher_name": teacher.name,
+            "teacher": teacher.identity, "sandbox": description, "tasks_file": _display(tasks_path),
+            "tasks_sha256": hashlib.sha256(tasks_path.read_bytes()).hexdigest(),
+            "heldout_file": _display(heldout_path) if heldout_path else None, "split": "train",
+            "samples": samples, "max_turns": max_turns, "cmd_timeout": timeout, "temperature": cfg["TRAJ_TEMPERATURE"],
+            "max_new_tokens": cfg["TRAJ_MAX_NEW_TOKENS"], "tools": needs, "domains": by_domain, "metrics": metrics,
+        }
+        _write_jsonl(directory / "trajectories.jsonl", trajectories)
+        _write_jsonl(directory / "sft.jsonl", sft)
+        _write_jsonl(directory / "pairs.jsonl", pairs)
+        (directory / "card.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
+        (directory / "dataset_card.md").write_text(dataset_card(info), encoding="utf-8")
+        (directory / "log.txt").write_text("\n".join(log) + "\n", encoding="utf-8")
+        record = {
+            "stage": NAME, "profile": profile, "seed": seed, "input": _display(tasks_path),
+            "started": stamp(started), "finished": stamp(finished), "wall_s": finished - started,
+            "device": "cpu", "torch": torch.__version__, "peak_mem_bytes": 0, "metrics": metrics,
+        }
+        (directory / "metrics.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+        (directory / "DONE").write_text("ok\n", encoding="utf-8")
+        return record
 
 
 def run(profile: str, seed: int | None = None, overrides: dict[str, str] | None = None) -> int:

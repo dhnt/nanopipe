@@ -17,7 +17,7 @@ from pathlib import Path
 import torch
 
 from nanopipe.core import (BY_NAME, UsageError, load_checkpoint, profile_values,
-                           save_checkpoint, stage_dir, stage_run)
+                           progress, save_checkpoint, stage_dir, stage_run)
 from nanopipe.device import resolve_device
 
 
@@ -223,6 +223,7 @@ def run_stage(*, profile, seed, device, input_path, values, metrics):
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             optimizer.step()
         curve.append({'step': step, 'reward': sum(rewards) / group, 'loss': loss.item()})
+        control = progress(step + 1, steps, curve[-1]['loss'], reward=curve[-1]['reward'])  # P3 acts on control (pause/stop)
     after = evaluate()
     metrics.update(updates=len(curve), rejected_groups=rejected, dynamic_sampling_exhausted=int(exhausted),
                    reward_start=curve[0]['reward'] if curve else None,
