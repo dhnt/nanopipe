@@ -61,7 +61,8 @@ case ${NANOPIPE_HOME:-} in
     *) NANOPIPE_HOME="$(pwd -P)/$NANOPIPE_HOME" ;;
 esac
 export NANOPIPE_HOME
-if [ -n "${INIT_FROM:-}" ] && [[ "$INIT_FROM" != /* ]]; then export INIT_FROM="$(pwd -P)/$INIT_FROM"; fi
+# A local run path is made absolute; an external hf:<repo>@<sha> spec is not a path.
+if [ -n "${INIT_FROM:-}" ] && [[ "$INIT_FROM" != /* ]] && [[ "$INIT_FROM" != hf:* ]]; then export INIT_FROM="$(pwd -P)/$INIT_FROM"; fi
 if [ -n "${NANOPIPE_STAGE_REGISTRY:-}" ] && [[ "$NANOPIPE_STAGE_REGISTRY" != /* ]]; then
     export NANOPIPE_STAGE_REGISTRY="$(pwd -P)/$NANOPIPE_STAGE_REGISTRY"
 fi

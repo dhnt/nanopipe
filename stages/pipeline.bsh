@@ -66,7 +66,14 @@ pipeline_select() {
         if [[ " $consumes " == *checkpoint* ]]; then
             if [ -n "$last_checkpoint" ]; then input=$last_checkpoint
             elif [ "$name" = eval ]; then input=""
-            elif [ -n "${INIT_FROM:-}" ]; then input=$INIT_FROM
+            elif [ -n "${INIT_FROM:-}" ]; then
+                # An external base model (hf:<repo>@<sha>) only for stages whose
+                # registry entry sets accepts_external_init; the stage checks
+                # the pin and the licence itself (nanopipe.hf).
+                if [[ "$INIT_FROM" == hf:* ]] && [ "$(pipeline_field "$name" accepts_external_init)" != true ]; then
+                    pipeline_error "$name: INIT_FROM=hf: is refused for stage $name; only decide accepts an external base model yet"; return 2
+                fi
+                input=$INIT_FROM
             else pipeline_error "$name: no earlier checkpoint and no INIT_FROM"; return 2
             fi
         fi
@@ -174,6 +181,8 @@ pipeline_stage_run() {
     if [ -n "$input" ]; then
         if [ "$input" = data ]; then input_dir="$NANOPIPE_HOME/data/$pipeline_profile_name"
         elif [ "$input" = tokenizer ]; then input_dir=$token_dir
+        elif [[ "$input" == hf:* ]] && [ "$input" = "${INIT_FROM:-}" ]; then
+            input_dir=$input
         elif [ "$input" = "${INIT_FROM:-}" ] && [ -n "${INIT_FROM:-}" ]; then
             input_dir=$input
             pipeline_validate_init "$name" "$input_dir" || { pipeline_mark_state refused; return 2; }
@@ -195,7 +204,7 @@ pipeline_stage_run() {
     }; then
         pipeline_error "$name: missing tokenizer or data input"; pipeline_mark_state refused; return 2
     fi
-    if [ "$name" != eval ] && [[ "$consumes" == *checkpoint* ]] && [ ! -f "$input_dir/DONE" ]; then
+    if [ "$name" != eval ] && [[ "$consumes" == *checkpoint* ]] && [[ "$input_dir" != hf:* ]] && [ ! -f "$input_dir/DONE" ]; then
         if [ "$name" = rlvr ]; then pipeline_error "$name: missing input DONE"
         else pipeline_error "$name: missing input DONE: $input_dir/DONE"; fi
         pipeline_mark_state refused; return 2

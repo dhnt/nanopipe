@@ -13,6 +13,7 @@ dependencies = [
 test = ["pytest>=8"]
 cpu = ["torch==2.9.1"]
 upstream = ["nanochat"]
+hf = ["transformers>=5.0.0"]
 
 [tool.uv.sources]
 nanochat = { git = "https://github.com/karpathy/nanochat.git", rev = "92d63d4e8bb4df75c3b71618f31ddde2378b2bcd" }

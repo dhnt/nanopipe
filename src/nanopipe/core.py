@@ -240,7 +240,8 @@ def run_stage(name: str, profile: str, seed: int | None = None) -> int:
         if stage["kind"] == "checkpoint" and "checkpoint" not in stage["consumes"]:
             if not (tokenizer_dir(profile) / "tokenizer.pkl").is_file() or not (data_dir(profile) / "manifest.json").is_file():
                 raise UsageError(f"{name}: missing tokenizer or data input")
-        elif "checkpoint" in stage["consumes"] and not (input_path / "DONE").is_file():
+        elif ("checkpoint" in stage["consumes"] and not str(input_path).startswith("hf:")
+              and not (input_path / "DONE").is_file()):
             raise UsageError(f"{name}: missing input DONE: {input_path / 'DONE'}")
         if stage["kind"] == "checkpoint":
             ensure_source()

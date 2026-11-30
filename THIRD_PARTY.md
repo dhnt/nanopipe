@@ -152,6 +152,12 @@ vendored for this record.
 |---|---|---|---|---|
 | Qwen/Qwen3-0.6B | https://huggingface.co/Qwen/Qwen3-0.6B | `c1899de289a04d12100db370d81485cdf75e47ca` | Apache-2.0 | Sprint 759 control backbone (`DECIDE_BACKBONE=hf:Qwen/Qwen3-0.6B@c1899de...`); loaded through `INIT_FROM=hf:` (K4); not redistributed |
 
+### Libraries
+
+| Library | URL | Version | Licence | Used for |
+|---|---|---|---|---|
+| transformers | https://github.com/huggingface/transformers | `>=5.0.0` (locked 5.24.1 in `uv.lock`) | Apache-2.0 | optional extra `hf` only: loads an `INIT_FROM=hf:` base model in `src/nanopipe/hf.py` (K4); imported lazily, not needed by the default install; no code copied |
+
 ### Training data for 758 / 759
 
 | Source | Status | Use |

@@ -48,6 +48,28 @@ def encode_batch(texts: list[list[int]], max_len: int, device, pad_id: int = 0):
     return out, mask
 
 
+def lm_head_hidden_states(backbone, ids):
+    """A nanochat GPT's pre-`lm_head` hidden state for `ids`, shape (B, T, n_embd).
+
+    The forward pre-hook captures the tensor `lm_head` is about to project and
+    hands `lm_head` a one-position slice, so the logits we discard stay cheap.
+    """
+    captured = []
+
+    def pre_hook(_module, args):
+        captured.append(args[0])
+        return (args[0][:, :1, :],)
+
+    handle = backbone.lm_head.register_forward_pre_hook(pre_hook)
+    try:
+        backbone(ids)
+    finally:
+        handle.remove()
+    if not captured:
+        raise RuntimeError("backbone did not call lm_head; cannot read a hidden state")
+    return captured[0]
+
+
 class RewardModel:
     """A backbone plus a linear score head. Not an nn.Module: the backbone and the
     head are saved separately so `ckpt/` stays a plain nanochat checkpoint."""
@@ -83,20 +105,7 @@ class RewardModel:
 
     def hidden_states(self, ids):
         """The backbone's pre-`lm_head` hidden state, shape (B, T, n_embd)."""
-        captured = []
-
-        def pre_hook(_module, args):
-            captured.append(args[0])
-            return (args[0][:, :1, :],)
-
-        handle = self.backbone.lm_head.register_forward_pre_hook(pre_hook)
-        try:
-            self.backbone(ids)
-        finally:
-            handle.remove()
-        if not captured:
-            raise RuntimeError("backbone did not call lm_head; cannot read a hidden state")
-        return captured[0]
+        return lm_head_hidden_states(self.backbone, ids)
 
     def rewards(self, ids, mask):
         """One scalar per row of `ids`."""
