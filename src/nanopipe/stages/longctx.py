@@ -50,6 +50,24 @@ def split_steps(total: int, parts: int) -> list[int]:
     return per
 
 
+def pick_windows(stream, batch_size: int, seq_len: int) -> list:
+    """Document windows for one per-document step, within the single-document path's token budget.
+
+    Every window's activations stay alive until the summed loss is backpropagated, so the step's peak
+    memory follows the total tokens picked. It is capped at batch_size x (seq_len + 1), the same as
+    the single-document path (S758 P1, 2026-11-30: picking batch_size x 2 windows unbudgeted ran
+    out of CUDA memory at seq_len 8192 once long documents filled the windows). A window not picked
+    stays in the stream for the next step, so no text is skipped.
+    """
+    budget = batch_size * (seq_len + 1)
+    picked, used = [], 0
+    while len(picked) < max(batch_size * 2, 2) and used + seq_len + 1 <= budget:
+        ids, mask = stream.document_window(seq_len + 1)
+        picked.append((ids, mask))
+        used += len(ids)
+    return picked
+
+
 def build_probe(model, tokenizer, distractor_ids: list[int], context_len: int) -> tuple[dict, dict]:
     """Run the retrieval probe; returns (acc, nll) summaries over depths."""
     device = model.transformer.wte.weight.device
@@ -156,7 +174,7 @@ def run(profile: str, seed: int) -> dict:
                 single_doc_sequences += batch_size
                 return sum(losses) / len(losses)
             # Each segment is forwarded independently; never discard a document tail.
-            picked = [stream.document_window(seq_len + 1) for _ in range(max(batch_size * 2, 2))]
+            picked = pick_windows(stream, batch_size, seq_len)
             loss_sum = None
             count = 0
             for ids, mask in picked:
