@@ -1,6 +1,19 @@
 # Follow-up plan: a typed-decision ("System One") stage
 
-Status: backlog, planning only (filed 2026-11-29). Nothing here runs before the owner reviews it.
+Status: owner-reviewed 2026-11-30; rulings below. Filed 2026-11-29.
+
+## Owner rulings (2026-11-30)
+
+- **K4 (`INIT_FROM=hf:<repo>@<rev>`) moved from Sprint 761 into this sprint.** The RM pooling hook works only on
+  nanochat checkpoints, so the Qwen3-0.6B control needs K4. Sprint 761 consumes it.
+- **The marker head is not in MVP.** `DECIDE_IMPL` stays as the swap key, with `cosine` as its only implementation.
+- **D2 is split:** D2a covers the stage, the cosine head, calibration and metrics; D2b covers `nanopipe decide --json`
+  and the `decide` surface. Both gate on all 15 existing surfaces, because the registry is a shared layer.
+- **Labels are limited to what can be checked.** Each row records `label_source`: sandbox-verified yes/no, cleared
+  public sets, or teacher labels kept only when the teacher answers the same under two option orders. The
+  agree-with-gold filter applies only where gold exists.
+- D3 uses Sprint 758 P1's pass-1 SFT checkpoint and runs in **one cloud session** with 758 J3.
+- Workers: claude, codex, muse or agy, as each story suits; claude-opus5.5 conducts, reviews and gates.
 
 ## What a typed-decision model is
 
@@ -37,8 +50,8 @@ Yes, as a new side stage, the same way `05a-trajectories` is a side stage. Nothi
   via `INIT_FROM`), trains a small decision head and, optionally, LoRA on the backbone; writes a decider
   (head weights, temperatures) plus metrics.json; `DONE` as usual. It does not feed later stages, so every
   ladder rung stays as it is.
-- **Swappable by data, not code** (rod, not fish): `DECIDE_IMPL` picks the head (`cosine` default, as
-  Rastogi; `marker` as Laya's option-marker scorer), and `DECIDE_BACKBONE` picks the backbone (our own
+- **Swappable by data, not code** (rod, not fish): `DECIDE_IMPL` picks the head (`cosine`, as Rastogi, is
+  the only MVP implementation; Laya's option-marker scorer is not in MVP), and `DECIDE_BACKBONE` picks the backbone (our own
   checkpoint by default; a permissive external one such as Qwen3-0.6B, Apache-2.0, as the control).
 - **CLI**: `nanopipe decide --profile P --json < question.json` returns the typed answer with probabilities
   (same JSON as the stage's eval), so the UI and other tools call the CLI.
@@ -65,9 +78,11 @@ Yes, as a new side stage, the same way `05a-trajectories` is a side stage. Nothi
 | ID | Title | Depends on | Acceptance (summary) |
 |---|---|---|---|
 | D0 | Licence and data record | - | Each code source pinned with licence (Laya Apache-2.0, system-one MIT, papers cited CC BY 4.0); the control backbone's licence; the excluded list (closed-product targets, the typed-decisions benchmark) with reasons |
-| D1 | Typed-decision data | D0 | `decisions.jsonl` {state, type, question, options or levels, label, source}: verifier-labelled domain decisions from the sandbox, teacher labels filtered by agreement with gold under two option orders, cleared public sets; a held-out split by workload; decontaminated; tiny committed sample |
-| D2 | Stage `decide` + `nanopipe decide` | D1 | Registry side stage `06b-decide`; `DECIDE_IMPL=cosine` (default) and `marker`; soft cross-entropy; temperature per (type, option count) on held-out rows; metrics: accuracy, Brier, ECE (15 bins), flips under option permutation; `nanopipe decide --json`; tiny-profile test; a new shapeware surface `decide` (spec, contract, cert x3, mutate all killed) |
-| D3 | Evaluation report | D2, pass 1 | On the pass-1 SFT checkpoint and the Qwen3-0.6B control: accuracy, Brier, ECE and permutation flips per workload; latency per decision; docs/report-decide.md, every non-pass classified. Venue and any spend: owner decision at the time |
+| D1 | Typed-decision data | D0 | `decisions.jsonl` {state, type, question, options or levels, label, label_source, source}: sandbox-verified yes/no, cleared public sets, and teacher labels consistent under two option orders; a held-out split by workload; decontaminated; tiny committed sample |
+| K4 | `INIT_FROM` accepts a pinned permissive external base | - | `hf:<repo>@<revision>` with the licence recorded; refuses an unpinned revision or a non-permissive licence; tiny test with a tiny model (moved from Sprint 761) |
+| D2a | Stage `decide` | D1, K4 | Registry side stage `06b-decide`; `DECIDE_IMPL=cosine`; soft cross-entropy; temperature per (type, option count) on held-out rows; metrics: accuracy, Brier, ECE (15 bins), flips under option permutation; tiny-profile test; gated on all 15 surfaces |
+| D2b | `nanopipe decide` + surface | D2a | `nanopipe decide --json`; a new shapeware surface `decide` (spec, contract, cert x3, mutate all killed) |
+| D3 | Evaluation report | D2a, D2b, K4, 758 P1 | On the P1 SFT checkpoint and the Qwen3-0.6B control: accuracy, Brier, ECE and permutation flips per workload; latency per decision; docs/report-decide.md, every non-pass classified; same cloud session as 758 J3; spend asked once P1 has timed the later stages |
 
-Not in MVP: the act-or-escalate head, RL on proper scoring rules, ONNX export and a Node runtime,
+Not in MVP: the marker head, the act-or-escalate head, RL on proper scoring rules, ONNX export and a Node runtime,
 multilingual data, serving the decider as a bashy route.
