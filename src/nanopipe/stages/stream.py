@@ -102,15 +102,28 @@ class TokenStream:
         return ids, mask
 
     def document_window(self, limit):
-        """A single-document LM window; retain its boundary for the next window."""
+        """A single-document LM window of at least three tokens; retain its boundary for the next window.
+
+        A training forward needs at least two input positions (nanochat asserts T > 1), so a window is never
+        shorter than three tokens. When the next window would be a two-token tail, this window gives up its last
+        token so the tail has three; every token is still an input or target exactly as often as before. Only a
+        window already at three tokens cannot shrink: then the tail reaches back one token. A document of fewer
+        than three tokens has no training window and is passed over.
+        """
         for _ in range(self.texts.stop - self.texts.start + 1):
+            start = self.offset
             ids, mask = self.segment(limit)
-            if len(ids) < 2:
+            if self.offset < len(self.ids) and len(self.ids) - self.offset == 1 and len(ids) >= 4:
+                ids, mask = ids[:-1], mask[:-1]
+                self.offset -= 1
+            if len(ids) == 2 and start > 0:
+                ids, mask = self.ids[start - 1:self.offset], self.mask[start - 1:self.offset]
+            if len(ids) < 3:
                 continue
             if self.offset < len(self.ids):
                 self.offset -= 1
             return ids, mask
-        raise UsageError("training: no document has two tokens")
+        raise UsageError("training: no document has three tokens")
 
     def batch(self, seq_len, batch_size, device="cpu"):
         needed = seq_len * batch_size + 1

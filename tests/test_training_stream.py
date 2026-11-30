@@ -218,3 +218,18 @@ def test_continuation_stages_advance_through_shards(monkeypatch, tmp_path, stage
     # Longctx supervises the last token of each doc as a target, not an input.
     expected = list(range(270)) if stage_name == "midtrain" else [i for i in range(300) if i % 10 != 9]
     assert seen[:len(expected)] == expected
+
+
+def test_document_windows_never_feed_a_single_position(monkeypatch, tmp_path):
+    # S758 P1 cloud run (2026-11-30): longctx died with nanochat's "Training forward pass should have T > 1"
+    # when a document tail of exactly two tokens became a window (input ids[:-1] is one token long).
+    # With 10-token documents and windows of 5, every document ends in such a tail.
+    corpus(monkeypatch, tmp_path)
+    stream = TokenStream(TextStream("tiny"), encode)
+    lengths, targets = [], []
+    while stream.texts.position < 30 or stream.offset < len(stream.ids):
+        ids, _ = stream.document_window(5)
+        lengths.append(len(ids))
+        targets.extend(ids[1:])
+    assert min(lengths) >= 3
+    assert targets == [i for i in range(300) if i % 10 != 0]       # every target once: none lost, none repeated

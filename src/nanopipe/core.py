@@ -481,3 +481,8 @@ def run_stage(name: str, profile: str, seed: int | None = None) -> int:
     except (UsageError, ValueError, RuntimeError, FileNotFoundError, ImportError, OSError) as exc:
         report_error(exc)
         return 2
+    except Exception as exc:  # an unexpected error is a defect: show where, and exit 1 (not the shell's accidental 2)
+        import traceback
+        traceback.print_exception(exc)
+        print(f"nanopipe: {name}: unexpected {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 1
