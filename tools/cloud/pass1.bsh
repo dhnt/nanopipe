@@ -22,6 +22,7 @@
 #   PASS1_TEACHER_GGUF_URL  optional ready-made Q4 GGUF of the cleared teacher (https:// or s3://); otherwise
 #                           the instance converts the pinned R0 revision itself with the pinned llama.cpp and
 #                           keeps the result at PREFIX/models/, which later runs reuse (PASS1_TEACHER_CACHE=0: never)
+#                           The llama.cpp CUDA build is kept the same way, at PREFIX/cache/ (same opt-out)
 #   PASS1_OVERRIDES         optional profile overrides for the run, KEY=VALUE[,KEY=VALUE]
 # Tunables with defaults are listed in settings() below.
 set -u
@@ -33,6 +34,7 @@ teacher=qwen3-coder-30b-a3b-instruct
 teacher_repo=Qwen/Qwen3-Coder-30B-A3B-Instruct
 teacher_rev=b2cff646eb4bb1d68355c01b18ae02e7cf42d120
 teacher_gguf_name=$teacher-${teacher_rev:0:12}-q4_k_m.gguf
+llama_rev=918fe468dbaae80bcdaf975c1b368023f2578ead
 
 say() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
 die() { printf 'pass1: %s\n' "$*" >&2; exit 2; }
@@ -437,7 +439,7 @@ setup_teacher() {  # llama.cpp at the pinned commit with CUDA; the build copy ke
         else
             # The system git: bashy's built-in git has no shallow fetch (fetch --depth: unknown flag).
             mkdir -p "$src" && (cd "$src" && git --external=true init -q && git --external=true remote add origin https://github.com/ggml-org/llama.cpp.git &&
-                git --external=true fetch -q --depth 1 origin 918fe468dbaae80bcdaf975c1b368023f2578ead && git --external=true checkout -q --detach FETCH_HEAD) || return 1
+                git --external=true fetch -q --depth 1 origin "$llama_rev" && git --external=true checkout -q --detach FETCH_HEAD) || return 1
         fi
     fi
     # The image ships the CUDA toolkit outside the boot PATH; build for this GPU only (L40S = 89).
@@ -446,9 +448,23 @@ setup_teacher() {  # llama.cpp at the pinned commit with CUDA; the build copy ke
     [ -n "$nvcc" ] && [ -x "$nvcc" ] || { echo "no CUDA compiler (nvcc) on this image"; return 1; }
     export PATH=$(dirname "$nvcc"):$PATH
     echo "NVCC $nvcc"; "$nvcc" --version | tail -2
-    cmake -S "$src" -B "$src/build" -DGGML_CUDA=ON -DLLAMA_CURL=OFF -DCMAKE_BUILD_TYPE=Release \
-        -DCMAKE_CUDA_COMPILER="$nvcc" -DCMAKE_CUDA_ARCHITECTURES="${PASS1_CUDA_ARCH:-89}" &&
-        cmake --build "$src/build" -j "$(nproc)" --target llama-server llama-quantize || return 1
+    # The build (about 25 minutes on 4 vCPUs) is kept in the private prefix and restored to the same path,
+    # so the binaries' build-tree library paths still hold.
+    local build_key=cache/llama.cpp-${llama_rev:0:12}-sm${PASS1_CUDA_ARCH:-89}.tar.gz built=0
+    if [ "${PASS1_TEACHER_CACHE:-1}" = 1 ] && awsx s3 cp "$s3_prefix/$build_key" "$work/llama-build.tar.gz" --only-show-errors 2>/dev/null &&
+        tar -xzf "$work/llama-build.tar.gz" -C "$src" && "$src/build/bin/llama-server" --version; then
+        echo "BUILD restored from $build_key"; built=1
+    fi
+    if [ "$built" != 1 ]; then
+        rm -rf "$src/build"
+        cmake -S "$src" -B "$src/build" -DGGML_CUDA=ON -DLLAMA_CURL=OFF -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CUDA_COMPILER="$nvcc" -DCMAKE_CUDA_ARCHITECTURES="${PASS1_CUDA_ARCH:-89}" &&
+            cmake --build "$src/build" -j "$(nproc)" --target llama-server llama-quantize || return 1
+        if [ "${PASS1_TEACHER_CACHE:-1}" = 1 ]; then
+            { tar -czf "$work/llama-build.tar.gz" -C "$src" build/bin && awsx s3 cp "$work/llama-build.tar.gz" "$s3_prefix/$build_key" --only-show-errors; } ||
+                echo "WARN could not keep the llama.cpp build at $build_key"
+        fi
+    fi
     if [ ! -f "$gguf" ]; then
         if [ -n "${PASS1_TEACHER_GGUF_URL:-}" ]; then
             if [[ "$PASS1_TEACHER_GGUF_URL" == s3://* ]]; then
