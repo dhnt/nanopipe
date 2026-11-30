@@ -483,16 +483,35 @@ setup_teacher() {  # llama.cpp at the pinned commit with CUDA; the build copy ke
                 echo "WARN could not keep the converted teacher at models/$teacher_gguf_name"
         fi
     fi
-    "$src/build/bin/llama-server" -m "$gguf" --host 127.0.0.1 --port 8080 --alias "$teacher" -ngl 999 -c 8192 \
-        > "$work/logs/teacher.out" 2> "$work/logs/teacher.err" &
+    printf '%s\n%s\n' "$src/build/bin/llama-server" "$gguf" > "$work/teacher.paths"
+    # Prove it serves once here; the chain starts it only around the stages that use it.
+    teacher_up && teacher_down
+}
+# The teacher holds about 18 GB of GPU memory, so it runs only around the stages that call it
+# (PASS1_TEACHER_STAGES); the training stages get the whole GPU.
+teacher_up() {
+    [ -s "$work/teacher.paths" ] || return 0   # no teacher set up (PASS1_SETUP=0)
+    if [ -n "${teacher_pid:-}" ] && kill -0 "$teacher_pid" 2>/dev/null; then return 0; fi
+    local server gguf try
+    { read -r server; read -r gguf; } < "$work/teacher.paths"
+    "$server" -m "$gguf" --host 127.0.0.1 --port 8080 --alias "$teacher" -ngl 999 -c 8192 \
+        >> "$work/logs/teacher.out" 2>> "$work/logs/teacher.err" &
     teacher_pid=$!
-    local try
     for try in $(seq 1 180); do
-        curl -fsS --max-time 3 http://127.0.0.1:8080/health > /dev/null 2>&1 && return 0
+        curl -fsS --max-time 3 http://127.0.0.1:8080/health > /dev/null 2>&1 && { say "TEACHER up (pid $teacher_pid)"; return 0; }
         kill -0 "$teacher_pid" 2>/dev/null || return 1
         sleep 5
     done
     return 1
+}
+teacher_down() {  # stop it and wait, so its GPU memory is free before the next stage starts
+    [ -n "${teacher_pid:-}" ] || return 0
+    kill "$teacher_pid" 2>/dev/null
+    local try
+    for try in $(seq 1 60); do kill -0 "$teacher_pid" 2>/dev/null || break; sleep 1; done
+    kill -9 "$teacher_pid" 2>/dev/null
+    say "TEACHER down"
+    teacher_pid=""
 }
 setup_sandbox() {  # rootful podman (this runs as root); prove the image and that a container sees no network
     local context=$work/sandbox image=localhost/nanopipe-sandbox:latest digest nets
@@ -541,7 +560,8 @@ i_timed() {  # i_timed NAME KIND LOG COMMAND...: run under the stage cap and the
 chain() {
     local stages stage number dir boundaries=",${PASS1_EVAL_AFTER:-pretrain,midtrain,longctx,sft,dpo,rlvr,agent-rl,distill,release}," pair
     export NANOPIPE_HOME=$work/home PIPELINE=$pipeline BASHY_HINTS=off
-    export RLVR_CONTAINER_CMD='bashy oci'
+    export RLVR_CONTAINER_CMD='bashy oci' PYTORCH_CUDA_ALLOC_CONF=${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}
+    local teacher_stages=",${PASS1_TEACHER_STAGES:-trajectories,rm}," teacher_left
     [ ! -s "$work/sandbox.image" ] || export RLVR_SANDBOX_IMAGE=$(cat "$work/sandbox.image")
     if [ -n "${PASS1_OVERRIDES:-}" ]; then
         IFS=, read -r -a pairs <<< "$PASS1_OVERRIDES"
@@ -550,16 +570,23 @@ chain() {
     mkdir -p "$NANOPIPE_HOME" "$work/evals"
     stages=$(cd "$repo_root" && ./nanopipe stages --profile "$profile" --json | jq -r '.stages[] | .number + " " + .name') || i_finish failed "cannot resolve the stage list"
     [ -n "$stages" ] || i_finish failed "empty stage list"
+    teacher_left=$(while read -r number stage; do [[ "$teacher_stages" == *",$stage,"* ]] && echo "$stage"; done <<< "$stages" | wc -l | tr -d ' ')
     while read -r number stage; do
         [ -n "$stage" ] || continue
         say "STAGE $stage start" | tee -a "$work/logs/run.log"
         i_state running "$stage"
+        if [[ "$teacher_stages" == *",$stage,"* ]]; then
+            teacher_up || i_finish failed "$stage: the teacher did not start"
+        fi
         i_timed "$stage" stage "$work/logs/$stage" ./nanopipe run "$stage" --profile "$profile"
         dir=$NANOPIPE_HOME/runs/$profile/$number-$stage
         if [ "$rc" -eq 0 ] && { [ ! -f "$dir/DONE" ] || [ ! -f "$dir/metrics.json" ]; }; then rc=1; result="failed: exit 0 without DONE and metrics.json"; fi
         if [ "$rc" -eq 0 ] && [ "$(jq -r '.device // "cuda"' "$dir/metrics.json")" = cpu ] && [ "${PASS1_ALLOW_CPU:-0}" != 1 ] &&
             grep -q '^DEVICE=cuda' "$repo_root/profiles/$profile.env" && [[ "$stage" != @(data|tokenizer|trajectories) ]]; then
             rc=1; result="failed: the stage ran on the CPU, not CUDA"
+        fi
+        if [[ "$teacher_stages" == *",$stage,"* ]]; then
+            teacher_left=$((teacher_left - 1)); [ "$teacher_left" -gt 0 ] || teacher_down
         fi
         i_record "$stage" stage "$rc" "$wall" "$result"
         say "STAGE $stage exit=$rc wall=${wall}s $result" | tee -a "$work/logs/run.log"
