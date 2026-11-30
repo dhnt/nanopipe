@@ -82,3 +82,11 @@ $ ui-probe active --json
 {"data":{"bar":true,"eta":true},"pretrain":{"bar":false,"eta":false},"tokenizer":{"bar":true,"eta":false}}
 ```
 exit: 0
+
+### UI-09
+A hidden element is never drawn. The page hides the progress bar on every stage that is not active, but a style rule that displays progress bars must not bring the hidden bars back as empty, animated tracks. Owner report, 2026-11-30: "the progress bar … is shown for every stage". `ui-probe hidden` reads the stylesheet. The DOM harness does not compute styles, so UI-08 alone could not see this.
+```console
+$ ui-probe hidden --json
+{"hidden_rule":true,"progress_display_rules":1}
+```
+exit: 0

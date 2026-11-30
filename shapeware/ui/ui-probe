@@ -65,6 +65,13 @@ with tempfile.TemporaryDirectory(prefix='nanopipe-ui-spec-') as temporary:
                   'bridge':"str(Path(root)/'nanopipe'),action,stage,'--profile',profile,'--json'" in bridge}
         print(json.dumps(result, sort_keys=True))
         raise SystemExit(0)
+    if mode == 'hidden':
+        import re
+        html = (impl / 'ui/index.html').read_text()
+        style = html.split('<style>')[1].split('</style>')[0]
+        shown = sorted(set(re.findall(r'([^{}]*progress[^{}]*)\{[^}]*display:(?!none)', style)))
+        print(json.dumps({'hidden_rule':'[hidden]{display:none!important}' in style, 'progress_display_rules':len(shown)}, sort_keys=True))
+        raise SystemExit(0)
     if mode in ('title', 'theme', 'active'):
         import re
         html = (impl / 'ui/index.html').read_text()

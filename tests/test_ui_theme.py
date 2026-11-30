@@ -76,3 +76,10 @@ def test_only_the_active_stage_carries_progress_and_eta(tmp_path):
     assert (circle["data"]["progress"], circle["data"]["eta"]) == ([2, 8], "6 s left")        # running: bar + ETA
     assert (circle["tokenizer"]["progress"], circle["tokenizer"]["eta"]) == ([3, 8], "")       # paused: bar only
     assert (circle["pretrain"]["progress"], circle["pretrain"]["eta"]) == (None, "")          # pending: neither
+
+
+def test_hidden_progress_bars_are_not_drawn():
+    # Owner report 2026-11-30: every stage showed an empty, animated progress track. `.stage progress{display:block}`
+    # beat the browser's default [hidden]{display:none}, so each hidden bar was still drawn.
+    style = HTML.split("<style>")[1].split("</style>")[0]
+    assert "[hidden]{display:none!important}" in style
