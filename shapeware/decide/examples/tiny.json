@@ -1,0 +1,5 @@
+{
+  "stage": "decide",
+  "directory": "06b-decide",
+  "required_input": "runs/tiny/06-sft/ckpt/model_000000.pt"
+}

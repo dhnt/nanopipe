@@ -1,0 +1,43 @@
+- id: missing
+  effort: 2
+  status: verified
+  intent: Refuse the decide stage when no input checkpoint run exists (CONTRACT.md F-01).
+  acceptance:
+    - "decide-probe missing --example examples/tiny.json --json => exit 2; structure in F-01"
+- id: order
+  effort: 2
+  status: verified
+  intent: Refuse the decide stage when the input checkpoint file is missing (CONTRACT.md F-02).
+  acceptance:
+    - "decide-probe order --example examples/tiny.json --json => exit 2; structure in F-02"
+- id: success
+  effort: 3
+  status: verified
+  intent: Train the cosine decision head on the tiny SFT run and write the decider and metrics with every key (CONTRACT.md F-03).
+  acceptance:
+    - "decide-probe success --example examples/tiny.json --json => exit 0; structure in F-03"
+- id: impl
+  effort: 1
+  status: verified
+  intent: Refuse any DECIDE_IMPL other than cosine before training (CONTRACT.md F-04).
+  acceptance:
+    - "decide-probe impl --example examples/tiny.json --json => exit 2; structure in F-04"
+- id: answer
+  effort: 3
+  status: verified
+  intent: Answer one typed question per call with nanopipe decide --json, probabilities summing to 1 and the answer the argmax (CONTRACT.md F-05).
+  acceptance:
+    - "decide-probe answer --example examples/tiny.json --questions examples/questions.jsonl --json => exit 0; structure in F-05"
+- id: invalid
+  effort: 2
+  status: verified
+  intent: Refuse a question that is not valid JSON, not an object, or not a well-formed typed question (CONTRACT.md F-06).
+  critical: true
+  acceptance:
+    - "decide-probe invalid --example examples/tiny.json --invalid examples/invalid.json --json => exit 2; structure in F-06"
+- id: norun
+  effort: 1
+  status: verified
+  intent: Refuse nanopipe decide when the profile has no completed decide run (CONTRACT.md F-07).
+  acceptance:
+    - "decide-probe norun --example examples/tiny.json --questions examples/questions.jsonl --json => exit 2; structure in F-07"

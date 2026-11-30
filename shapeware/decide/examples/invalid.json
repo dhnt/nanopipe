@@ -1,0 +1,9 @@
+[
+  "",
+  "not json",
+  "[\"a JSON array, not an object\"]",
+  "{\"type\": \"maybe\", \"state\": \"s\", \"question\": \"q\"}",
+  "{\"type\": \"yesno\", \"question\": \"no state\"}",
+  "{\"type\": \"choice\", \"state\": \"s\", \"question\": \"q\", \"options\": [\"only one\"]}",
+  "{\"type\": \"score\", \"state\": \"s\", \"question\": \"q\", \"levels\": [{\"value\": 0}, {\"value\": 1}]}"
+]

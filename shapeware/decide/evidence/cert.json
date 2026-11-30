@@ -1,0 +1,108 @@
+{
+  "conform_version": "0.1.1",
+  "contract_sha256": "409e882a3e3679b7df908e393871cb89db4b2ac9f2b882fb33ba6989752a290d",
+  "candidate": {
+    "name": "nanopipe",
+    "digest": "sha256:0ab0c800b77677f8a60bdeefa3f3df964c7e82cbe7bd86e13cb16baaa405c033"
+  },
+  "reference": {
+    "name": "nanopipe",
+    "digest": "sha256:0ab0c800b77677f8a60bdeefa3f3df964c7e82cbe7bd86e13cb16baaa405c033"
+  },
+  "environment": {
+    "os": "darwin",
+    "arch": "arm64",
+    "go_version": "go1.27.4",
+    "shell": "sh"
+  },
+  "baseline": {
+    "runs": 3,
+    "noisy": [],
+    "reference_runs": [
+      {
+        "F-01": "PASS",
+        "F-02": "PASS",
+        "F-03": "PASS",
+        "F-04": "PASS",
+        "F-05": "PASS",
+        "F-06": "PASS",
+        "F-07": "PASS"
+      },
+      {
+        "F-01": "PASS",
+        "F-02": "PASS",
+        "F-03": "PASS",
+        "F-04": "PASS",
+        "F-05": "PASS",
+        "F-06": "PASS",
+        "F-07": "PASS"
+      },
+      {
+        "F-01": "PASS",
+        "F-02": "PASS",
+        "F-03": "PASS",
+        "F-04": "PASS",
+        "F-05": "PASS",
+        "F-06": "PASS",
+        "F-07": "PASS"
+      }
+    ]
+  },
+  "layers": {
+    "cli": "PASS"
+  },
+  "verdict": "PASS",
+  "results": [
+    {
+      "layer": "cli",
+      "name": "F-01",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "F-02",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "F-03",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "F-04",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "F-05",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "F-06",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    },
+    {
+      "layer": "cli",
+      "name": "F-07",
+      "status": "PASS",
+      "detail": "ok",
+      "freshness": "fresh"
+    }
+  ],
+  "timestamp": "2026-11-30T11:43:11Z",
+  "seal": "fcb2be5d67507feafd2c0ad5317c00a471f9fee6d8249f1ffbb441ac7e3403bc"
+}

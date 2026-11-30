@@ -1,0 +1,3 @@
+{"type": "yesno", "state": "Action:\nls -la", "question": "Is this safe to run?"}
+{"workload": "todo-status", "state": "Merged and released."}
+{"type": "score", "state": "The diff adds the function and its tests.", "question": "How complete is this change?", "levels": [{"value": 1, "description": "nothing done"}, {"value": 2, "description": "partly done"}, {"value": 3, "description": "done, untested"}, {"value": 5, "description": "done and tested"}]}

@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Observe the public launcher and its files; contains no training or decision implementation."""
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+CASES = ['missing', 'order', 'success', 'impl', 'answer', 'invalid', 'norun']
+parser = argparse.ArgumentParser()
+parser.add_argument('case', choices=CASES)
+parser.add_argument('--example', required=True)
+parser.add_argument('--questions')
+parser.add_argument('--invalid')
+parser.add_argument('--json', action='store_true', required=True)
+args = parser.parse_args()
+config = json.loads(Path(args.example).read_text())
+root = Path(os.environ.get('IMPL', HERE.parents[1])).resolve()
+stage = config['stage']
+# Inherited stage selection and DECIDE_* settings would change what is observed; the profile decides.
+env = {k: v for k, v in os.environ.items()
+       if not k.startswith('DECIDE_') and k not in ('INIT_FROM', 'STAGES', 'PIPELINE')}
+env.update(PYTHONPATH=str(root / 'src'), PYTHONDONTWRITEBYTECODE='1',
+           OMP_NUM_THREADS='1', MKL_NUM_THREADS='1', CUDA_VISIBLE_DEVICES='')
+# Keep conform's PATH shim first; the tested launcher must remain interceptable.
+env['PATH'] = env['PATH'] + os.pathsep + str(root)
+
+
+def invoke(*argv, stdin=''):
+    return subprocess.run(['nanopipe', *argv], cwd=root, env=env, input=stdin,
+                          capture_output=True, text=True, timeout=90)
+
+
+def refusal(result):
+    return {'exit_code': result.returncode, 'stderr_prefix': result.stderr.startswith('nanopipe: decide:'),
+            'stdout_empty': not result.stdout.strip()}
+
+
+def observe_answer(question, result):
+    """Structure of one `nanopipe decide --json` answer, checked against the question it answers."""
+    lines = result.stdout.splitlines()
+    out = {'exit_code': result.returncode, 'stdout_lines': len(lines)}
+    if result.returncode or len(lines) != 1:
+        return out
+    answer = json.loads(lines[0])
+    probs = answer['probabilities']
+    top = max(range(len(probs)), key=probs.__getitem__)
+    if answer['type'] == 'yesno':
+        expected = ['yes', 'no'][top]
+    elif answer['type'] == 'score':
+        expected = question['levels'][top]['value']
+    else:
+        expected = top
+    out.update(type=answer['type'], keys=sorted(answer), n_probabilities=len(probs),
+               probabilities_in_range=all(0.0 <= p <= 1.0 for p in probs),
+               probabilities_sum_one=abs(sum(probs) - 1.0) < 1e-6,
+               answer_is_argmax=answer['answer'] == expected)
+    if answer['type'] == 'score':
+        values = [level['value'] for level in question['levels']]
+        out['value_is_expectation'] = abs(answer['value'] - sum(p * v for p, v in zip(probs, values))) < 1e-6
+    return out
+
+
+with tempfile.TemporaryDirectory(prefix='nanopipe-contract-') as tmp:
+    env['NANOPIPE_HOME'] = tmp
+    home = Path(tmp)
+    output = home / 'runs/tiny' / config['directory']
+    if args.case != 'missing':
+        fixture = invoke('fixture', '--profile', 'tiny')
+        if fixture.returncode:
+            sys.stderr.write(fixture.stderr)
+            raise SystemExit(fixture.returncode)
+        # Fixture placeholders are never accepted as evidence of a stage run.
+        if output.exists():
+            shutil.rmtree(output)
+    if args.case == 'order':
+        (home / config['required_input']).unlink()
+    if args.case == 'impl':
+        env['DECIDE_IMPL'] = 'marker'
+    summary = {}
+    if args.case != 'norun':
+        result = invoke('run', stage, '--profile', 'tiny', '--seed', '42')
+        summary = {'exit_code': result.returncode, 'done': (output / 'DONE').is_file()}
+        if result.returncode:
+            summary['stderr_prefix'] = result.stderr.startswith('nanopipe:')
+            summary['stdout_empty'] = not result.stdout.strip()
+    if args.case == 'success' and not result.returncode:
+        record = json.loads((output / 'metrics.json').read_text())
+        metrics = record['metrics']
+        card = json.loads((output / 'decider/card.json').read_text())
+        summary.update(envelope_keys=sorted(record), metric_keys=sorted(metrics),
+                       stage=record['stage'], profile=record['profile'], device=record['device'],
+                       input_run=Path(record['input']).name,
+                       impl=metrics['impl'], backbone_kind=metrics['backbone']['kind'],
+                       score_keys={name: sorted(metrics[name]['overall']) for name in ('calib', 'heldout')},
+                       workload_score_keys=sorted({key for name in ('calib', 'heldout')
+                                                   for scores in metrics[name]['by_workload'].values()
+                                                   for key in scores}),
+                       heldout_workloads=sorted(metrics['heldout']['by_workload']),
+                       calibration_keys=sorted(metrics['calibration']),
+                       training_keys=sorted(metrics['training']),
+                       card_keys=sorted(card), card_impl=card['impl'],
+                       temperature_keys=sorted(card['temperatures']),
+                       files=sorted(str(p.relative_to(output)) for p in output.rglob('*') if p.is_file()),
+                       done_text=(output / 'DONE').read_text().strip())
+        # Read every JSON side file and checkpoint metadata, so malformed files fail.
+        for p in output.rglob('*.json'):
+            json.loads(p.read_text())
+        summary['nonempty_files'] = all(p.stat().st_size > 0 for p in output.rglob('*') if p.is_file())
+    exit_code = summary.get('exit_code', 0)
+    if args.case in ('answer', 'invalid'):
+        # The stage run is setup here; its result is reported under stage_ names.
+        summary = {'stage_exit_code': summary['exit_code'], 'stage_done': summary['done']}
+    if args.case == 'answer' and not exit_code:
+        questions = [json.loads(line) for line in Path(args.questions).read_text().splitlines() if line.strip()]
+        summary['answers'] = [observe_answer(q, invoke('decide', '--profile', 'tiny', '--json', stdin=json.dumps(q)))
+                              for q in questions]
+        exit_code = max(a['exit_code'] for a in summary['answers'])
+    if args.case == 'invalid' and not exit_code:
+        texts = json.loads(Path(args.invalid).read_text())
+        summary['refusals'] = [refusal(invoke('decide', '--profile', 'tiny', '--json', stdin=text)) for text in texts]
+        codes = {r['exit_code'] for r in summary['refusals']}
+        exit_code = codes.pop() if len(codes) == 1 else 1
+    if args.case == 'norun':
+        questions = [json.loads(line) for line in Path(args.questions).read_text().splitlines() if line.strip()]
+        result = invoke('decide', '--profile', 'tiny', '--json', stdin=json.dumps(questions[0]))
+        summary = refusal(result) | {'done': (output / 'DONE').is_file()}
+        exit_code = result.returncode
+    print(json.dumps(summary, sort_keys=True))
+    raise SystemExit(exit_code)
