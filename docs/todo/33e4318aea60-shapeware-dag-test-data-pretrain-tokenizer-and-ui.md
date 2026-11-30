@@ -1,0 +1,14 @@
+---
+id: 33e4318aea60
+kind: bug
+title: 'shapeware dag test: data, pretrain, tokenizer and ui surfaces fail their own test target'
+seq: 48
+status: todo
+priority: p2
+labels:
+    - nanopipe
+    - shapeware
+created: 2026-11-30T11:12:07.099648Z
+---
+
+Pre-existing, found while gating Sprint 759 K4 (2026-11-30). Canonical gate: IMPL=<checkout> bashy --bashsharp shapeware/index.bsh run source|build|test. On clean origin/main aa97958: 12 surfaces pass; data, pretrain, tokenizer fail (exit 4) and ui fails (exit 1). Root cause (worker analysis, confirmed by reproduction on the clean baseline): data/pretrain/tokenizer dag.md test runs pytest tests/test_*.py from the surface folder, so the file is not found; ui contract calls ui-probe, which is not on PATH in the test target. Classification: test/harness defect in the surfaces' dag.md, not a product defect (the wrapped unit tests pass in the fast suite). Not repaired in 758/759; tracked here. Fix: run pytest from $IMPL and put the surface folder on PATH, without editing any assertion.
