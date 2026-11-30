@@ -889,6 +889,14 @@ chain() {
     while read -r number stage; do
         [ -n "$stage" ] || continue
         ! stop_requested || i_finish stopped "stopped by control before $stage"
+        # Continue a restored run: a stage that already finished there (DONE and metrics.json) is not run again,
+        # nor is its boundary eval (that run's evals stay under its prefix).
+        if [ -n "$restore_from" ] && [ -f "$NANOPIPE_HOME/runs/$profile/$number-$stage/DONE" ] &&
+            [ -f "$NANOPIPE_HOME/runs/$profile/$number-$stage/metrics.json" ]; then
+            i_record "$stage" stage 0 0 "done in $restore_from"
+            say "STAGE $stage skipped: done in $restore_from" | tee -a "$work/logs/run.log"
+            continue
+        fi
         say "STAGE $stage start" | tee -a "$work/logs/run.log"
         i_state running "$stage"
         if [[ "$teacher_stages" == *",$stage,"* ]]; then

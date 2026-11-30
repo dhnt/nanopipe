@@ -955,3 +955,22 @@ def test_a_job_reports_its_own_eta_and_can_be_stopped(follow_up, tmp_path):
     assert (status["state"], status["reason"]) == ("stopped", "job: stopped: by control")
     assert [(c["action"], c["rc"]) for c in status["controls"]] == [("pause", 2), ("stop", 0)]
     assert "a job cannot be paused" in status["controls"][0]["note"]
+
+
+def test_a_restored_chain_continues_after_the_stages_already_done(follow_up, tmp_path):
+    # S758 P1 (2026-11-30): the pass-1 run failed in longctx after 8.8 h of pretrain; a fix must not redo
+    # pretrain. A chain on a restored home skips each stage that finished there and runs the rest.
+    chain, calls, work = follow_up
+    source = tmp_path / f"fake/s3/example-bucket/sprint/runs/{SOURCE_RUN}/home/runs/pass1/01-data"
+    source.mkdir(parents=True, exist_ok=True)
+    (source / "DONE").write_text("ok\n")
+    (source / "metrics.json").write_text('{"device":"cuda","metrics":{}}\n')
+    result, status = chain(PASS1_RESTORE_FROM=SOURCE_RUN)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert status["state"] == "done" and status["restored_from"] == SOURCE_RUN
+    stages = [(r["name"], r["kind"], r["rc"], r["result"]) for r in status["stages"] if r["kind"] == "stage"]
+    assert stages[0] == ("data", "stage", 0, f"done in {SOURCE_RUN}")
+    assert [s[0] for s in stages] == ["data", "pretrain", "sft"]
+    ran = (work / "home/ran").read_text()
+    assert "data" not in ran.split() and "pretrain" in ran and "sft" in ran
+    assert f"STAGE data skipped: done in {SOURCE_RUN}" in (work / "logs/run.log").read_text()
