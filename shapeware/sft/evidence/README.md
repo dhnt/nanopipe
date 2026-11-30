@@ -22,6 +22,18 @@ sealed `sh1a-cert.json` reports PASS for F-01 through F-04 over three reference
 runs with no noisy assertions. `sh1a-mutate.json` records 29/29 mutants killed.
 The original F-03 metric key set remains unchanged.
 
+## J2 implementation jepa (Sprint 758)
+
+New feature `jepa-impl` with new assertions F-05 (SFT_IMPL=jepa completes on the tiny
+fixture, keeps the default outputs and reports both loss terms), F-06 (SFT_JEPA_K=1
+refused as not in MVP) and F-07 (SFT_JEPA_DROPOUT=0.5 refused). F-01 to F-04 are
+unchanged; `sft-probe` gained the cases `jepa`, `jepa-k` and `jepa-dropout` only.
+Date 2026-11-30, same venue and replay commands as above.
+
+- Spec check: clean.
+- Cert: PASS; 7/7 assertions on each of three reference runs; zero noisy. See `j2-cert.json`.
+- Mutation: 55/55 killed, zero survivors. See `j2-mutate.json`.
+
 ## Replay from this surface directory
 
 A prepared CPU environment and pinned nanochat source are prerequisites. The

@@ -11,7 +11,8 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 parser = argparse.ArgumentParser()
-parser.add_argument('case', choices=['missing', 'order', 'success', 'unsafe', 'chat'])
+parser.add_argument('case', choices=['missing', 'order', 'success', 'unsafe', 'chat',
+                                     'jepa', 'jepa-k', 'jepa-dropout'])
 parser.add_argument('--example', required=True)
 parser.add_argument('--tasks')
 parser.add_argument('--json', action='store_true', required=True)
@@ -50,16 +51,42 @@ with tempfile.TemporaryDirectory(prefix='nanopipe-contract-') as tmp:
         env['TRAJ_TEACHER'] = 'qwen3-coder-30b-a3b-instruct'
     if args.case == 'chat':
         env['PIPELINE'] = 'chat'
+    if args.case.startswith('jepa'):  # stage 06 implementation jepa (Sprint 758 J2)
+        env['SFT_IMPL'] = 'jepa'
+    if args.case == 'jepa-k':
+        env['SFT_JEPA_K'] = '1'
+    if args.case == 'jepa-dropout':
+        env['SFT_JEPA_DROPOUT'] = '0.5'
     result = invoke('run', stage, '--profile', 'tiny', '--seed', '42')
     summary = {'exit_code': result.returncode, 'done': (output / 'DONE').is_file()}
     if result.returncode:
         summary['stderr_prefix'] = result.stderr.startswith('nanopipe:')
         summary['stdout_empty'] = not result.stdout.strip()
+        if args.case in ('jepa-k', 'jepa-dropout'):
+            summary['not_in_mvp'] = 'not in MVP' in result.stderr
     elif args.case == 'chat':
         record = json.loads((output / 'metrics.json').read_text())
         summary.update(stage=record['stage'], profile=record['profile'],
                        examples_trajectories=record['metrics']['examples_trajectories'],
                        reason=(output / 'log.txt').read_text().split('trajectories: ', 1)[1].strip())
+    elif args.case == 'jepa':
+        record = json.loads((output / 'metrics.json').read_text())
+        metrics = record['metrics']
+        default_keys = {'epochs_completed', 'epochs_configured', 'examples_general', 'examples_trajectories',
+                        's2_domain_cases', 's2_domain_pass_rate_sft', 's2_domain_pass_rate_stage05', 'steps',
+                        'supervised_tokens', 'train_loss_final', 'train_loss_initial', 'train_loss_min'}
+        losses = ('ce_loss_initial', 'ce_loss_final', 'jepa_loss_initial', 'jepa_loss_final')
+        pair_rows = (output / 'jepa_pairs.jsonl').read_text().splitlines()
+        for line in pair_rows:
+            json.loads(line)
+        summary.update(stage=record['stage'], impl=metrics.get('impl'), sft_impl=metrics.get('sft_impl'),
+                       jepa_k=metrics.get('jepa_k'), jepa_lambda=metrics.get('jepa_lambda'),
+                       loss_terms=sorted(k for k in losses if isinstance(metrics.get(k), float) and metrics[k] > 0),
+                       default_metric_keys_kept=default_keys <= set(metrics),
+                       pairs_counted=metrics.get('jepa_pairs_total') == len(pair_rows) > 0,
+                       files=sorted(str(p.relative_to(output)) for p in output.rglob('*') if p.is_file()),
+                       metadata_keys=sorted(json.loads((output / 'ckpt/meta_000000.json').read_text())),
+                       done_text=(output / 'DONE').read_text().strip())
     elif args.case == 'success':
         record = json.loads((output / 'metrics.json').read_text())
         summary.update(envelope_keys=sorted(record), metric_keys=sorted(record['metrics']),

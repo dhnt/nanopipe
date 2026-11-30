@@ -121,7 +121,8 @@
       ],
       "file": "06-sft.bsh",
       "implementations": {
-        "default": "06-sft.bsh"
+        "default": "06-sft.bsh",
+        "jepa": "06-sft-jepa.bsh"
       },
       "description": "Teach the checkpoint to follow examples and dialogue."
     },

@@ -12,8 +12,9 @@ import json
 import math
 import os
 import sys
+import time
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Iterable, Protocol
 
 import torch
 
@@ -226,7 +227,28 @@ def domain_pass_rate(model: Any, tokenizer: Any, cases: list[dict[str, Any]], se
     return passed / len(cases)
 
 
-def _train(profile: str, seed: int) -> None:
+class TrainingExtension(Protocol):
+    """An optional addition to the SFT step, used by another implementation of this stage.
+
+    ``begin`` runs inside the stage run after the model is loaded and before the domain eval;
+    ``after_backward`` runs every step after the CE loss's backward pass and before gradient clipping,
+    so it may add its own gradients; ``finish`` adds metrics. Without an extension, ``_train`` is the
+    default SFT and writes exactly the default metrics.
+    """
+
+    def begin(self, model: Any, tokenizer: Any, sequence_len: int, batch_size: int, device: Any) -> None: ...
+
+    def after_backward(self, step: int) -> None: ...
+
+    def finish(self, metrics: dict[str, Any], losses: list[float], ce_seconds: list[float]) -> None: ...
+
+
+def _sync(device: Any) -> None:
+    if getattr(device, "type", str(device)) == "cuda":
+        torch.cuda.synchronize()
+
+
+def _train(profile: str, seed: int, extension: TrainingExtension | None = None) -> None:
     values = profile_values(profile)
     input_path = stage_dir("longctx", profile)
     # A fixture may have left a placeholder DONE for this stage. Clear it before
@@ -252,12 +274,15 @@ def _train(profile: str, seed: int) -> None:
         total_examples = max(1, math.ceil(len(rendered) * configured_epochs))
         total_steps = min(max_steps, math.ceil(total_examples / batch_size))
         cases = _domain_cases(profile, values)
+        if extension is not None:
+            extension.begin(model, tokenizer, sequence_len, batch_size, device)
         before_rate = domain_pass_rate(model, tokenizer, cases, seed, max_new_tokens)
         # AdamW keeps the tiny CPU path quick. The same assistant-only targets and
         # schedule shape as nanochat chat_sft are retained; the full nanochat Muon
         # optimizer remains the earlier stages' responsibility.
         optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate, weight_decay=0.0)
         losses: list[float] = []
+        ce_seconds: list[float] = []
         supervised_tokens = 0
         examples_seen = 0
         bos = tokenizer.get_bos_token_id()
@@ -266,8 +291,13 @@ def _train(profile: str, seed: int) -> None:
             indices = [(start + offset) % len(rendered) for offset in range(min(batch_size, total_examples - start))]
             inputs, targets, target_count = _batch(rendered, indices, sequence_len, bos, device)
             optimizer.zero_grad(set_to_none=True)
+            started = time.perf_counter()
             loss = model(inputs, targets)
             loss.backward()
+            if extension is not None:
+                _sync(device)
+                ce_seconds.append(time.perf_counter() - started)
+                extension.after_backward(step)
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             optimizer.step()
             losses.append(float(loss.detach()))
@@ -296,6 +326,8 @@ def _train(profile: str, seed: int) -> None:
             "s2_domain_pass_rate_stage05": before_rate,
             "s2_domain_pass_rate_sft": after_rate,
         })
+        if extension is not None:
+            extension.finish(metrics, losses, ce_seconds)
         if trajectory_reason:
             (stage_dir("sft", profile) / "log.txt").write_text(
                 f"sft completed; trajectories: {trajectory_reason}\n", encoding="utf-8"

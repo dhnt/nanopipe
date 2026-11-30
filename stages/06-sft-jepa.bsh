@@ -1,0 +1,33 @@
+#!/usr/bin/env -S bashy --bashsharp
+# Stage 06: supervised fine-tuning, implementation `jepa` (SFT_IMPL=jepa): the default SFT step plus an
+# LLM-JEPA cosine term over paired (text, code) views; k = 0, two forward passes (src/nanopipe/stages/sft_jepa.py).
+# Origin of the reused SFT step: https://github.com/karpathy/nanochat @ 92d63d4e8bb4df75c3b71618f31ddde2378b2bcd (MIT)
+# Adapted from scripts/chat_sft.py: assistant-only loss masking and chat/tool rendering.
+# Fenced into stages/06-sft-jepa.bsh; see NOTICE and THIRD_PARTY.md.
+~~~py as py
+def run(profile: str, seed: str, home_path: str, env_file: str = "") -> int:
+    import os
+    if env_file:  # the fence starts with a minimal environment (bashy 751/44c5f51f); restore the caller's
+        if os.name == "nt" and len(env_file) > 2 and env_file[0] == "/" and env_file[2] == "/":
+            env_file = env_file[1].upper() + ":" + env_file[2:]  # bashy mktemp gives /c/... on Windows
+        with open(env_file, "rb") as handle:
+            data = handle.read()
+        os.remove(env_file)
+        for item in data.split(b"\0"):
+            key, sep, value = item.decode("utf-8", "replace").partition("=")
+            if sep and key and value:
+                if os.name == "nt" and len(value) > 2 and value[0] == "/" and value[2] == "/" and value[1].isalpha():
+                    # bashy exports TEMP/TMP/HOME/USERPROFILE as /c/... on Windows; the GPU runtime
+                    # crashes (0xC0000005) on a /c/... temp dir, so give native code native paths.
+                    value = value[1].upper() + ":" + value[2:].replace("/", "\\")
+                os.environ.setdefault(key, value)
+    import os
+    import sys
+    sys.path.insert(0, os.path.join(os.getcwd(), "src"))
+    os.environ["NANOPIPE_HOME"] = home_path
+    from nanopipe.stages.sft_jepa import run_sft_jepa
+    return run_sft_jepa(profile, int(seed) if seed else None)
+~~~
+source "$(dirname "$0")/common.bsh" || exit 2
+status := py.run(profile, seed, home_path, fence_env)
+exit "$status"

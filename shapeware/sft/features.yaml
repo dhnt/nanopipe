@@ -22,3 +22,10 @@
   intent: Train on the general instruction mix when trajectories were not selected or have zero passing episodes, recording a zero count and its reason.
   acceptance:
     - F-04 verifies that chat SFT completes with zero trajectory examples when stage 05a did not run.
+- id: jepa-impl
+  effort: 3
+  status: verified
+  intent: A second stage-06 implementation selected with SFT_IMPL=jepa adds an LLM-JEPA cosine term (k = 0) to the default SFT step, keeps the default outputs, and refuses settings that are not in MVP.
+  acceptance:
+    - F-05 verifies that SFT_IMPL=jepa completes on the tiny fixture, keeps the default outputs and reports both loss terms.
+    - F-06 and F-07 verify that SFT_JEPA_K=1 and SFT_JEPA_DROPOUT=0.5 are refused with exit 2 as not in MVP.

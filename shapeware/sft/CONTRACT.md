@@ -81,3 +81,43 @@ $ sft-probe chat --example examples/tiny.json --json
 {"done":true,"examples_trajectories":0,"reason":"trajectories stage not selected","exit_code":0,"profile":"tiny","stage":"sft","...":"..."}
 ```
 exit: 0
+
+## Implementation `jepa` (SFT_IMPL=jepa)
+
+Stage 06 has a second implementation, selected through the public launcher with the
+environment key `SFT_IMPL=jepa`. It trains the same default SFT batches with the same
+cross-entropy loss and adds a cosine term between the final hidden states of paired
+(text, code) views, which it writes to `jepa_pairs.jsonl` in the stage output before
+training. Only k = 0 (no predictor tokens) and no JEPA-loss dropout are supported.
+Its outputs are the default outputs plus `jepa_pairs.jsonl`; every F-03 metric key is
+kept, the checkpoint metadata keys are those of F-03, and metrics.json additionally
+reports the implementation, the cross-entropy and cosine loss terms (initial and final,
+each a positive number), k, the default weight 1.0, and a pair count equal to the
+number of rows in `jepa_pairs.jsonl`. As in F-03, loss values are open; only their
+presence and sign are observed. A request for k other than 0 (`SFT_JEPA_K=1`) or for
+JEPA-loss dropout (`SFT_JEPA_DROPOUT=0.5`) is refused before any work with exit 2, a
+`nanopipe:` error on stderr that says it is not in MVP, empty stdout and no DONE.
+
+### F-05
+The jepa implementation completes on the tiny fixture and reports both loss terms.
+```console
+$ sft-probe jepa --example examples/tiny.json --json
+{"default_metric_keys_kept":true,"done":true,"done_text":"ok","exit_code":0,"files":["DONE","ckpt/meta_000000.json","ckpt/model_000000.pt","jepa_pairs.jsonl","log.txt","metrics.json"],"impl":"jepa","jepa_k":0,"jepa_lambda":1.0,"loss_terms":["ce_loss_final","ce_loss_initial","jepa_loss_final","jepa_loss_initial"],"metadata_keys":["fixture","model_config","sft_epochs","sft_examples","sft_steps","stage"],"pairs_counted":true,"sft_impl":"jepa","stage":"sft"}
+```
+exit: 0
+
+### F-06
+A predictor depth k other than 0 is refused as not in MVP.
+```console
+$ sft-probe jepa-k --example examples/tiny.json --json
+{"done":false,"exit_code":2,"not_in_mvp":true,"stderr_prefix":true,"stdout_empty":true}
+```
+exit: 2
+
+### F-07
+JEPA-loss dropout is refused as not in MVP.
+```console
+$ sft-probe jepa-dropout --example examples/tiny.json --json
+{"done":false,"exit_code":2,"not_in_mvp":true,"stderr_prefix":true,"stdout_empty":true}
+```
+exit: 2
