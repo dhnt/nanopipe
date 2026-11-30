@@ -423,9 +423,9 @@ terminate_all() {
 
 # ---------------------------------------------------------------- on the instance
 
-i_progress() {  # the newest stage progress report under the run home (.trace/progress.json), or {}
+i_progress() {  # the newest stage progress report under the run home (trace/*/*/progress.json), or {}
     local file latest=""
-    for file in "$NANOPIPE_HOME"/runs/*/*/.trace/progress.json; do
+    for file in "$NANOPIPE_HOME"/trace/*/*/progress.json; do
         [ -f "$file" ] || continue
         [ -n "$latest" ] && [ ! "$file" -nt "$latest" ] || latest=$file
     done

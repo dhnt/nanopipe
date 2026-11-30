@@ -111,23 +111,26 @@ def save_checkpoint(name: str, profile: str, model, meta: dict) -> None:
 
 
 # ---------------------------------------------------------------- trace and progress
-# Every stage directory keeps an append-only .trace/trace.jsonl (start, progress, end, fail) and, while
-# a loop runs, an atomically replaced .trace/progress.json. They sit in a hidden folder so the run
-# directory still lists exactly DONE, ckpt, log.txt and metrics.json. Writing them never fails a
-# stage: a full disk costs the trace, not a multi-hour run.
-TRACE_DIR = ".trace"
+# Every stage keeps an append-only trace.jsonl (start, progress, end, fail) and, while a loop runs, an
+# atomically replaced progress.json, in NANOPIPE_HOME/trace/<profile>/<NN>-<stage>/ (beside ui-state/,
+# not in runs/: the run directory's file set is part of every stage contract). Writing them never
+# fails a stage: a full disk costs the trace, not a multi-hour run.
+
+def trace_dir(name: str, profile: str) -> Path:
+    return home() / "trace" / profile / f'{BY_NAME[name]["number"]}-{name}'
+
 
 def _stamp(ts: float) -> str:
     return datetime.fromtimestamp(ts, timezone.utc).isoformat()
 
 
 def trace_event(directory: Path, event: str, **fields) -> None:
-    """Append one event line to the stage directory's ``.trace/trace.jsonl``."""
+    """Append one event line to ``directory/trace.jsonl`` (a stage's ``trace_dir``)."""
     ts = time.time()
     line = json.dumps({"time": _stamp(ts), "ts": ts, "event": event, **fields}, default=str)
     try:
-        (Path(directory) / TRACE_DIR).mkdir(parents=True, exist_ok=True)
-        with open(Path(directory) / TRACE_DIR / "trace.jsonl", "a", encoding="utf-8") as handle:
+        Path(directory).mkdir(parents=True, exist_ok=True)
+        with open(Path(directory) / "trace.jsonl", "a", encoding="utf-8") as handle:
             handle.write(line + "\n")
     except OSError as exc:
         print(f"nanopipe: trace: {exc}", file=sys.stderr, flush=True)
@@ -177,11 +180,10 @@ class _Tracer:
                   "elapsed_s": now - self.started,
                   **{key: _value(value) for key, value in metrics.items()}}
         try:
-            folder = self.directory / TRACE_DIR
-            folder.mkdir(parents=True, exist_ok=True)
-            temp = folder / "progress.json.tmp"
+            self.directory.mkdir(parents=True, exist_ok=True)
+            temp = self.directory / "progress.json.tmp"
             temp.write_text(json.dumps({"time": _stamp(time.time()), **record}, default=str) + "\n", encoding="utf-8")
-            os.replace(temp, folder / "progress.json")
+            os.replace(temp, self.directory / "progress.json")
         except OSError as exc:
             print(f"nanopipe: progress: {exc}", file=sys.stderr, flush=True)
         trace_event(self.directory, "progress", **record)
@@ -198,7 +200,7 @@ _TRACERS: list[_Tracer] = []
 def progress(step: int, total: int, loss=None, **metrics) -> str | None:
     """Report loop progress of the running stage: ``step`` of ``total`` done.
 
-    Writes .trace/progress.json, a ``progress`` trace event and one stderr line, at most once per
+    Writes progress.json, a ``progress`` trace event and one stderr line, at most once per
     NANOPIPE_PROGRESS_S seconds (default 60), always on the first call of a loop (a new
     ``phase`` or ``total``) and on the last step. ``loss`` and metric values may be tensors or
     callables; they are read only when a report is due. Outside a stage run it does nothing.
@@ -211,14 +213,13 @@ def progress(step: int, total: int, loss=None, **metrics) -> str | None:
 
 
 @contextmanager
-def stage_trace(name: str, profile: str, directory: Path, **start):
+def stage_trace(name: str, profile: str, **start):
     """Trace one stage run: ``start`` now, then ``end`` (wall_s) or ``fail`` (the error), appended
-    to .trace/trace.jsonl, which survives reruns and resumes. Inside, ``progress`` reports to this stage.
-    A nested trace of the same directory (a stage entry point inside the shared runner) adds no
-    second start/end."""
-    directory = Path(directory)
-    directory.mkdir(parents=True, exist_ok=True)
-    outer = all(t.directory.resolve() != directory.resolve() for t in _TRACERS)
+    to the stage's ``trace_dir``/trace.jsonl, which survives reruns and resumes. Inside, ``progress``
+    reports to this stage. A nested trace of the same stage (a stage entry point inside the shared
+    runner) adds no second start/end."""
+    directory = trace_dir(name, profile).resolve()
+    outer = all(t.directory != directory for t in _TRACERS)
     tracer = _Tracer(name, profile, directory)
     _TRACERS.append(tracer)
     started = time.time()
@@ -247,7 +248,7 @@ def stage_run(name: str, profile: str, seed: int, input_path: Path, device: str)
     (directory / "log.txt").unlink(missing_ok=True)
     started_ts = time.time()
     metrics = {}
-    with stage_trace(name, profile, directory, seed=seed, input=str(input_path), device=device):
+    with stage_trace(name, profile, seed=seed, input=str(input_path), device=device):
         try:
             yield metrics
             finished_ts = time.time()

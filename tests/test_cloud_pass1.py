@@ -330,8 +330,8 @@ case "$command" in
         case "$mode" in
             fail) echo "nanopipe: boom" >&2; exit 2 ;;
             slow) sleep 20 ;;
-            progress) mkdir -p "$dir/.trace"
-                echo '{"stage":"'"$stage"'","step":41200,"total":91553,"loss":3.12,"eta_s":16812,"steps_per_s":2.5,"time":"t"}' > "$dir/.trace/progress.json"
+            progress) trace=$NANOPIPE_HOME/trace/pass1/$number-$stage; mkdir -p "$trace"
+                echo '{"stage":"'"$stage"'","step":41200,"total":91553,"loss":3.12,"eta_s":16812,"steps_per_s":2.5,"time":"t"}' > "$trace/progress.json"
                 echo "nanopipe: $stage step 41200/91553" >&2
                 echo '{"device":"cuda","metrics":{}}' > "$dir/metrics.json"; echo ok > "$dir/DONE" ;;
             cpu) echo '{"device":"cpu","metrics":{}}' > "$dir/metrics.json"; echo ok > "$dir/DONE" ;;

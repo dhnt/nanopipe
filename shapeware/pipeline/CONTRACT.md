@@ -26,7 +26,7 @@ Behavioural specification for the `pipeline` surface of nanopipe: the `nanopipe`
 - **Profile file.** `KEY=value` lines; blank lines and lines starting with `#` are ignored. The keys `DEPTH`, `SEQ_LEN`, `TOKENS`, `STEPS`, `BATCH_SIZE`, `SEED` and `DEVICE` are required, and `DEVICE` is one of `auto`, `cpu`, `cuda`. The reference's `tiny` profile has `SEED=42` and `DEVICE=cpu`.
 - **Run directory.** A successful run of stage NN-name leaves `runs/<profile>/<NN>-<name>/` holding `metrics.json`, `log.txt` and `DONE`, plus `ckpt/` with `model_000000.pt` and `meta_000000.json` for the checkpoint stages (03 to 12). `DONE` holds the line `ok` and is written last; a run that fails or is refused leaves no `DONE` of its own.
 - **metrics.json.** One JSON object with exactly these eleven keys: `stage`, `profile`, `seed`, `input`, `started`, `finished`, `wall_s`, `device`, `torch`, `peak_mem_bytes`, `metrics`. `metrics` is an object of stage-specific values, specified by each stage's surface.
-- **Stage trace.** Every stage run appends JSON lines to `.trace/trace.jsonl` in its run directory, a hidden folder that survives reruns and is never listed with the run files: `start` when it begins, `progress` from its training or generation loop, then `end` with `wall_s`, or `fail` with the error. A refusal by the command line is recorded as one `fail` with `"source":"pipeline"`. `.trace/progress.json` holds the loop's latest report (`stage`, `step`, `total`, `loss`, `steps_per_s`, `eta_s`). The text of the progress lines on standard error is open (P-36 to P-38).
+- **Stage trace.** Every stage run appends JSON lines to `trace/<profile>/<NN>-<stage>/trace.jsonl` under the home, beside (not in) its run directory, and the file survives reruns: `start` when it begins, `progress` from its training or generation loop, then `end` with `wall_s`, or `fail` with the error. A refusal by the command line is recorded as one `fail` with `"source":"pipeline"`. `progress.json` in the same folder holds the loop's latest report (`stage`, `step`, `total`, `loss`, `steps_per_s`, `eta_s`). The text of the progress lines on standard error is open (P-36 to P-38).
 - **Fixture.** `fixture --profile tiny` writes tiny data shards with a manifest, a tokenizer, and for every stage a run directory with `DONE` (holding `fixture`) and, for stages 03 to 12, a random-initialised checkpoint. It exists so that one stage can be run without the stages before it. Only the profile `tiny` is allowed: boundary pair `smoke` refused (P-06), `tiny` accepted (P-14).
 - **Seeding a real chain.** [`examples/seed-tiny.sh`](examples/seed-tiny.sh) runs the fixture and then removes `runs/`, which keeps the data and tokenizer inputs and nothing else, so each stage must produce its own output (P-16).
 
@@ -379,7 +379,7 @@ exit: 2
 ### P-36
 The `pretrain` run of P-18 left a trace: it starts with `start`, ends with `end`, and its loop reported progress in between.
 ```console
-$ jq -sc '[.[0].event, .[-1].event, any(.[]; .event == "progress"), (.[-1].wall_s | type)]' "$NANOPIPE_HOME/runs/tiny/03-pretrain/.trace/trace.jsonl"
+$ jq -sc '[.[0].event, .[-1].event, any(.[]; .event == "progress"), (.[-1].wall_s | type)]' "$NANOPIPE_HOME/trace/tiny/03-pretrain/trace.jsonl"
 ["start","end",true,"number"]
 ```
 exit: 0
@@ -387,7 +387,7 @@ exit: 0
 ### P-37
 The last progress report of `pretrain` is its final step, with nothing left to run.
 ```console
-$ jq -c '[.stage, .step == .total, .eta_s == 0]' "$NANOPIPE_HOME/runs/tiny/03-pretrain/.trace/progress.json"
+$ jq -c '[.stage, .step == .total, .eta_s == 0]' "$NANOPIPE_HOME/trace/tiny/03-pretrain/progress.json"
 ["pretrain",true,true]
 ```
 exit: 0
@@ -395,7 +395,7 @@ exit: 0
 ### P-38
 The refusal of `longctx` in P-24 is in its trace as one `fail` from the command line, with the refusal text.
 ```console
-$ jq -c '[.event, .source, .stage, .error]' "$NANOPIPE_HOME/runs/tiny/05-longctx/.trace/trace.jsonl"
+$ jq -c '[.event, .source, .stage, .error]' "$NANOPIPE_HOME/trace/tiny/05-longctx/trace.jsonl"
 ["fail","pipeline","longctx","longctx: missing input DONE: ...runs/tiny/04-midtrain/DONE"]
 ```
 exit: 0

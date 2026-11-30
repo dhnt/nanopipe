@@ -110,7 +110,7 @@ def generate(profile: str, seed: int | None = None, overrides: dict[str, str] | 
 
     directory = run_dir(profile)
     directory.mkdir(parents=True, exist_ok=True)
-    with stage_trace(NAME, profile, directory, seed=seed, input=_display(tasks_path), device="cpu"):
+    with stage_trace(NAME, profile, seed=seed, input=_display(tasks_path), device="cpu"):
         (directory / "DONE").unlink(missing_ok=True)
         started = time.time()
         samples, max_turns, timeout = int(cfg["TRAJ_SAMPLES"]), int(cfg["TRAJ_MAX_TURNS"]), float(cfg["TRAJ_CMD_TIMEOUT"])
