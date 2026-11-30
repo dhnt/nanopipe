@@ -30,3 +30,10 @@ Found 2026-11-30 during the S758 P1 run (pass1-20261130T105030Z-aa97958). logs/p
    - no existing shapeware assertion is edited, and new behaviour gets new numbered assertions;
    - the full shapeware gate shows no regression against the 33e4318a baseline.
 5. CPU tiny-profile tests cover the helper, at least one Python loop and one Bash# stage.
+
+## Delivered (2026-11-30): a4550a1, a32f511, 9af71cd
+
+Deviation, accepted by the conductor: `trace.jsonl` and `progress.json` live in `NANOPIPE_HOME/trace/<profile>/<NN>-<stage>/`, beside the existing `ui-state/`, not inside the stage's run directory.
+- **Reason:** existing assertions fix each run directory's exact file set: P-19, and the decide, longctx, midtrain, sft and trajectories probes.
+- **Tried first:** a hidden `.trace/` failed those probes.
+- **Effect:** run directories are unchanged, and the trace still reaches S3 with the home sync.
