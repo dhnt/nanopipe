@@ -3,12 +3,15 @@ id: f49eed03b49b
 kind: feature
 title: 'P4: cloud run inspect + control (status/logs/pause/resume/stop)'
 seq: 51
-status: todo
+status: done
 priority: p0
 created: 2026-11-30T18:04:55.239843Z
+assignee: claude-opus5.5
 sprint: 758
 sprint_id: dc94e64d-1887-5ef9-a67b-c72e2d85cdc1
 sprint_title: 'nanopipe: LLM-JEPA as a swappable SFT implementation'
+closed: 2026-11-30T19:38:14.905849Z
+closed_by: claude-opus5.5
 ---
 
 Owner 2026-11-30: agents must be able to inspect and manage long runs from the CLI. This is the cloud side of P3, for tools/cloud/pass1.bsh runs.

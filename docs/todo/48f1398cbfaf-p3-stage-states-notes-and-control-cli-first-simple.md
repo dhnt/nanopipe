@@ -3,12 +3,15 @@ id: 48f1398cbfaf
 kind: feature
 title: 'P3: stage states, notes and control (CLI first, simple UI)'
 seq: 50
-status: todo
+status: done
 priority: p0
 created: 2026-11-30T18:04:54.938258Z
+assignee: claude-opus5.5
 sprint: 758
 sprint_id: dc94e64d-1887-5ef9-a67b-c72e2d85cdc1
 sprint_title: 'nanopipe: LLM-JEPA as a swappable SFT implementation'
+closed: 2026-11-30T20:09:43.763951Z
+closed_by: claude-opus5.5
 ---
 
 Owner 2026-11-30: the pipelines are primarily for agents (long process), but a simple UI is built for humans too. (a) A simple UI with a visual indicator of each stage's state, plus a brief note explaining the state and the algorithm used. (b) Every stage and state has CLI support, so agents can inspect and manage it (start/stop/pause/resume). Details are left to the conductor. Builds on P2 (ab7f31c4: progress.json, trace.jsonl).
