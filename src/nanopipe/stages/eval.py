@@ -68,7 +68,8 @@ def evaluate(run_dir: Path, profile: str, values: dict, device: str, metrics: di
             if suite not in wanted:
                 skipped[suite] = "not requested (EVAL_GENERAL)"
                 continue
-            control = core.progress(done - 1, total, suite=suite)  # P3 acts on control (pause/stop)
+            control = core.progress(done - 1, total, suite=suite)
+            core.act(control)  # no resume point: pause ends as stopped
             try:
                 if suite == "core":
                     score, n = general.run_core(model, tokenizer, device, general_limit, profile=profile, values=values)
@@ -78,7 +79,8 @@ def evaluate(run_dir: Path, profile: str, values: dict, device: str, metrics: di
             except Exception as exc:  # no network / data not cached / missing dependency
                 skipped[suite] = f"{type(exc).__name__}: {str(exc)[:120]}"
         for done, suite in enumerate(tasks.SETS, len(general.GENERAL) + 1):
-            control = core.progress(done - 1, total, suite=suite)  # P3 acts on control (pause/stop)
+            control = core.progress(done - 1, total, suite=suite)
+            core.act(control)  # no resume point: pause ends as stopped
             rows = tasks.load_set(suite, split)
             if domain_limit:
                 rows = rows[:domain_limit]
@@ -95,9 +97,11 @@ def evaluate(run_dir: Path, profile: str, values: dict, device: str, metrics: di
             metrics[f"{suite}_score"] = sum(r["ok"] for r in results) / max(len(results), 1)
             if suite == "bashsharp":
                 metrics["bashsharp_check_rate"] = sum(r["check"] for r in results) / max(len(results), 1)
-        control = core.progress(total, total)  # P3 acts on control (pause/stop)
+        control = core.progress(total, total)
+        core.act(control)  # no resume point: pause ends as stopped
 
 
+@core.controlled
 def run(profile: str, seed: int | None = None, run_dir: str | None = None, quiet: bool = False) -> int:
     try:
         values = core.profile_values(profile)

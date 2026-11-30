@@ -33,7 +33,7 @@ from typing import Any
 import torch
 import torch.nn.functional as F
 
-from nanopipe.core import UsageError, profile_values, report_error, stage_dir
+from nanopipe.core import UsageError, controlled, profile_values, report_error, stage_dir
 from nanopipe.jepa.pairs import FILENAME, build_pairs
 from nanopipe.rm.model import lm_head_hidden_states as hidden_states
 from nanopipe.stages.sft import _read_jsonl, _sync, _train
@@ -143,6 +143,7 @@ class JepaExtension:
         })
 
 
+@controlled
 def run_sft_jepa(profile: str, seed: int | None = None) -> int:
     try:
         values = profile_values(profile)

@@ -45,6 +45,8 @@ import random
 import sys
 from pathlib import Path
 
+from nanopipe.core import controlled
+
 
 def _float(values: dict, key: str, default: float) -> float:
     try:
@@ -233,8 +235,9 @@ def _score_completions(policy, ref, tokenizer, prompts_texts, device, seq_len: i
     return scored
 
 
+@controlled
 def run_dpo(profile: str, seed: int | None = None) -> int:
-    from nanopipe.core import UsageError, home as _home, load_checkpoint, profile_values, progress, save_checkpoint, stage_dir, stage_run
+    from nanopipe.core import UsageError, act, home as _home, load_checkpoint, profile_values, progress, save_checkpoint, stage_dir, stage_run
     from nanopipe.device import resolve_device
     from nanopipe.source import ensure_source
 
@@ -298,7 +301,8 @@ def run_dpo(profile: str, seed: int | None = None) -> int:
                 loss.backward()
                 optimizer.step()
                 train_losses.append(float(loss.item()))
-                control = progress(_step + 1, n_steps, train_losses[-1])  # P3 acts on control (pause/stop)
+                control = progress(_step + 1, n_steps, train_losses[-1])
+                act(control)  # no resume point: pause ends as stopped
         elif input_ids is not None:
             policy.eval()
             with torch.no_grad():

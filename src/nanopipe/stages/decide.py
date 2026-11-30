@@ -25,7 +25,7 @@ import shutil
 import time
 from pathlib import Path
 
-from ..core import UsageError, progress, stage_dir
+from ..core import UsageError, act, progress, stage_dir
 from ..decide import metrics as m
 from ..decide.data import build_decisions
 from ..decide.model import (Decider, check_impl, choices, label_index, reversed_row, temperature_key)
@@ -103,7 +103,8 @@ def train(decider: Decider, rows: list[dict], options: dict[str, str], seed: int
         last = float(loss.detach())
         if step == 0:
             first = last
-        control = progress(step + 1, steps, last)  # P3 acts on control (pause/stop)
+        control = progress(step + 1, steps, last)
+        act(control)  # no resume point: pause ends as stopped
         if step % max(1, steps // 5) == 0 or step == steps - 1:
             log.append(f"step {step + 1}/{steps} loss {last:.4f}")
     for parameter in decider.backbone.module.parameters():

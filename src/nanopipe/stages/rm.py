@@ -32,7 +32,7 @@ import json
 import random
 from pathlib import Path
 
-from ..core import ROOT, UsageError, _prepare_loader, checkpoint_dir, load_checkpoint, progress, stage_dir
+from ..core import ROOT, UsageError, _prepare_loader, act, checkpoint_dir, load_checkpoint, progress, stage_dir
 from ..rm.bradley_terry import bradley_terry_loss, pairwise_accuracy
 from ..rm.judge import make_judge
 from ..rm.model import RewardHeadSpec, RewardModel, encode_batch, encode_pair_text
@@ -214,7 +214,8 @@ def train(model, tokenizer, pairs, options: dict[str, str], seed: int, max_len: 
         last_loss = float(loss.detach())
         if step == 0:
             first_loss = last_loss
-        control = progress(step + 1, steps, last_loss)  # P3 acts on control (pause/stop)
+        control = progress(step + 1, steps, last_loss)
+        act(control)  # no resume point: pause ends as stopped
         if step % max(1, steps // 5) == 0 or step == steps - 1:
             log.append(f"step {step + 1}/{steps} loss {last_loss:.4f}")
     model.eval()

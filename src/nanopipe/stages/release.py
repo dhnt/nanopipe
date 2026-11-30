@@ -19,6 +19,7 @@ import subprocess
 import sys
 import time
 from nanopipe.adapters import call
+from nanopipe.core import controlled
 from pathlib import Path
 
 REFUSAL_TEXT = "I can't help with that."
@@ -154,6 +155,7 @@ def evaluate_refusals(model, tokenizer, entries: list[dict]) -> dict:
             "refusal_failures": failures}
 
 
+@controlled
 def run_release(profile: str, seed: int | None = None) -> int:
     from nanopipe.core import UsageError, load_checkpoint, profile_values, save_checkpoint, stage_dir, stage_run
     from nanopipe.device import resolve_device

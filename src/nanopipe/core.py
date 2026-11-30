@@ -164,12 +164,28 @@ class _Tracer:
         self.series = None          # (phase, total) of the loop being reported
         self.base = (0, 0.0)        # (step, monotonic time) at the first call of the series
         self.last = None            # monotonic time of the last report
+        self.control_every = float(os.environ.get("NANOPIPE_CONTROL_S") or 2)
+        self.control_at = None      # monotonic time of the last control-file check
+        self.step = None            # the last reported step
 
-    def progress(self, step: int, total: int, loss=None, phase: str | None = None, **metrics) -> None:
+    def control(self, now: float) -> str | None:
+        """The pending control request, read from the control file at most every NANOPIPE_CONTROL_S."""
+        if self.control_at is not None and now - self.control_at < self.control_every:
+            return None
+        self.control_at = now
+        try:
+            word = (self.directory / "control").read_text(encoding="utf-8").strip()
+        except OSError:
+            return None
+        return word if word in ("pause", "stop") else None
+
+    def progress(self, step: int, total: int, loss=None, phase: str | None = None, **metrics) -> str | None:
         now = time.monotonic()
+        self.step = step
+        control = self.control(now)
         if (phase, total) != self.series:
             self.series, self.base, self.last = (phase, total), (step, now), None
-        if self.last is not None and step < total and now - self.last < self.interval:
+        if self.last is not None and step < total and now - self.last < self.interval and control is None:
             return None
         self.last = now
         done, at = step - self.base[0], now - self.base[1]
@@ -191,7 +207,7 @@ class _Tracer:
         rate_text = f" {rate:.3g} steps/s" if rate else ""
         print(f"nanopipe: {self.name}{f' {phase}' if phase else ''} step {step}/{total}{loss_text}{rate_text}"
               f" eta={_duration(record['eta_s'])}", file=sys.stderr, flush=True)
-        return None
+        return control
 
 
 _TRACERS: list[_Tracer] = []
@@ -206,10 +222,54 @@ def progress(step: int, total: int, loss=None, **metrics) -> str | None:
     callables; they are read only when a report is due. Outside a stage run it does nothing.
     Call it once per step: it is cheap when no report is due.
 
-    Returns the loop's control request: always None for now. The planned pause/stop verbs
-    (P3) will return "pause" or "stop" here, so each loop keeps the value where it will act.
+    Returns the loop's control request: "pause" or "stop" once ``nanopipe pause|stop STAGE`` has
+    written the stage's ``control`` file (read at most every NANOPIPE_CONTROL_S seconds, default 2),
+    else None. The loop hands it to ``act`` at a point where its state is consistent.
     """
     return _TRACERS[-1].progress(step, total, loss, **metrics) if _TRACERS else None
+
+
+class StageControl(BaseException):
+    """A stage leaves its loop on request: ``paused`` (exit 75, resume point saved) or ``stopped``
+    (exit 76). A BaseException, so a loop's own ``except Exception`` never swallows it."""
+
+    CODES = {"paused": 75, "stopped": 76}
+
+    def __init__(self, state: str, requested: str, resumable: bool):
+        super().__init__(f"{state} on request ({requested})")
+        self.state, self.requested, self.resumable = state, requested, resumable
+        self.code = self.CODES[state]
+
+
+def act(control: str | None, save=None) -> None:
+    """Act on a ``progress`` control request at a consistent point of a loop.
+
+    ``save`` writes the loop's resume point; a loop that passes one is resumable, and its pause
+    ends as ``paused``. A loop without one treats pause as stop (it reruns from the start)."""
+    if control is None:
+        return
+    if save is not None:
+        save()  # a stop keeps the resume point too: it is cheap, and resume can use it
+    state = "paused" if control == "pause" and save is not None else "stopped"
+    raise StageControl(state, control, save is not None)
+
+
+def controlled(entry):
+    """Decorate a stage entry point: a pause or stop becomes its exit status (75 or 76)."""
+    import functools
+
+    @functools.wraps(entry)
+    def wrapper(*args, **kwargs):
+        try:
+            return entry(*args, **kwargs)
+        except StageControl as exc:
+            return exc.code
+    return wrapper
+
+
+def _on_terminate(signum, frame):
+    # ``nanopipe stop STAGE --now``: leave at once, between two bytecodes, without a resume point.
+    raise StageControl("stopped", "stop --now", False)
 
 
 @contextmanager
@@ -223,13 +283,27 @@ def stage_trace(name: str, profile: str, **start):
     tracer = _Tracer(name, profile, directory)
     _TRACERS.append(tracer)
     started = time.time()
+    previous_handler = None
     if outer:
         trace_event(directory, "start", stage=name, profile=profile, pid=os.getpid(),
                     impl=os.environ.get("NANOPIPE_IMPL") or "default", **start)
+        import signal
+        import threading
+        if hasattr(signal, "SIGTERM") and threading.current_thread() is threading.main_thread():
+            previous_handler = signal.signal(signal.SIGTERM, _on_terminate)
     try:
         yield tracer
         if outer:
             trace_event(directory, "end", stage=name, profile=profile, wall_s=time.time() - started)
+    except StageControl as exc:
+        if outer:
+            trace_event(directory, exc.state, stage=name, profile=profile, wall_s=time.time() - started,
+                        requested=exc.requested, resumable=exc.resumable,
+                        **({"step": tracer.step} if tracer.step is not None else {}))
+            (directory / "control").unlink(missing_ok=True)
+            print(f"nanopipe: {name}: {exc.state}" + (" (resume point saved)" if exc.resumable else
+                  " (not resumable: resume reruns it from the start)"), file=sys.stderr, flush=True)
+        raise
     except BaseException as exc:
         if outer:
             trace_event(directory, "fail", stage=name, profile=profile, wall_s=time.time() - started,
@@ -237,6 +311,9 @@ def stage_trace(name: str, profile: str, **start):
         raise
     finally:
         _TRACERS.remove(tracer)
+        if previous_handler is not None:
+            import signal
+            signal.signal(signal.SIGTERM, previous_handler)
 
 
 @contextmanager
@@ -356,6 +433,7 @@ def _input_path(name: str, profile: str) -> Path:
     return stage_dir(previous[-1]["name"], profile) if previous else home()
 
 
+@controlled
 def run_stage(name: str, profile: str, seed: int | None = None) -> int:
     try:
         if name not in BY_NAME:

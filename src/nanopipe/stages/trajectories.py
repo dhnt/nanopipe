@@ -13,7 +13,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from ..core import UsageError, home, profile_values, progress, stage_trace, tokenizer_dir
+from ..core import UsageError, act, controlled, home, profile_values, progress, stage_trace, tokenizer_dir
 from ..source import ROOT, ensure_source
 from ..trajectories.generate import (available_needs, count_tokens, dataset_card, episode_seed,
                                      preference_pairs, run_episode, sft_examples)
@@ -126,7 +126,8 @@ def generate(profile: str, seed: int | None = None, overrides: dict[str, str] | 
                 t["n_tokens"] = count_tokens(tokenizer, t)
                 trajectories.append(t)
                 control = progress(len(trajectories), len(runnable) * samples,
-                                   passed=lambda: sum(x["passed"] for x in trajectories))  # P3 acts on control (pause/stop)
+                                   passed=lambda: sum(x["passed"] for x in trajectories))
+                act(control)  # no resume point: pause ends as stopped
                 log.append(f'{t["id"]} steps={len(t["steps"])} passed={t["passed"]} tokens={t["n_tokens"]}' + (f' error={t["error"]}' if t["error"] else ""))
 
         labelled = [t for t in trajectories if not t["error"]]
@@ -187,6 +188,7 @@ def generate(profile: str, seed: int | None = None, overrides: dict[str, str] | 
         return record
 
 
+@controlled
 def run(profile: str, seed: int | None = None, overrides: dict[str, str] | None = None) -> int:
     try:
         generate(profile, seed, overrides)

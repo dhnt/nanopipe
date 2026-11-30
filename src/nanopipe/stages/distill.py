@@ -14,6 +14,8 @@ import copy
 import sys
 from pathlib import Path
 
+from nanopipe.core import controlled
+
 
 def _held_out_texts(profile: str) -> list[str]:
     from nanopipe.core import FIXTURE_TEXT, data_dir
@@ -93,7 +95,7 @@ def _generate_teacher_sequences(teacher, tokenizer, texts, seq_len: int, count: 
 def distill_student(student, teacher, tokenizer, texts, seq_len: int, steps: int, seed: int):
     import torch
 
-    from nanopipe.core import progress
+    from nanopipe.core import act, progress
 
     sequences = _generate_teacher_sequences(teacher, tokenizer, texts, seq_len)
     if not sequences:
@@ -116,10 +118,12 @@ def distill_student(student, teacher, tokenizer, texts, seq_len: int, steps: int
         loss.backward()
         opt.step()
         final_loss = float(loss.detach())
-        control = progress(step + 1, max(1, steps), final_loss)  # P3 acts on control (pause/stop)
+        control = progress(step + 1, max(1, steps), final_loss)
+        act(control)  # no resume point: pause ends as stopped
     return {"distill_sequences": len(sequences), "distill_train_loss": final_loss}
 
 
+@controlled
 def run_distill(profile: str, seed: int | None = None) -> int:
     from nanopipe.core import UsageError, load_checkpoint, profile_values, save_checkpoint, stage_dir, stage_run
     from nanopipe.device import resolve_device

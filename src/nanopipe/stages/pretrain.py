@@ -13,8 +13,8 @@ import time
 
 import torch
 
-from nanopipe.core import (UsageError, checkpoint_dir, data_dir, load_checkpoint, profile_values,
-                           save_checkpoint, stage_run, tokenizer_dir)
+from nanopipe.core import (UsageError, act, controlled, checkpoint_dir, data_dir, load_checkpoint,
+                           profile_values, save_checkpoint, stage_run, tokenizer_dir)
 from nanopipe.core import progress as report_progress  # `progress` here is the resume state
 from nanopipe.device import compute_dtype, resolve_device
 from .stream import TextStream, TokenStream
@@ -195,17 +195,22 @@ def train(profile: str, seed: int | None = None) -> dict:
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             muon.step()
             adamw.step()
-            control = report_progress(step + 1, steps, loss)  # P3 acts on control (pause/stop)
-            if (step + 1) % every == 0 or step + 1 == steps:
+            control = report_progress(step + 1, steps, loss)
+
+            def save(done=step + 1, loss=loss):
                 _save_progress(progress_path, {
                     "fingerprint": fingerprint, "model": model.state_dict(), "meta": meta,
                     "muon": muon.state_dict(), "adamw": adamw.state_dict(),
-                    "step": step + 1, "data": tokens.state_dict(),
+                    "step": done, "data": tokens.state_dict(),
                     "rng": torch.get_rng_state(),
                     "cuda_rng": torch.cuda.get_rng_state_all() if device.type == "cuda" else [],
                     "initial_loss": initial_loss, "loss": float(loss.detach()),
                     "elapsed": elapsed_before + time.perf_counter() - started,
                 })
+            # A pause or stop saves the resume point after this step and leaves; resume continues from it.
+            act(control, save)
+            if (step + 1) % every == 0 or step + 1 == steps:
+                save()
         if device.type == "cuda":
             torch.cuda.synchronize()
         with torch.no_grad():
@@ -226,6 +231,7 @@ def train(profile: str, seed: int | None = None) -> dict:
     return metrics
 
 
+@controlled
 def run(profile: str, seed: int | None = None) -> int:
     try:
         train(profile, seed)

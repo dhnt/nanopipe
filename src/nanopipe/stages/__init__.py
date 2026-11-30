@@ -123,7 +123,7 @@ def wsd_decay_train(
     """
     import torch.nn.utils as nn_utils
 
-    from nanopipe.core import progress
+    from nanopipe.core import act, progress
 
     torch.manual_seed(seed)
     model.train()
@@ -140,7 +140,8 @@ def wsd_decay_train(
         nn_utils.clip_grad_norm_(model.parameters(), 1.0)
         optimizer.step()
         losses.append(float(loss.detach()))
-        control = progress(step + 1, steps, losses[-1], phase=phase)  # P3 acts on control (pause/stop)
+        control = progress(step + 1, steps, losses[-1], phase=phase)
+        act(control)  # no resume point: pause ends as stopped
     first = losses[0] if losses else float("nan")
     last = losses[-1] if losses else float("nan")
     return losses, first, last

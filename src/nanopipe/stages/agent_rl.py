@@ -12,6 +12,8 @@ import sys
 import time
 from pathlib import Path
 
+from nanopipe.core import controlled
+
 
 def _body(profile: str, seed: int, device: str, values: dict[str, str], run_dir: Path) -> dict:
     import torch
@@ -88,6 +90,7 @@ def _body(profile: str, seed: int, device: str, values: dict[str, str], run_dir:
     }
 
 
+@controlled
 def run(profile: str, seed: str | int | None, home_path: str) -> int:
     os.environ["NANOPIPE_HOME"] = home_path
     from nanopipe import core

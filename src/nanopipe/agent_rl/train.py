@@ -16,7 +16,7 @@ import random
 import time
 from dataclasses import dataclass
 
-from ..core import progress
+from ..core import act, progress
 from .env import Environment, Episode, Policy
 from .policy import ModelPolicy
 from .reward import RewardModel, group_normalize
@@ -180,7 +180,8 @@ def train(model, tokenizer, env: Environment, tasks: list[Task], config: TrainCo
         update = policy_gradient_update(model, optimizer, groups, 1.0 - step / config.steps, pad_token, config.compile)
         totals["updates"] += int(update["updated"])
         totals["groups_skipped"] += update["groups_skipped"]
-        control = progress(step + 1, config.steps, update["loss"], reward=mean_reward)  # P3 acts on control (pause/stop)
+        control = progress(step + 1, config.steps, update["loss"], reward=mean_reward)
+        act(control)  # no resume point: pause ends as stopped
         log(f"step {step}/{config.steps} level<={levels[-1]} tasks={[t.id for t in chosen]} reward={mean_reward:.3f} "
             f"loss={update['loss']:.5f} groups_used={update['groups_used']} wall={time.time() - started:.1f}s")
     n = max(totals["episodes"], 1)

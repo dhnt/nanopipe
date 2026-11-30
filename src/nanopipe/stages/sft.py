@@ -21,6 +21,8 @@ import torch
 from nanopipe.core import (
     ROOT,
     UsageError,
+    act,
+    controlled,
     load_checkpoint,
     profile_values,
     progress,
@@ -305,7 +307,8 @@ def _train(profile: str, seed: int, extension: TrainingExtension | None = None) 
             supervised_tokens += target_count
             examples_seen += len(indices)
             control = progress(step + 1, total_steps, losses[-1],
-                               jepa_loss=extension.losses[-1] if getattr(extension, "losses", None) else None)  # P3 acts on control (pause/stop)
+                               jepa_loss=extension.losses[-1] if getattr(extension, "losses", None) else None)
+            act(control)  # no resume point: pause ends as stopped
         after_rate = domain_pass_rate(model, tokenizer, cases, seed, max_new_tokens)
         meta = dict(meta)
         meta.update({
@@ -337,6 +340,7 @@ def _train(profile: str, seed: int, extension: TrainingExtension | None = None) 
             )
 
 
+@controlled
 def run_sft(profile: str, seed: int | None = None) -> int:
     try:
         values = profile_values(profile)

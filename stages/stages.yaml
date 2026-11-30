@@ -13,7 +13,10 @@
       "implementations": {
         "default": "01-data.bsh"
       },
-      "description": "Prepare and inspect the training corpus for this profile."
+      "description": "Prepare and inspect the training corpus for this profile.",
+      "notes": {
+        "default": "Filter and mix the cleared sources by profile weights, then publish parquet shards and a manifest."
+      }
     },
     {
       "name": "tokenizer",
@@ -30,7 +33,10 @@
       "implementations": {
         "default": "02-tokenizer.bsh"
       },
-      "description": "Build the tokenizer used by later stages."
+      "description": "Build the tokenizer used by later stages.",
+      "notes": {
+        "default": "Byte-level BPE (nanochat rustbpe) trained on the shards; reports held-out UTF-8 bytes per token."
+      }
     },
     {
       "name": "pretrain",
@@ -48,7 +54,11 @@
       "implementations": {
         "default": "03-pretrain.bsh"
       },
-      "description": "Train the base model on the prepared corpus."
+      "description": "Train the base model on the prepared corpus.",
+      "notes": {
+        "default": "Next-token cross-entropy; Muon on hidden matrices + AdamW on the rest; warmup-stable LR (the decay is midtrain)."
+      },
+      "resumable": true
     },
     {
       "name": "midtrain",
@@ -67,7 +77,10 @@
       "implementations": {
         "default": "04-midtrain.bsh"
       },
-      "description": "Continue base training with the midtraining schedule."
+      "description": "Continue base training with the midtraining schedule.",
+      "notes": {
+        "default": "WSD decay phase: next-token CE with a decaying LR on a code, Bash, chat and tool-call up-weighted mix."
+      }
     },
     {
       "name": "longctx",
@@ -86,7 +99,10 @@
       "implementations": {
         "default": "05-longctx.bsh"
       },
-      "description": "Extend the checkpoint for longer context windows."
+      "description": "Extend the checkpoint for longer context windows.",
+      "notes": {
+        "default": "Stepwise context extension (1x, 2x, 4x SEQ_LEN) with a scaled RoPE base and intra-document masking."
+      }
     },
     {
       "name": "trajectories",
@@ -103,7 +119,10 @@
       "implementations": {
         "default": "05a-trajectories.bsh"
       },
-      "description": "Generate teacher trajectories for supervised training."
+      "description": "Generate teacher trajectories for supervised training.",
+      "notes": {
+        "default": "Teacher rollouts in the sandbox, verified by task checks, into an SFT set and preference pairs."
+      }
     },
     {
       "name": "sft",
@@ -124,7 +143,11 @@
         "default": "06-sft.bsh",
         "jepa": "06-sft-jepa.bsh"
       },
-      "description": "Teach the checkpoint to follow examples and dialogue."
+      "description": "Teach the checkpoint to follow examples and dialogue.",
+      "notes": {
+        "default": "Supervised fine-tuning: CE on assistant and tool-call tokens of rendered conversations (nanochat chat_sft shape).",
+        "jepa": "SFT CE + lambda x LLM-JEPA cosine loss between last-token embeddings of paired text/code views."
+      }
     },
     {
       "name": "rm",
@@ -144,7 +167,10 @@
       "implementations": {
         "default": "07-rm.bsh"
       },
-      "description": "Train a reward model from ranked response pairs."
+      "description": "Train a reward model from ranked response pairs.",
+      "notes": {
+        "default": "Bradley-Terry reward model on the SFT backbone from verifier- and judge-ranked pairs."
+      }
     },
     {
       "name": "dpo",
@@ -162,7 +188,10 @@
       "implementations": {
         "default": "08-dpo.bsh"
       },
-      "description": "Align the model with preference pairs using DPO."
+      "description": "Align the model with preference pairs using DPO.",
+      "notes": {
+        "default": "Direct Preference Optimization against a frozen SFT reference on teacher-vs-student and RM-ranked pairs."
+      }
     },
     {
       "name": "rlvr",
@@ -179,7 +208,10 @@
       "implementations": {
         "default": "09-rlvr.bsh"
       },
-      "description": "Improve verifiable reasoning with reinforcement learning."
+      "description": "Improve verifiable reasoning with reinforcement learning.",
+      "notes": {
+        "default": "GRPO/DAPO-style group-relative policy gradient on verifiable rewards, with dynamic sampling."
+      }
     },
     {
       "name": "agent-rl",
@@ -196,7 +228,10 @@
       "implementations": {
         "default": "10-agent-rl.bsh"
       },
-      "description": "Train agent behavior using sandboxed task feedback."
+      "description": "Train agent behavior using sandboxed task feedback.",
+      "notes": {
+        "default": "Group-relative policy gradient over multi-turn sandboxed shell, Bash# and todo episodes, with a curriculum."
+      }
     },
     {
       "name": "distill",
@@ -213,7 +248,10 @@
       "implementations": {
         "default": "11-distill.bsh"
       },
-      "description": "Transfer behavior into a smaller student checkpoint."
+      "description": "Transfer behavior into a smaller student checkpoint.",
+      "notes": {
+        "default": "Sequence-level distillation from the agent-rl teacher vs a weight merge of 09/10; the lower held-out loss wins."
+      }
     },
     {
       "name": "release",
@@ -230,7 +268,10 @@
       "implementations": {
         "default": "12-release.bsh"
       },
-      "description": "Package the final checkpoint and release artifacts."
+      "description": "Package the final checkpoint and release artifacts.",
+      "notes": {
+        "default": "Safety refusal set, safetensors export and a local OpenAI-compatible server (GGUF is a known gap)."
+      }
     },
     {
       "name": "eval",
@@ -247,7 +288,10 @@
       "implementations": {
         "default": "00-eval.bsh"
       },
-      "description": "Score a checkpoint on benchmark and held out suites."
+      "description": "Score a checkpoint on benchmark and held out suites.",
+      "notes": {
+        "default": "Scores a checkpoint on domain sets (bash, Bash#, todo) and optional general suites (CORE, GSM8K, HumanEval, MBPP)."
+      }
     },
     {
       "name": "decide",
@@ -267,7 +311,11 @@
         "default": "06b-decide.bsh",
         "cosine": "06b-decide.bsh"
       },
-      "description": "Train a calibrated typed-decision head on a checkpoint."
+      "description": "Train a calibrated typed-decision head on a checkpoint.",
+      "notes": {
+        "default": "Cosine typed-decision head with soft CE + AdamW on a backbone, then per-type temperature calibration.",
+        "cosine": "Cosine typed-decision head with soft CE + AdamW on a backbone, then per-type temperature calibration."
+      }
     }
   ]
 }
