@@ -33,8 +33,8 @@ const controls=nodes.details.querySelectorAll('button').map(e=>({text:e.textCont
 const groups=nodes.details.querySelectorAll('.file-group').map(g=>{const folder=g.querySelector('.folder'),open=g.querySelector('button');
   return {side:g.className.split(' ')[1],folder:folder?{href:folder.href,text:folder.textContent,target:folder.target}:null,text:g.querySelector('span')?.textContent??null,
     open:open?open.title:null,files:g.querySelectorAll('li').filter(li=>!li.className).map(li=>({href:li.querySelector('a')?.href??null,text:li.children[0].textContent})),more:g.querySelectorAll('li').find(li=>li.className==='muted')?.textContent??null}});
-buttons[0].onclick();
-const clicked={heading:nodes.details.querySelector('h2').textContent,commands:nodes.details.querySelectorAll('code').map(e=>e.textContent)};
+if(buttons[0])buttons[0].onclick();  // a cloud run without a status has no circles (P10)
+const clicked={heading:nodes.details.querySelector('h2')?.textContent??null,commands:nodes.details.querySelectorAll('code').map(e=>e.textContent)};
 process.stdout.write(JSON.stringify({buttons:buttons.length,selected:actual.filter(s=>s.selected).length,actual,fields,codes,clicked,side:nodes.chain.children.find(c=>c.querySelector('button')?.textContent==='05a')?.className,summary:nodes.summary.textContent,circles,notes,controls,overall,heading,glossary,titles,files:groups}));
 }
 if(data.files)setTimeout(finish,0);else finish();

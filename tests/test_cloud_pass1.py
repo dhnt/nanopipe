@@ -1043,3 +1043,121 @@ def test_ab_job_reports_its_eta_from_measured_walls_and_defaults(tmp_path):
               0,                              # the hf decide failed
               0]                              # done
     assert [tuple(map(int, line.split())) for line in log.read_text().splitlines()] == [(n, n * 3 // 2) for n in likely]
+
+
+# ------------------------------------------------------------------ S758 P10: the console follows a cloud run
+
+JOB_STEPS = r'''# a test job: declares its steps and reports them through the runner
+job_steps "a sft" "a eval" "b sft"
+cp "$PASS1_WORK/job.steps" "$PASS1_JOB_OUT/plan.json"
+job_step "a sft" running
+job_step "a sft" done 4
+job_step "a eval" failed 2
+job_step "b sft" skipped
+job_step "extra" running
+'''
+
+
+def test_a_job_publishes_its_steps_in_status(follow_up, tmp_path):
+    chain, calls, work = follow_up
+    (tmp_path / "repo/jobs/steps.bsh").write_text(JOB_STEPS)
+    result, status = chain(PASS1_RESTORE_FROM=SOURCE_RUN, PASS1_JOB="jobs/steps.bsh")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert json.loads((work / "job/plan.json").read_text()) == [
+        {"name": n, "state": "pending", "wall_s": None} for n in ("a sft", "a eval", "b sft")]
+    steps = {s["name"]: s for s in status["steps"]}
+    assert list(steps) == ["a sft", "a eval", "b sft", "extra"]
+    assert [(s["state"], s["wall_s"]) for s in list(steps.values())[:3]] == [("done", 4), ("failed", 2), ("skipped", None)]
+    assert steps["extra"]["state"] == "running" and steps["extra"]["wall_s"] >= 0   # elapsed since it started
+    assert status["beat_s"] == 1 and "plan" not in status
+
+
+def test_the_chain_publishes_its_plan(instance):
+    chain, calls, work = instance
+    result, status = chain()
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert status["plan"] == ["data", "pretrain", "sft"] and "steps" not in status
+
+
+def test_ab_job_declares_and_reports_its_steps(tmp_path):
+    # Through the runner's own `pass1.bsh job` (job_steps / job_step), with the stub nanopipe of the ETA test.
+    repo, work = tmp_path / "repo", tmp_path / "work"
+    (repo / "profiles").mkdir(parents=True)
+    (repo / "profiles/pass1.env").write_text("DEVICE=cpu\n")
+    (repo / JOB).parent.mkdir(parents=True)
+    shutil.copy(ROOT / JOB, repo / JOB)
+    (repo / "nanopipe").write_text(STUB_NANOPIPE)
+    (repo / "nanopipe").chmod(0o755)
+    for rel in ("runs/pass1/05-longctx", "runs/pass1/06-sft"):
+        (work / "home" / rel).mkdir(parents=True)
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("SFT_", "INIT_FROM", "NANOPIPE_", "PASS1_", "D3", "J3_", "AB_"))}
+    env.update(PASS1_REPO_DIR=str(repo), PASS1_WORK=str(work), PASS1_JOB=JOB, BASHY_HINTS="off",
+               PASS1_OVERRIDES="J3_ARMS=default jepa:1,D3_TEACHER=0")
+    result = subprocess.run([str(RUNNER), "job"], cwd=repo, capture_output=True, text=True, env=env, timeout=120)
+    assert result.returncode == 1, result.stdout + result.stderr   # the jepa SFT and the hf decide fail
+    steps = json.loads((work / "job.steps").read_text())
+    assert [(s["name"], s["state"]) for s in steps] == [
+        ("j3-default sft", "done"), ("j3-default eval", "done"), ("j3-jepa-l1 sft", "failed"),
+        ("j3-jepa-l1 eval", "skipped"), ("d3-sft decide", "done"), ("d3-qwen3-0.6b decide", "failed")]
+    walls = {r["arm"] + " " + r["step"]: r["wall_s"] for r in map(json.loads, (work / "job/wall.jsonl").read_text().splitlines())}
+    assert all(s["wall_s"] == walls[s["name"]] for s in steps if s["state"] in ("done", "failed"))
+    assert walls["j3-default sft"] >= 1
+
+
+def free_port() -> int:
+    import socket
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def test_watch_serves_the_console_from_status_json_without_credentials(cloud):
+    import urllib.error
+    import urllib.request
+    run, calls, fake = cloud
+    now = time.time()
+    put(fake, "status.json", {"run_id": "pass1-test", "state": "running", "stage": "job: j3-default sft", "updated": now,
+                              "beat_s": 60, "job": "tools/cloud/jobs/ab-758-759.bsh", "stages": [],
+                              "steps": [{"name": "j3-default sft", "state": "running", "started": now - 30, "wall_s": 30},
+                                        {"name": "j3-default eval", "state": "pending", "wall_s": None}],
+                              "progress": {"stage": "sft", "step": 3, "total": 12, "time": "2099-01-01T00:00:00+00:00"},
+                              "eta": {"likely": "2026-12-01T10:00:00Z", "latest": "2026-12-01T11:00:00Z", "basis": "job",
+                                      "remaining_s": {"likely": 300, "latest": 450}},
+                              "spend": {"spent_usd": 1.5, "stop_usd": 40, "elapsed_s": 900, "rate_usd_h": 1.891,
+                                        "projected_usd": {"likely": 1.66, "latest": 1.74}}})
+    port = free_port()
+    proc = run("watch", "pass1-test", "--port", str(port), background=True, PASS1_BEAT_S="2",
+               PASS1_VIEW_DIR=str(fake / "view"), AWS_SECRET_ACCESS_KEY="sentinel-secret-value", AWS_ACCESS_KEY_ID="sentinel-id")
+    base = f"http://127.0.0.1:{port}"
+    try:
+        def fetched():
+            try:
+                with urllib.request.urlopen(base + "/api/state", timeout=2) as r:
+                    body = r.read().decode()
+                return body if not json.loads(body)["cloud"]["missing"] else None
+            except (OSError, ValueError):
+                return None
+        body = wait_for(fetched, timeout=30, what="the bridge serving the fetched status")
+        state = json.loads(body)
+        assert state["cloud"]["stale"] is False and state["cloud"]["overall_percent"] == 75   # 900 / (900 + 300)
+        assert [(r["name"], r["state"]) for r in state["status"]["stages"]] == [("j3-default sft", "running"), ("j3-default eval", "pending")]
+        assert state["status"]["stages"][0]["progress"]["step"] == 3
+        with urllib.request.urlopen(base + "/", timeout=2) as r:
+            page = r.read().decode()
+        assert "<title>Nanopipe</title>" in page
+        with pytest.raises(urllib.error.HTTPError) as refused:   # read only: no control through the bridge
+            urllib.request.urlopen(urllib.request.Request(base + "/api/control", data=b"{}", method="POST"), timeout=2)
+        assert refused.value.code == 404
+        assert "sentinel" not in body + page
+        # The bridge process has no AWS variable; the watch process, which holds them, shows that ps lists environments.
+        listing = subprocess.run(["ps", "axeww", "-o", "command="], capture_output=True, text=True).stdout.splitlines()
+        watcher = [line for line in listing if "pass1.bsh watch pass1-test" in line]
+        bridge = [line for line in listing if "ui.bsh cloud" in line]
+        if any("sentinel-secret-value" in line for line in watcher):
+            assert bridge and not [line for line in bridge if "sentinel" in line]
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)
+    assert not named(calls(), "s3", "sync") and all(c[:2] == ["s3", "cp"] for c in calls())   # reads status.json only
+    wait_for(lambda: subprocess.run(["curl", "-fsS", "--max-time", "1", base + "/health"], capture_output=True).returncode != 0,
+             timeout=10, what="the bridge to end with the watch")

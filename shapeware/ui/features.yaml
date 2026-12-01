@@ -58,3 +58,11 @@
   acceptance:
     - UI-15 observes the input and output folder links, the file links, the Open folder buttons with the CLI verb, and that every link is served.
     - UI-16 observes the listing, the inline text cap, the download, the 403 refusals ('..', absolute, escaping link, unknown root, other host), no other methods, and Open folder through the CLI.
+- id: cloud-run-view
+  effort: 3
+  status: verified
+  intent: "For humans: watch a cloud run in the same console, never with wrong progress. Owner, 2026-11-30 (S758 P10): open the console to watch the J3+D3 cloud session, without wrong progress; and a finished run's header must not show a likely or latest finish. The CLI comes first (pass1.bsh status RUN_ID --json); pass1.bsh watch serves the same page read only from the run's status.json."
+  acceptance:
+    - UI-17 observes the job steps as circles, the run and step percent, the finish with its basis, the update age, the spend against the stop, no buttons and a bridge without AWS access.
+    - UI-18 observes a stale status (over two heartbeats) shown as stale with its age and without bar, progress or ETA; a missing status is stale.
+    - UI-19 observes "Finished" and the labelled sum of stage walls for an ended run, with no likely or latest finish.

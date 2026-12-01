@@ -38,6 +38,47 @@ with tempfile.TemporaryDirectory(prefix='nanopipe-ui-spec-') as temporary:
         progress.parent.mkdir(parents=True, exist_ok=True)
         progress.write_text(json.dumps({'time':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(now)),'stage':'data','step':3,'total':8,'loss':None,'steps_per_s':0.5,'eta_s':10.0}))
     status = cli('status')
+    if mode in ('cloud', 'cloud-stale', 'ended'):
+        # S758 P10: a cloud run's status.json through the bridge's payload (nanopipe.cloudview), drawn by the page;
+        # and the header of an ended local run.
+        import time
+        sys.path.insert(0, str(impl / 'src'))
+        from nanopipe.cloudview import registry, state
+        def draw(payload):
+            run = subprocess.run(['node', str(impl / 'tests/ui_dom.cjs')], input=json.dumps(payload), text=True, capture_output=True, cwd=impl)
+            if run.returncode: raise RuntimeError(run.stderr)
+            return json.loads(run.stdout)
+        now = time.time()
+        fixture = lambda age: {'run_id':'pass1-ab','state':'running','stage':'job: j3-jepa-l1 sft','updated':now-age,'beat_s':60,'job':'jobs/ab.bsh','stages':[],
+            'steps':[{'name':'j3-default sft','state':'done','wall_s':100},{'name':'j3-default eval','state':'done','wall_s':400},
+                     {'name':'j3-jepa-l1 sft','state':'running','started':now-120},{'name':'j3-jepa-l1 eval','state':'pending'}],
+            'progress':{'stage':'sft','step':30,'total':120,'time':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(now))},
+            'eta':{'likely':'2027-01-15T09:00:00Z','latest':'2027-01-15T09:30:00Z','basis':'job','remaining_s':{'likely':600,'latest':900}},
+            'spend':{'elapsed_s':1800,'spent_usd':0.95,'stop_usd':40,'projected_usd':{'likely':1.26,'latest':1.42}}}
+        known = registry(impl / 'stages/stages.yaml')
+        if mode == 'cloud':
+            view = draw(state(fixture(30), now, 60, 'pass1-ab', known))
+            head, step, finish = view['overall']['line'].split(' · ')
+            parts = view['summary'].split(' · ')
+            bridge = (impl / 'stages/ui.bsh').read_text().split('def serve_cloud')[1].split('~~~')[0]
+            result = {'circles':[c['text'] for c in view['circles']], 'overall':head, 'step':step, 'basis':finish.endswith('(basis: job)'),
+                      'updated':parts[4], 'spend':parts[5], 'controls':len(view['controls']), 'no_aws_in_bridge':not any(t in bridge for t in ('boto', "'aws'", '"aws"', 'AWS_'))}
+        elif mode == 'cloud-stale':
+            payload = state(fixture(121), now, 60, 'pass1-ab', known)
+            view = draw(payload)
+            result = {'age':view['summary'].split(' · ')[3].split(' (')[0], 'bar_hidden':view['overall']['hidden'], 'eta':payload['eta'],
+                      'progress':sum(r['progress'] is not None for r in payload['status']['stages']), 'active':view['circles'][2]['text'],
+                      'finish':view['summary'].rsplit(' · ', 1)[-1], 'missing':draw(state(None, now, 60, 'pass1-ab', known))['summary'].split(' (')[0]}
+        else:
+            status.pop('eta', None)
+            for row in status['stages']:
+                if row['selected']: row.update(state='done', wall_s=1800, finished='2026-12-01T02:52:29+00:00')
+            stamp = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now))
+            view = draw({'stages':stages, 'status':status, 'eta':{'likely':stamp,'latest':stamp,'remaining_s':{'likely':0,'latest':0},'unknown':[],'stages':[]}})
+            parts = view['summary'].split(' · ')
+            result = {'finished':parts[-1].startswith('Finished '), 'likely_or_latest':'likely' in view['summary'] or 'latest' in view['summary'], 'run_time':parts[-2]}
+        print(json.dumps(result, sort_keys=True, ensure_ascii=False))
+        raise SystemExit(0)
     if mode in ('live', 'live-core'):
         eta = status.pop('eta')
         run = subprocess.run(['node', str(impl / 'tests/ui_dom.cjs')], input=json.dumps({'stages':stages,'status':status,'eta':eta}), text=True, capture_output=True, cwd=impl)

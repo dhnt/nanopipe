@@ -51,6 +51,8 @@ Run `nanopipe ui --profile tiny --port 8766`, then open the printed loopback URL
 | Resume button (paused, stopped or failed stage) | `nanopipe resume NAME --profile P --json` |
 | Rerun from start button (a stage that is not resumable) | `nanopipe resume NAME --restart --profile P --json` |
 | Stop button (running stage) | `nanopipe stop NAME --profile P --json` |
+| Header: run time (sum of stage walls) | `nanopipe status --profile P --json --all`: the sum of `stages[].wall_s` of the selected stages |
+| Header: finished (an ended run) | `nanopipe status --profile P --json --all`: every selected `stages[].state` done, failed or stopped; the latest `stages[].finished` |
 
 Pause, resume, stop and Open folder post to the page's bridge, which runs exactly the CLI verb shown in each button's tooltip and shows its `message`; there is no UI-only action. Starting a stage, `stop --now`, `start --chain`, `resume --chain` and `logs` are CLI only. Apart from those three buttons the page is read only. Copying a displayed command uses the browser's usual text selection. Evaluation is offered only for checkpoint stages. A skipped stage's run command selects that stage alone; prerequisite and `INIT_FROM` rules still apply.
 
@@ -59,3 +61,23 @@ The colour theme button in the header (Auto, then Light, then Dark) is a view pr
 A stage with a `full_name` in `stages/stages.yaml` shows it beside its short name in the details heading, the circle's tooltip and its accessible label; its `explain` text is in a collapsed "What is NAME?" block in the details panel. Both are for people reading the console and come from `nanopipe stages --json --all`; the plain `stages --json` table is unchanged.
 
 The details panel lists the selected stage's input folder (resolved the way `nanopipe run` resolves it) and its run directory, each with up to eight files and a count of the rest, from `nanopipe files NAME --json`. Folder and file links open a read-only view in a new tab, served by the page's own loopback bridge (`view/home/…` for the run home, `view/data/…` for the repository's `data` folder): a folder listing, a UTF-8 text file inline (the first 256 KiB, with a truncated note) or any other file as a download. The bridge answers GET only for views, resolves real paths and refuses '..', absolute paths, links that leave the root and requests for another host with 403. An `hf:` input and a stage with no input show as text. Open folder runs `nanopipe open`, which uses the OS file manager (`open`, `explorer`, `xdg-open`) or the command in `NANOPIPE_OPENER`.
+
+The header's run time is the sum of the selected stages' `wall_s`; restored sessions and the gaps between them are not counted. When every selected stage is done, failed or stopped the run has ended: the header says `Finished HH:MM` (the latest stage end) and never a likely or latest finish.
+
+## Cloud run
+
+`tools/cloud/pass1.bsh watch RUN_ID [--port N]` shows a cloud run in this same page. Run it under the operator's own credentials, for example `bashy secret exec AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY -- tools/cloud/pass1.bsh watch RUN_ID` with `PASS1_S3_PREFIX` set, and open the printed loopback URL (default port 8767). Every half heartbeat (`PASS1_BEAT_S`, 60 s by default) the watch process reads `runs/RUN_ID/status.json` into a local view folder (`PASS1_VIEW_DIR`, default `.nanopipe/cloud/RUN_ID/view`). A failed read keeps the last good copy, so that copy ages into stale. The bridge (`stages/ui.bsh cloud`) is started without any `AWS_*` variable and makes no AWS call; it binds to 127.0.0.1, answers `api/state` for loopback hosts only and ends with the watch process (Ctrl-C). The page is read only in this mode: it has no buttons, and it shows the `pass1.bsh status`, `logs` and `stop` commands for copying. Python lives in `src/nanopipe/cloudview.py`, which turns `status.json` into the page's usual payload plus `cloud`.
+
+The circles are the job's steps (`status.json .steps`, which the job declares with `job_steps` and reports with `job_step`) or, for the chain, its planned stages (`.plan`, with the results in `.stages`). The active step has the ring. The common bar shows the run percent (the time since launch over that plus the run's likely remaining time) and the active step's percent. That percent comes from the newest progress report, and only when the report belongs to that step: the same stage, and not older than the step's start. The header shows the run id, the state, `updated N s ago`, the spend against the stop with its projection, and the finish: likely and at latest, with its basis. A status older than two heartbeats (`.beat_s`), or no status at all, is stale. The header then says `STALE` with the status's age, the last-running circle shows `? unknown` without a ring, and no bar, progress or ETA is shown. An ended run (state done, failed or stopped) shows `Finished` and no ETA.
+
+| Page field (cloud run) | CLI source |
+| --- | --- |
+| Cloud: circles (job steps) | `pass1.bsh status RUN_ID --json`: `steps[]` (`name`, `state`, `wall_s`) |
+| Cloud: circles (chain stages) | `pass1.bsh status RUN_ID --json`: `plan`, `stages[]` (`name`, `kind`, `rc`, `result`), `stage`, `state` |
+| Cloud: active step percent | `pass1.bsh status RUN_ID --json`: `progress` (`stage`, `step`, `total`, `time`) |
+| Cloud: run percent | `pass1.bsh status RUN_ID --json`: `spend.elapsed_s`, `eta.remaining_s.likely` |
+| Cloud: finish likely, at latest, basis | `pass1.bsh status RUN_ID --json`: `eta.likely`, `eta.latest`, `eta.basis` |
+| Cloud: spend against the stop | `pass1.bsh status RUN_ID --json`: `spend.spent_usd`, `spend.projected_usd`, `spend.stop_usd` |
+| Cloud: run id, state and age | `pass1.bsh status RUN_ID --json`: `run_id`, `state`, `reason`, `updated`, `beat_s` |
+| Cloud: start the view | `pass1.bsh watch RUN_ID --port N` |
+

@@ -22,6 +22,12 @@
 #     stop    graceful: the stage stops (exit 76), the chain ends, artifacts sync, the instance terminates. Outside
 #             a stage (setup, an eval) the run ends at the next step boundary; a job is ended with its processes.
 #   Exit codes of these verbs: 0 ok, 2 usage, 3 no such run (no status.json) or the run has ended.
+#   pass1.bsh watch RUN_ID [--port N]       follow the run in the pipeline console (docs/ui.md, "Cloud run"): every
+#                                           half heartbeat it reads runs/RUN_ID/status.json with this shell's AWS
+#                                           credentials into a local view folder (PASS1_VIEW_DIR, default
+#                                           .nanopipe/cloud/RUN_ID/view) and serves the page read only on
+#                                           http://127.0.0.1:N/ (default 8767) until Ctrl-C. The page and its bridge
+#                                           get no credentials; a status older than two heartbeats is shown as stale.
 #
 # Run ETA: status.json .eta = the chain ETA of `nanopipe eta --json` (a job reports its own with `eta SECONDS`),
 # its latest finish capped at the run deadline (wall cap or spend stop); .spend projects the spend at the likely
@@ -56,7 +62,9 @@
 #                           NANOPIPE_HOME, PASS1_PROFILE, PIPELINE, PASS1_JOB_OUT (synced to PREFIX/runs/RUN/job)
 #                           and PASS1_JOB_SCRATCH (not synced). Its exit code decides done or failed. A restored
 #                           home is not uploaded again under the new run. `eta LIKELY_S [LATEST_S]` reports the
-#                           job's remaining time as the run ETA.
+#                           job's remaining time as the run ETA. `job_steps NAME...` declares the job's steps and
+#                           `job_step NAME running|done|failed|skipped [WALL_S]` reports one; status.json .steps
+#                           carries them ({name, state, wall_s}) for `watch` to draw as circles.
 #   PASS1_EXTRAS            extras for the locked environment, EXTRA[,EXTRA] (e.g. hf for INIT_FROM=hf:)
 # Tunables with defaults are listed in settings() below.
 set -u
@@ -542,6 +550,45 @@ run_control() {  # pause|resume|stop RUN_ID [--stage S]: write runs/RUN_ID/contr
     say "CONTROL $action ${stage:-<the running stage>} requested for run $run_id (state $state); the heartbeat applies it within ${beat_s}s: see pass1.bsh status $run_id"
 }
 
+run_watch() {  # watch RUN_ID [--port N]: the console follows the run (S758 P10)
+    local id="" port=${PASS1_WATCH_PORT:-8767}
+    while [ "$#" -gt 0 ]; do
+        case "$1" in
+            --port) [ "$#" -gt 1 ] || die "--port requires a number"; port=$2; shift 2 ;;
+            --port=*) port=${1#--port=}; shift ;;
+            -*) die "watch: unknown option $1" ;;
+            *) [ -z "$id" ] || die "watch: one RUN_ID"; id=$1; shift ;;
+        esac
+    done
+    remote_run "$id"
+    [[ "$port" =~ ^[0-9]+$ ]] && [ "$port" -ge 1 ] && [ "$port" -le 65535 ] || die "watch: not a port: $port"
+    local view=${PASS1_VIEW_DIR:-$repo_root/.nanopipe/cloud/$run_id/view} every=$((beat_s / 2)) bare=() name try
+    [ "$every" -ge 1 ] || every=1
+    mkdir -p "$view" || die "cannot create $view"
+    # The bridge starts without any AWS_* variable: credentials stay in this process, never in the page or the bridge.
+    while read -r name; do bare+=(-u "$name"); done < <(env | sed -n 's/^\(AWS_[A-Za-z0-9_]*\)=.*/\1/p')
+    env "${bare[@]}" bashy --bashsharp "$repo_root/stages/ui.bsh" cloud "$port" "$repo_root" "$view" "$run_id" "$beat_s" "$$" \
+        > "$view/bridge.log" 2>&1 < /dev/null &
+    watch_bridge=$!
+    trap 'kill "$watch_bridge" 2>/dev/null' EXIT
+    trap 'exit 130' INT TERM
+    for try in $(seq 1 100); do
+        curl -fsS --max-time 1 "http://127.0.0.1:$port/health" 2>/dev/null | grep -q "\"$run_id\"" && break
+        kill -0 "$watch_bridge" 2>/dev/null || die "the console bridge did not start (see $view/bridge.log)"
+        sleep 0.1
+    done
+    say "WATCH run $run_id: http://127.0.0.1:$port/ (status every ${every}s, stale after $((2 * beat_s))s; Ctrl-C ends)"
+    while :; do
+        # Only a whole JSON object replaces the last good copy; a failed read leaves it to age into stale.
+        if awsx s3 cp "$run_url/status.json" - > "$view/status.part" 2>/dev/null && jq -e 'type == "object"' "$view/status.part" > /dev/null 2>&1; then
+            mv "$view/status.part" "$view/status.json"
+        else
+            rm -f "$view/status.part"
+        fi
+        sleep "$every"
+    done
+}
+
 # ---------------------------------------------------------------- on the instance
 
 i_progress() {  # the newest stage progress report under the run home (trace/*/*/progress.json), or {}
@@ -592,15 +639,20 @@ i_eta() {
                    stop_usd: (env.STOP|tonumber)}}'
 }
 i_put_status() {
-    local rows=() controls=() progress tmp
+    local rows=() controls=() progress tmp steps='[]' plan='[]'
+    [ ! -s "$work/job.steps" ] || steps=$(cat "$work/job.steps")
+    [ ! -s "$work/chain.plan" ] || plan=$(cat "$work/chain.plan")
     [ ! -s "$work/stages.jsonl" ] || mapfile -t rows < "$work/stages.jsonl"
     [ ! -s "$work/controls.jsonl" ] || mapfile -t controls < "$work/controls.jsonl"
     progress=$(i_progress)
     tmp=$(mktemp "$work/status.XXXXXX") || return 1   # the chain and the heartbeat both write it
     RUN=$run_id STATE=$(cat "$work/state") STAGE=$(cat "$work/stage") REASON=$(cat "$work/reason") NOW=$(date +%s) \
         CODE=${DATA_CODE_SOURCE:-cleared-repos} ROWS=$(json_array "${rows[@]}") RESTORED=$restore_from JOB=$job PROGRESS=$progress \
-        CONTROLS=$(json_array "${controls[@]}") ETA=$(i_eta "$progress" 2>/dev/null || echo '{}') jq -c -n \
-        '{run_id:env.RUN,state:env.STATE,stage:env.STAGE,reason:env.REASON,updated:(env.NOW|tonumber),code_source:env.CODE,stages:(env.ROWS|fromjson)}
+        CONTROLS=$(json_array "${controls[@]}") ETA=$(i_eta "$progress" 2>/dev/null || echo '{}') STEPS=$steps PLAN=$plan BEAT=$beat_s jq -c -n \
+        '{run_id:env.RUN,state:env.STATE,stage:env.STAGE,reason:env.REASON,updated:(env.NOW|tonumber),beat_s:(env.BEAT|tonumber),code_source:env.CODE,stages:(env.ROWS|fromjson)}
+         + ((env.PLAN | fromjson? // []) | if type == "array" and length > 0 then {plan:.} else {} end)
+         + ((env.STEPS | fromjson? // []) | if env.JOB != "" and type == "array" and length > 0 then {steps: map(
+              if .state == "running" and (.started|type) == "number" then .wall_s = ((env.NOW|tonumber) - .started) else . end)} else {} end)
          + (if env.RESTORED != "" then {restored_from:env.RESTORED} else {} end) + (if env.JOB != "" then {job:env.JOB} else {} end)
          + ((env.PROGRESS|fromjson) as $p | if ($p.stage // "") != "" and (env.STAGE == $p.stage or (env.STAGE|startswith($p.stage + " "))
               or (env.STAGE|startswith("job"))) then {progress:$p} else {} end)
@@ -888,6 +940,8 @@ chain() {
     mkdir -p "$NANOPIPE_HOME" "$work/evals"
     stages=$(cd "$repo_root" && ./nanopipe stages --profile "$profile" --json | jq -r '.stages[] | .number + " " + .name') || i_finish failed "cannot resolve the stage list"
     [ -n "$stages" ] || i_finish failed "empty stage list"
+    # The planned stages, in order, for status.json .plan (the console draws one circle each).
+    NAMES=$(awk 'NF { print $2 }' <<< "$stages") jq -c -n 'env.NAMES | split("\n") | map(select(. != ""))' > "$work/chain.plan"
     teacher_left=$(while read -r number stage; do [[ "$teacher_stages" == *",$stage,"* ]] && echo "$stage"; done <<< "$stages" | wc -l | tr -d ' ')
     while read -r number stage; do
         [ -n "$stage" ] || continue
@@ -983,6 +1037,25 @@ eta() {  # eta LIKELY_S [LATEST_S]: the job's remaining time, reported as the ru
     printf '{"at":%s,"remaining_s":{"likely":%s%s}}' "$(date +%s)" "$1" "${2:+,\"latest\":$2}" > "$work/job.eta"
 }
 
+# The job's steps for status.json .steps (S758 P10). Both write job.steps whole (tmp + mv): the heartbeat reads it.
+job_steps() {  # job_steps NAME...: the job's plan, every step pending
+    NAMES=$(printf '%s\n' "$@") jq -c -n 'env.NAMES | split("\n") | map(select(. != "") | {name:., state:"pending", wall_s:null})' > "$work/job.steps.tmp" &&
+        mv "$work/job.steps.tmp" "$work/job.steps"
+}
+job_step() {  # job_step NAME running|done|failed|skipped [WALL_S]: one step's state; a name not in the plan is added
+    [ -n "${1:-}" ] && [[ "${2:-}" == @(running|done|failed|skipped) ]] && [[ "${3:-0}" =~ ^[0-9]+$ ]] ||
+        { echo "job_step: NAME running|done|failed|skipped [WALL_S]" >&2; return 2; }
+    [ -s "$work/job.steps" ] || echo '[]' > "$work/job.steps"
+    NAME=$1 STATE=$2 WALL=${3:-} NOW=$(date +%s) jq -c '(env.NOW|tonumber) as $now
+        | (if any(.[]; .name == env.NAME) then . else . + [{name:env.NAME, state:"pending", wall_s:null}] end)
+        | map(if .name != env.NAME then . else
+              .state = env.STATE
+              | if env.STATE == "running" then .started = $now | .wall_s = null
+                elif env.WALL != "" then .wall_s = (env.WALL|tonumber)
+                elif (.started|type) == "number" then .wall_s = ($now - .started) else . end end)' \
+        "$work/job.steps" > "$work/job.steps.tmp" && mv "$work/job.steps.tmp" "$work/job.steps"
+}
+
 instance() {
     settings
     run_id=${PASS1_RUN_ID:?} deadline=${PASS1_DEADLINE:?} rate=${PASS1_RATE:?} started=${PASS1_STARTED:-$(date +%s)}
@@ -993,7 +1066,7 @@ instance() {
     mkdir -p "$work/logs" "$work/home"
     export NANOPIPE_HOME=$work/home
     : > "$work/stages.jsonl"
-    rm -f "$work/run.env" "$work/controls.jsonl" "$work/control.last" "$work/stop.requested" "$work/job.eta" "$work/job.pid"
+    rm -f "$work/run.env" "$work/controls.jsonl" "$work/control.last" "$work/stop.requested" "$work/job.eta" "$work/job.pid" "$work/job.steps" "$work/chain.plan"
     i_state setup boot
     trap 'i_finish failed "the runner exited unexpectedly"' EXIT
     # Heartbeat every beat_s: apply a control request, status (progress, ETA, spend), logs and traces;
@@ -1028,6 +1101,7 @@ case "${1:---dry-run}" in
     status) shift; run_status "$@" ;;
     logs) shift; run_logs "$@" ;;
     pause|resume|stop) run_control "$@" ;;
+    watch) shift; run_watch "$@" ;;
     instance) instance ;;
     job) job_main ;;
     -h|--help|help) sed -n '2,/^set -u$/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//' ;;

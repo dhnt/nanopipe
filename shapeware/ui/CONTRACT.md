@@ -143,6 +143,34 @@ $ ui-probe views --json
 ```
 exit: 0
 
+## A cloud run in the console, and an ended run's header (UI-17 to UI-19)
+
+This comes from owner shaping on 2026-11-30 (S758 P10) and is for humans. The owner wants to watch a cloud run in the console used locally, and never to see wrong progress. `tools/cloud/pass1.bsh watch RUN_ID` fetches the run's `status.json` with the operator's credentials, and the page's bridge (`stages/ui.bsh cloud`) draws it with `nanopipe.cloudview`; the CLI path is `pass1.bsh status RUN_ID --json`. The owner also saw a finished run's header print "Finish likely <now>, at latest <now>". `ui-probe cloud` and `ui-probe cloud-stale` draw a job run's `status.json` fixture as fresh (30 s old) and as stale (121 s old, over two 60 s heartbeats). `ui-probe ended` draws the minimal ladder with every selected stage done.
+
+### UI-17
+A cloud job run's steps are circles with the running one active; the common bar shows the run percent, the active step's percent and step, and the finish with its basis; the header shows the update age and the spend against the stop with its projection. The page has no buttons in this mode, and the bridge holds no AWS access.
+```console
+$ ui-probe cloud --json
+{"basis": true, "circles": ["✓ done", "✓ done", "▶ running", "○ pending"], "controls": 0, "no_aws_in_bridge": true, "overall": "Overall 75%", "spend": "spent USD 0.95 of the USD 40.00 stop, projected USD 1.26 at the likely finish, USD 1.42 at the latest", "step": "j3-jepa-l1 sft (Supervised fine-tuning) 25% (step 30 of 120)", "updated": "updated 30 s ago"}
+```
+exit: 0
+
+### UI-18
+A status older than two heartbeats is shown as stale with its age: no bar, no progress, no ETA, and the last-running circle as unknown. A missing status is stale too.
+```console
+$ ui-probe cloud-stale --json
+{"active": "? unknown", "age": "STALE: the status is 2 min 1 s old", "bar_hidden": true, "eta": null, "finish": "finish unknown (no fresh status)", "missing": "Cloud run pass1-ab · STALE: no status yet", "progress": 0}
+```
+exit: 0
+
+### UI-19
+When every selected stage has ended, the header says when the run finished and never a likely or latest finish; its run time is the sum of the stage walls, labelled so.
+```console
+$ ui-probe ended --json
+{"finished": true, "likely_or_latest": false, "run_time": "run time 1 h 30 min (sum of stage walls)"}
+```
+exit: 0
+
 ## Retired assertions
 
 Retired assertions are kept word for word as blockquotes, so the runner does not execute them. Each comes with the SHA-256 of its original text (the heading line through `exit:`, with a trailing newline), the assertion that supersedes it, and the ruling.
