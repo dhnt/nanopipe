@@ -974,3 +974,72 @@ def test_a_restored_chain_continues_after_the_stages_already_done(follow_up, tmp
     ran = (work / "home/ran").read_text()
     assert "data" not in ran.split() and "pretrain" in ran and "sft" in ran
     assert f"STAGE data skipped: done in {SOURCE_RUN}" in (work / "logs/run.log").read_text()
+
+
+# ------------------------------------------------------------------ S758 P9: job-mode progress and ETA
+
+JOB_PROGRESS = r'''# a test job: an arm's step writes its live progress in its own home under the job scratch
+trace=$PASS1_JOB_SCRATCH/j3-default/home/trace/pass1/06-sft
+mkdir -p "$trace"
+echo '{"stage":"sft","step":3,"total":9,"eta_s":60,"time":"live"}' > "$trace/progress.json"
+'''
+
+
+def test_a_stale_restored_progress_loses_to_the_jobs_newer_one(follow_up, tmp_path):
+    # S758 P9 (2026-11-30): in job mode status showed the restored home's last eval (7/7, eta 0) while an arm's eval
+    # had about 20 min left. The restored file keeps its old mtime (cp -al, synced with it); the job's file wins.
+    chain, calls, work = follow_up
+    (tmp_path / "repo/jobs/progress.bsh").write_text(JOB_PROGRESS)
+    stale = tmp_path / f"fake/s3/example-bucket/sprint/runs/{SOURCE_RUN}/home/trace/pass1/00-eval/progress.json"
+    stale.parent.mkdir(parents=True)
+    stale.write_text('{"stage":"eval","step":7,"total":7,"eta_s":0,"time":"stale"}')
+    os.utime(stale, (time.time() - 86400, time.time() - 86400))
+    result, status = chain(PASS1_RESTORE_FROM=SOURCE_RUN, PASS1_JOB="jobs/progress.bsh")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (work / "home/trace/pass1/00-eval/progress.json").is_file()   # restored, and still there
+    assert status["progress"]["time"] == "live" and (status["progress"]["step"], status["progress"]["total"]) == (3, 9)
+
+
+STUB_NANOPIPE = r'''#!/bin/sh
+# nanopipe stand-in for the A/B job: the default SFT takes a second, a jepa SFT and the hf decide fail
+case "$1 $2" in
+    "run sft") [ -z "${SFT_IMPL:-}" ] || exit 2; sleep 1; dir=$NANOPIPE_HOME/runs/pass1/06-sft ;;
+    "run decide") [ -z "${INIT_FROM:-}" ] || exit 2; dir=$NANOPIPE_HOME/runs/pass1/06b-decide ;;
+    eval*) echo '{"metrics":{}}'; exit 0 ;;
+    *) exit 9 ;;
+esac
+mkdir -p "$dir" && echo '{"device":"cpu","metrics":{}}' > "$dir/metrics.json" && echo ok > "$dir/DONE"
+'''
+
+
+def test_ab_job_reports_its_eta_from_measured_walls_and_defaults(tmp_path):
+    # S758 P9: the A/B job calls `eta LIKELY LATEST` at the start and after every step: each step left counts the
+    # mean wall of the passed steps of its kind, else the default (sft 120, eval 1550, decide 600); LATEST = 1.5 x.
+    home, repo = tmp_path / "home", tmp_path / "repo"
+    for rel in ("runs/pass1/05-longctx", "runs/pass1/06-sft"):
+        (home / rel).mkdir(parents=True)
+    repo.mkdir()
+    (repo / "nanopipe").write_text(STUB_NANOPIPE)
+    (repo / "nanopipe").chmod(0o755)
+    log, out = tmp_path / "eta.log", tmp_path / "out"
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("SFT_", "INIT_FROM", "NANOPIPE_", "PASS1_", "D3", "J3_", "AB_"))}
+    env.update(NANOPIPE_HOME=str(home), PASS1_JOB_OUT=str(out), PASS1_JOB_SCRATCH=str(tmp_path / "scratch"),
+               J3_ARMS="default jepa:1", D3_TEACHER="0", BASHY_HINTS="off", ETA_LOG=str(log))
+    script = f'eta() {{ echo "$*" >> "$ETA_LOG"; }}; source {ROOT / JOB}'
+    result = subprocess.run(["bashy", "--bashsharp", "-c", script], cwd=repo, capture_output=True, text=True, env=env)
+    assert result.returncode == 1, result.stdout + result.stderr   # the jepa SFT and the hf decide failed
+    rows = {(r["arm"], r["step"]): r for r in map(json.loads, (out / "wall.jsonl").read_text().splitlines())}
+    assert [(k, r["rc"] == 0) for k, r in rows.items()] == [
+        (("j3-default", "sft"), True), (("j3-default", "eval"), True), (("j3-jepa-l1", "sft"), False),
+        (("d3-sft", "decide"), True), (("d3-qwen3-0.6b", "decide"), False)]
+    sft, ev, decide = (rows[k]["wall_s"] for k in (("j3-default", "sft"), ("j3-default", "eval"), ("d3-sft", "decide")))
+    assert sft >= 1
+    likely = [2 * 120 + 2 * 1550 + 2 * 600,   # start: defaults only
+              sft + 2 * 1550 + 2 * 600,       # default sft passed: its wall replaces the sft default
+              sft + ev + 2 * 600,             # default eval passed
+              ev + 2 * 600,                   # jepa sft failed: not a measurement, one sft fewer
+              2 * 600,                        # its eval will not run
+              decide,                         # decide on our SFT passed
+              0,                              # the hf decide failed
+              0]                              # done
+    assert [tuple(map(int, line.split())) for line in log.read_text().splitlines()] == [(n, n * 3 // 2) for n in likely]

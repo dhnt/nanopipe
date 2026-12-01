@@ -545,8 +545,11 @@ run_control() {  # pause|resume|stop RUN_ID [--stage S]: write runs/RUN_ID/contr
 # ---------------------------------------------------------------- on the instance
 
 i_progress() {  # the newest stage progress report under the run home (trace/*/*/progress.json), or {}
-    local file latest=""
-    for file in "$NANOPIPE_HOME"/trace/*/*/progress.json; do
+    # A job's steps write their trace in their own homes under the job scratch (S758 P9): those count too, and the
+    # newest file wins, so the stale reports of a restored home lose to the job's live ones.
+    local file latest="" scratch=()
+    [ -z "$job" ] || scratch=("${PASS1_JOB_SCRATCH:-$work/job-scratch}"/*/home/trace/*/*/progress.json)
+    for file in "$NANOPIPE_HOME"/trace/*/*/progress.json "${scratch[@]}"; do
         [ -f "$file" ] || continue
         [ -n "$latest" ] && [ ! "$file" -nt "$latest" ] || latest=$file
     done

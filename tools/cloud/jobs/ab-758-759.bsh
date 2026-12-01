@@ -19,6 +19,15 @@
 # Writes under PASS1_JOB_OUT: evals/j3-<arm>.json (nanopipe eval --json of the arm's SFT), evals/d3-<backbone>.json
 # (the decide metrics.json), runs/<arm>/<stage dir> (hard links of each arm's new run directories), wall.jsonl
 # (one row per step: arm, step, rc, wall_s, result, device) and logs/. Exits 1 if any step failed, after all arms.
+#
+# ETA: at the start and after every step the job calls the runner's `eta LIKELY_S LATEST_S` with the time left: each
+# step still to run counts the mean measured wall of the passed steps of its kind (sft, eval, decide, teacher), or
+# before any of that kind has passed a default from the pass-1 run (docs/report-cloud-validation.md, addendum):
+#   sft 120 s (SFT took 14 s at pass-1 size; jepa arms do more work, so the default is generous)
+#   eval 1550 s (every boundary evaluation took 1,501 to 1,569 s)
+#   decide 600 s (no pass-1 measurement: a decision-data build plus an SFT-sized train and its metrics)
+#   teacher 180 s (starting llama.cpp on the kept 17.3 GiB GGUF; teacher_up waits at most 900 s)
+# LATEST_S is LIKELY_S x 1.5. Outside the runner (no `eta`) it is a no-op, as `progress` is.
 set -u
 profile=${PASS1_PROFILE:-pass1}
 src_home=${NANOPIPE_HOME:?NANOPIPE_HOME is the restored home}
@@ -33,6 +42,7 @@ failed=()
 
 note() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
 declare -F progress > /dev/null || progress() { :; }
+declare -F eta > /dev/null || eta() { :; }
 [[ "$step_cap" =~ ^[0-9]+$ ]] || { note "AB_STEP_CAP_S is not a whole number: $step_cap"; exit 2; }
 [ -d "$src_home/$runs/05-longctx" ] && [ -d "$src_home/$runs/06-sft" ] || { note "the restored home has no $runs/05-longctx and 06-sft"; exit 2; }
 
@@ -50,6 +60,29 @@ for spec in $arms; do
     done
 done
 mkdir -p "$out/evals" "$out/logs" "$out/runs" "$scratch/eval-hub"
+
+# The ETA: steps left per kind, and the summed wall and count of the finished ones.
+declare -A eta_default=([sft]=120 [eval]=1550 [decide]=600 [teacher]=180) steps_left=() wall_sum=() wall_n=()
+plan() { steps_left[$1]=$(( ${steps_left[$1]:-0} + $2 )); }   # plan KIND N: N more steps of KIND will run
+done_kind() {  # done_kind KIND [WALL_S]: one step of KIND ended (WALL_S when it passed) or will not run, then eta
+    steps_left[$1]=$(( ${steps_left[$1]:-0} > 0 ? ${steps_left[$1]} - 1 : 0 ))
+    [ -z "${2:-}" ] || { wall_sum[$1]=$(( ${wall_sum[$1]:-0} + $2 )); wall_n[$1]=$(( ${wall_n[$1]:-0} + 1 )); }
+    report_eta
+}
+report_eta() {
+    local kind likely=0 each
+    for kind in "${!steps_left[@]}"; do
+        if [ "${wall_n[$kind]:-0}" -gt 0 ]; then each=$(( wall_sum[$kind] / wall_n[$kind] )); else each=${eta_default[$kind]:-0}; fi
+        likely=$(( likely + steps_left[$kind] * each ))
+    done
+    eta "$likely" "$(( likely * 3 / 2 ))"
+}
+plan sft "${#j3[@]}"; plan eval "${#j3[@]}"
+if [ "${D3:-1}" = 1 ]; then
+    [ "${D3_TEACHER:-1}" != 1 ] || plan teacher 1
+    plan decide "$( [ "${D3_HF:-1}" = 1 ] && echo 2 || echo 1 )"
+fi
+report_eta
 
 # arm_home NAME DIR...: a hard-linked copy of the restored home without DIR... (the ones this arm writes) and without
 # the files a run rewrites in place (nanochat loader copy, UI records); the eval download cache is shared.
@@ -80,6 +113,7 @@ step() {
         '{arm:env.ARM,step:env.STEP,rc:(env.RC|tonumber),wall_s:(env.WALL|tonumber),result:env.RESULT,device:env.DEVICE,home:env.HOME_DIR}' >> "$out/wall.jsonl"
     note "STEP $arm $name exit=$rc wall=${wall}s $result"
     [ "$rc" -eq 0 ] || failed+=("$arm $name: $result")
+    if [ "$rc" -eq 0 ]; then done_kind "$name" "$wall"; else done_kind "$name"; fi   # only a passed step is a measurement
     return "$rc"
 }
 
@@ -93,7 +127,7 @@ for item in "${j3[@]}"; do
     arm=$( [ "$spec" = default ] && echo default || echo "jepa-l${spec#jepa:}" )
     seed_args=()
     [ "$seed" = profile ] || { arm=$arm-s$seed; seed_args=(--seed "$seed"); }
-    home=$(arm_home "j3-$arm" "$runs/06-sft") || { failed+=("j3-$arm: cannot make its home"); continue; }
+    home=$(arm_home "j3-$arm" "$runs/06-sft") || { failed+=("j3-$arm: cannot make its home"); done_kind sft; done_kind eval; continue; }
     sft=$home/$runs/06-sft
     if [ "$spec" = default ]; then
         step "j3-$arm" sft "$home" "$sft" env -u SFT_IMPL -u SFT_JEPA_LAMBDA -u INIT_FROM ./nanopipe run sft --profile "$profile" "${seed_args[@]}"
@@ -103,7 +137,7 @@ for item in "${j3[@]}"; do
     fi
     sft_rc=$rc
     keep "j3-$arm" "$sft"
-    [ "$sft_rc" -eq 0 ] || continue
+    [ "$sft_rc" -eq 0 ] || { done_kind eval; continue; }
     if step "j3-$arm" eval "$home" "" ./nanopipe eval "$sft" --profile "$profile" --json; then
         cp "$out/logs/j3-$arm-eval.out" "$out/evals/j3-$arm.json"
     fi
@@ -114,14 +148,16 @@ if [ "${D3:-1}" = 1 ]; then
     teacher=0
     if [ "${D3_TEACHER:-1}" = 1 ]; then
         progress "d3 teacher"
+        teacher_started=$(date +%s)
         if declare -F teacher_up > /dev/null && teacher_up; then teacher=1
         else failed+=("d3: the teacher did not start"); fi
+        done_kind teacher "$(( $(date +%s) - teacher_started ))"
     fi
     if [ "${D3_TEACHER:-1}" != 1 ] || [ "$teacher" = 1 ]; then
         backbones=(sft)
         [ "${D3_HF:-1}" != 1 ] || backbones+=(qwen3-0.6b)
         for backbone in "${backbones[@]}"; do
-            home=$(arm_home "d3-$backbone" "$runs/06b-decide") || { failed+=("d3-$backbone: cannot make its home"); continue; }
+            home=$(arm_home "d3-$backbone" "$runs/06b-decide") || { failed+=("d3-$backbone: cannot make its home"); done_kind decide; continue; }
             decide=$home/$runs/06b-decide
             if [ "$backbone" = sft ]; then
                 step "d3-$backbone" decide "$home" "$decide" env -u INIT_FROM ./nanopipe run decide --profile "$profile"
@@ -131,11 +167,14 @@ if [ "${D3:-1}" = 1 ]; then
             [ "$rc" -ne 0 ] || cp "$decide/metrics.json" "$out/evals/d3-$backbone.json"
             keep "d3-$backbone" "$decide"
         done
+    else
+        steps_left[decide]=0; report_eta   # no teacher: no decide step runs
     fi
     [ "$teacher" != 1 ] || teacher_down
 fi
 
 progress "done"
+steps_left=(); report_eta
 FAILED=$(printf '%s\n' "${failed[@]}") jq -n '{failed: (env.FAILED | split("\n") | map(select(. != "")))}' > "$out/summary.json"
 if [ "${#failed[@]}" -gt 0 ]; then
     note "FAILED ${#failed[@]}: $(printf '%s; ' "${failed[@]}")"
