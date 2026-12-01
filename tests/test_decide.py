@@ -120,6 +120,40 @@ def test_load_decider_answers_every_type(tiny_run, monkeypatch):
     assert scores["overall"]["flip_rows"] == 4 and scores["overall"]["flips"] == 0
 
 
+def _learnable_rows(n: int, seed: int) -> list[dict]:
+    """Yes/no rows whose label is one word of the state; "no" is the majority (constant baseline ~0.6)."""
+    import random
+    rnd = random.Random(seed)
+    rows = []
+    for _ in range(n):
+        yes = rnd.random() < 0.4
+        noise = " ".join(rnd.choice(["one", "two", "three", "four", "five"]) for _ in range(rnd.randint(1, 4)))
+        rows.append({"workload": "w", "type": "yesno", "question": "Is it safe?", "options": ["yes", "no"],
+                     "state": f"{noise} {'safe' if yes else 'danger'} {noise}", "label": "yes" if yes else "no"})
+    return rows
+
+
+def test_head_learns_a_learnable_set_beyond_the_constant_baseline(tiny_run, monkeypatch):
+    # D3 (Sprint 759): a cloud run scored exactly the constant-prediction accuracy on two backbones, and no
+    # test checked that training learns at all. With the stage's own training settings the head must beat
+    # the constant baseline on a set it can learn, and its probabilities must depend on the input.
+    import torch
+    from nanopipe.decide.model import Decider
+    from nanopipe.hf import load_backbone
+    from nanopipe.stages.decide import settings, train
+    monkeypatch.setenv("NANOPIPE_HOME", str(tiny_run))
+    torch.manual_seed(0)
+    decider = Decider(load_backbone(tiny_run / "runs/tiny/06-sft", "tiny", "cpu"), 64)
+    fit, test = _learnable_rows(200, 1), _learnable_rows(100, 2)
+    info = train(decider, fit, settings({"DECIDE_STEPS": "120"}), 0, [])
+    probs = decider.probabilities(test, calibrated=False)
+    labels = [0 if row["label"] == "yes" else 1 for row in test]
+    constant = max(labels.count(0), labels.count(1)) / len(labels)
+    assert info["final_loss"] < info["first_loss"] / 2
+    assert m.accuracy(probs, labels) >= max(0.9, constant + 0.2)
+    assert max(p[0] for p in probs) - min(p[0] for p in probs) > 0.5
+
+
 def test_selection_default_input_and_listing(tmp_path):
     rows = json.loads(cli(tmp_path, "stages", "--json", STAGES="data,tokenizer,pretrain,sft,decide").stdout)["stages"]
     assert rows[-1]["name"] == "decide" and rows[-1]["number"] == "06b" and rows[-1]["input"] == "sft"
