@@ -61,10 +61,15 @@ host-local loop is outside this repo; this repo provides the pipeline it runs.
 |---|---|---|---|
 | K0 | Licence, safety and source record | - | Source list and search queries; per-file licence filter (MIT, Apache-2.0, BSD; none = excluded); the excluded list with reasons; prompt-injection handling; the sandbox-only rule; the takedown procedure |
 | K1 | Skill collector | K0 | A Bash# job that finds skill folders on GitHub through the API, keeps permissive files, dedupes, and writes `skills.jsonl` (id, repo, commit, path, licence, SKILL.md, scripts) with counts per licence and per source; it never runs collected code; tiny committed sample |
-| K2 | Conversion with the open teacher and the checkers | K1 | Teacher-proposed Bash# skill-scripts checked by `--check`, sandbox parity on generated inputs and the skill's own tests; `pairs.jsonl` of accepted conversions plus rejection reasons; acceptance rate per source type (shell, Python, other) |
-| K3 | Skill selection data and selector | K2, Sprint 759 D2 | Synthetic tasks per skill with hard negatives; a held-out split by repo; the decide stage trained as a skill selector over the top 20 from a keyword search; top-1 accuracy, ECE, abstain rate, latency on CPU |
+| K2 | Conversion with the open teacher and the checkers | K1; umbrella Sprint 763 S1 and S2 for conversions with typed expressions | Teacher-proposed Bash# skill-scripts checked by `--check`, sandbox parity on generated inputs and the skill's own tests; `pairs.jsonl` of accepted conversions plus rejection reasons; acceptance rate per source type (shell, Python, other); each accepted conversion declares a typed signature; a prose-only skill has no parity check and is counted separately |
+| K3 | Skill selection data and selector | K1, Sprint 759 D2 | Synthetic tasks per skill with hard negatives; a held-out split by repo; the decide stage trained as a skill selector over the top 20 from a keyword search; top-1 accuracy, ECE, abstain rate, latency on CPU |
 | K4 | External base models for INIT_FROM | - | `INIT_FROM` accepts a permissive Hugging Face base (pinned revision, licence recorded) for SFT, RLVR and decide; tiny test with a tiny model; delivered in Sprint 759 (moved 2026-11-30), consumed here |
-| K5 | Small converter model and report | K2, K4 | SFT on the accepted pairs, then RLVR with the checkers as the reward, on a 1.5B or larger base; pass rate on held-out skills against the teacher; docs/report-skills.md. Venue and any spend: owner decision at the time |
+| K5 | Small converter model and report | K2, K4, umbrella Sprint 763 S1 and S2 | SFT on the accepted pairs, then RLVR with the checkers as the reward, on a 1.5B or larger base; pass rate on held-out skills against the teacher; docs/report-skills.md. Venue and any spend: owner decision at the time |
+
+Rescoped 2026-11-30 with umbrella Sprint 764 (the agentic constructs; umbrella `docs/agentic-constructs.md`): K2
+gained the typed signature and the rule for prose-only skills; K3 depends on K1, not K2, because the selector
+needs descriptions and not conversions; K2 with typed expressions and K5 wait on umbrella Sprint 763, because
+`bashy --bashsharp --check` passes scripts with type errors today. K0, K1 and K3 can start without it.
 
 Not in MVP: skills from sources other than GitHub, non-English skills, a public release of the corpus or the
 models, and the host-local improvement loop (outside this repo).
