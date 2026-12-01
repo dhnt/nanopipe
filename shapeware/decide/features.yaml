@@ -13,9 +13,9 @@
 - id: success
   effort: 3
   status: verified
-  intent: Train the cosine decision head on the tiny SFT run and write the decider and metrics with every key (CONTRACT.md F-03).
+  intent: Train the cosine decision head on the tiny SFT run and write the decider and metrics with every key (CONTRACT.md F-08, which supersedes F-03).
   acceptance:
-    - "decide-probe success --example examples/tiny.json --json => exit 0; structure in F-03"
+    - "decide-probe success --example examples/tiny.json --json => exit 0; structure in F-08"
 - id: impl
   effort: 1
   status: verified
@@ -41,3 +41,11 @@
   intent: Refuse nanopipe decide when the profile has no completed decide run (CONTRACT.md F-07).
   acceptance:
     - "decide-probe norun --example examples/tiny.json --questions examples/questions.jsonl --json => exit 2; structure in F-07"
+- id: constant-baseline
+  effort: 1
+  status: verified
+  intent: "Every score carries the best constant answer's accuracy (baseline_accuracy), the spread of p(option 0) across rows (p_spread) and a constant-predictor flag, so a model that answers the same on every row is visible in its metrics (CONTRACT.md F-08). Follows the S759 D3 finding: a cloud run scored exactly the constant answer on two backbones."
+  acceptance:
+    - "decide-probe success --example examples/tiny.json --json => exit 0; structure in F-08"
+  supersedes:
+    - "F-03 (whole): retired by owner resolution 2026-12-01 (\"yes, supersede F-03 via conform resolve\"), superseded by F-08; kept word for word with its sha256 under Retired assertions in CONTRACT.md."

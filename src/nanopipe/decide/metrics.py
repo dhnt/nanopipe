@@ -1,4 +1,4 @@
-"""Scores for typed decisions: accuracy, Brier, ECE, NLL, and the per-key temperature fit.
+"""Scores for typed decisions: accuracy, Brier, ECE, NLL, the constant baseline, and the per-key temperature fit.
 
 Every function takes plain Python lists, so the numbers can be checked by hand:
 `probabilities` is one list of option probabilities per row and `labels` the
@@ -81,6 +81,31 @@ def flips(original, reversed_choice) -> int:
     return sum(a != b for a, b in zip(original, reversed_choice))
 
 
+def baseline_accuracy(labels) -> float:
+    """Accuracy of the best constant answer on these rows: always the most frequent label index."""
+    if not labels:
+        return 0.0
+    return max(labels.count(y) for y in set(labels)) / len(labels)
+
+
+def p_spread(probabilities) -> float:
+    """Population standard deviation, across rows, of the probability given to option 0.
+
+    About 0 when the model gives every row the same distribution, whatever the input."""
+    if not probabilities:
+        return 0.0
+    first = [p[0] for p in probabilities]
+    mean = sum(first) / len(first)
+    return math.sqrt(sum((q - mean) ** 2 for q in first) / len(first))
+
+
+def constant_predictor(probabilities) -> bool:
+    """True when there are at least two rows and every row gets the same chosen option."""
+    return len(probabilities) >= 2 and len({argmax(p) for p in probabilities}) == 1
+
+
 def summary(probabilities, labels) -> dict[str, float]:
     return {"rows": len(labels), "accuracy": accuracy(probabilities, labels), "brier": brier(probabilities, labels),
-            "ece": ece(probabilities, labels), "nll": nll(probabilities, labels)}
+            "ece": ece(probabilities, labels), "nll": nll(probabilities, labels),
+            "baseline_accuracy": baseline_accuracy(labels), "p_spread": p_spread(probabilities),
+            "constant_predictor": constant_predictor(probabilities)}

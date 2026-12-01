@@ -10,7 +10,8 @@ import pytest
 from nanopipe.decide import metrics as m
 
 ROOT = Path(__file__).resolve().parents[1]
-SCORE_KEYS = {"rows", "accuracy", "brier", "ece", "nll", "flips", "flip_rows", "latency_ms"}
+SCORE_KEYS = {"rows", "accuracy", "brier", "ece", "nll", "flips", "flip_rows", "latency_ms",
+              "baseline_accuracy", "p_spread", "constant_predictor"}
 
 
 def cli(home, *args, **overrides):
@@ -45,6 +46,23 @@ def test_ece_fifteen_equal_width_bins_by_hand():
 def test_flips_by_hand():
     assert m.flips([0, 1, 2, 3], [0, 2, 2, 0]) == 2
     assert m.flips([], []) == 0
+
+
+def test_constant_baseline_by_hand():
+    # Owner ruling 2026-12-01 (F-03 superseded by F-08): every score carries the best constant answer's
+    # accuracy, the spread of p(option 0) and a constant-predictor flag, so a constant model is visible.
+    assert m.baseline_accuracy([0, 0, 1, 0]) == pytest.approx(0.75)
+    assert m.baseline_accuracy([]) == 0.0
+    same = [[0.7, 0.3]] * 3
+    assert m.p_spread(same) == pytest.approx(0.0)
+    assert m.p_spread([[0.9, 0.1], [0.1, 0.9]]) == pytest.approx(0.4)
+    assert m.constant_predictor(same) is True
+    assert m.constant_predictor([[0.9, 0.1], [0.1, 0.9]]) is False
+    assert m.constant_predictor([[0.9, 0.1]]) is False
+    out = m.summary(same, [0, 1, 1])
+    assert out["baseline_accuracy"] == pytest.approx(2 / 3)
+    assert out["accuracy"] == pytest.approx(1 / 3)
+    assert out["constant_predictor"] is True
 
 
 def test_temperature_fit_never_raises_nll():

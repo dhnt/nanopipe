@@ -100,16 +100,16 @@ Both backbones learned the same constant "no":
 
 ## The constant-predictor check
 
-The decide stage does not emit a majority baseline or a constant-predictor flag. Its metric key list is pinned by shapeware assertion decide F-03.
+For these runs the stage did not yet emit a baseline. Here the baseline was computed from the held-out labels: the session-1 constant "no" scored 0.191, so "yes" is 0.809.
 
-Here the baseline was computed from the held-out labels: the session-1 constant "no" scored 0.191, so "yes" is 0.809.
-
-Adding `baseline_accuracy`, `p_spread` and `constant_predictor` to the stage needs a supersession of F-03 through `conform resolve`, with the owner's ruling. It is not done in this sprint.
+Since 2026-12-01 (owner ruling: decide F-03 superseded by F-08 through `conform resolve`), every score, overall and per workload, also carries:
+- `baseline_accuracy`: the accuracy of the best constant answer on those rows;
+- `p_spread`: the standard deviation of p(option 0) across rows, about 0 for a constant model;
+- `constant_predictor`: true when every row (at least two) gets the same answer.
 
 ## Recommendation
 
 - Keep the stage. Both backbones and the plumbing work.
 - Before using decide to gate anything:
-  - emit the majority baseline per workload (after the F-03 ruling);
   - add early stopping;
   - grow non-gsm8k training rows, so that held-out accuracy can be judged against the baseline rather than against zero.

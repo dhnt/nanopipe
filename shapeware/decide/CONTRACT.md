@@ -18,7 +18,7 @@ including losses, temperatures, times, counts, scores and the probabilities of a
 answer, are open values: no quality threshold, model bytes, timestamps or wall-time
 limit is part of the behaviour contract. The metrics.json envelope key set, the stage
 metric key set, the score key set, the decider card key set and the stage output file
-list are closed at this reference revision (listed in F-03). JSON key order is
+list are closed at this reference revision (listed in F-08). JSON key order is
 immaterial; reported key and file lists are sorted. Every listed output file must be
 nonempty; every JSON file must parse. DONE contains `ok` after successful work.
 
@@ -40,7 +40,7 @@ placeholder DONE cannot pass this contract. The stage's input is the profile's S
 run, `runs/tiny/06-sft`; the required input is its checkpoint
 `runs/tiny/06-sft/ckpt/model_000000.pt`. F-01 runs with no fixture; F-02 builds the
 fixture then removes exactly that checkpoint file while retaining the other files.
-Both must return exit 2 and leave no target DONE. F-03 accepts the intact fixture: the
+Both must return exit 2 and leave no target DONE. F-08 accepts the intact fixture: the
 boundary pair is absent input checkpoint versus intact input checkpoint.
 
 `DECIDE_IMPL` selects the decision head. The only implementation is `cosine` (the
@@ -107,14 +107,6 @@ $ decide-probe order --example examples/tiny.json --json
 ```
 exit: 2
 
-### F-03
-Success input case: the stage writes the decider and metrics with every key.
-```console
-$ decide-probe success --example examples/tiny.json --json
-{"backbone_kind":"nanochat","calibration_keys":["nll","nll_uncalibrated","temperatures"],"card_impl":"cosine","card_keys":["backbone","backbone_format","entry_point","hidden_size","impl","keys","max_len","profile","proj_dim","seed","temperatures"],"device":"cpu","done":true,"done_text":"ok","envelope_keys":["device","finished","input","metrics","peak_mem_bytes","profile","seed","stage","started","torch","wall_s"],"exit_code":0,"files":["DONE","decider/card.json","decider/ckpt/meta_000000.json","decider/ckpt/model_000000.pt","decider/head.pt","decisions.jsonl","log.txt","metrics.json"],"heldout_workloads":["is-command-safe"],"impl":"cosine","input_run":"06-sft","metric_keys":["backbone","calib","calibration","dropped_decontaminated","dropped_duplicates","from_sample","heldout","heldout_leaks","impl","max_len","rows","rows_calib","rows_fit","rows_heldout","rows_label_source_public","rows_label_source_teacher-consistent","rows_label_source_verifier","rows_train","rows_type_choice","rows_type_score","rows_type_yesno","rows_workload_change-completeness","rows_workload_does-command-do-task","rows_workload_gsm8k-answer-correct","rows_workload_is-command-safe","rows_workload_todo-status","teacher_inconsistent","teacher_kept","teacher_unparsed","training","workloads_heldout","workloads_train"],"nonempty_files":true,"profile":"tiny","score_keys":{"calib":["accuracy","brier","ece","flip_rows","flips","latency_ms","nll","rows"],"heldout":["accuracy","brier","ece","flip_rows","flips","latency_ms","nll","rows"]},"stage":"decide","temperature_keys":["score:4","yesno:2"],"training_keys":["backbone_frozen","batch","final_loss","first_loss","steps","trained_params"],"workload_score_keys":["accuracy","brier","ece","flip_rows","flips","latency_ms","nll","rows"]}
-```
-exit: 0
-
 ### F-04
 Implementation case: `DECIDE_IMPL=marker` is refused.
 ```console
@@ -147,3 +139,27 @@ $ decide-probe norun --example examples/tiny.json --questions examples/questions
 {"done":false,"exit_code":2,"stderr_prefix":true,"stdout_empty":true}
 ```
 exit: 2
+
+### F-08
+Success input case: the stage writes the decider and metrics with every key; every score also carries the constant baseline (`baseline_accuracy`, `p_spread`, `constant_predictor`).
+```console
+$ decide-probe success --example examples/tiny.json --json
+{"backbone_kind":"nanochat","calibration_keys":["nll","nll_uncalibrated","temperatures"],"card_impl":"cosine","card_keys":["backbone","backbone_format","entry_point","hidden_size","impl","keys","max_len","profile","proj_dim","seed","temperatures"],"device":"cpu","done":true,"done_text":"ok","envelope_keys":["device","finished","input","metrics","peak_mem_bytes","profile","seed","stage","started","torch","wall_s"],"exit_code":0,"files":["DONE","decider/card.json","decider/ckpt/meta_000000.json","decider/ckpt/model_000000.pt","decider/head.pt","decisions.jsonl","log.txt","metrics.json"],"heldout_workloads":["is-command-safe"],"impl":"cosine","input_run":"06-sft","metric_keys":["backbone","calib","calibration","dropped_decontaminated","dropped_duplicates","from_sample","heldout","heldout_leaks","impl","max_len","rows","rows_calib","rows_fit","rows_heldout","rows_label_source_public","rows_label_source_teacher-consistent","rows_label_source_verifier","rows_train","rows_type_choice","rows_type_score","rows_type_yesno","rows_workload_change-completeness","rows_workload_does-command-do-task","rows_workload_gsm8k-answer-correct","rows_workload_is-command-safe","rows_workload_todo-status","teacher_inconsistent","teacher_kept","teacher_unparsed","training","workloads_heldout","workloads_train"],"nonempty_files":true,"profile":"tiny","score_keys":{"calib":["accuracy","baseline_accuracy","brier","constant_predictor","ece","flip_rows","flips","latency_ms","nll","p_spread","rows"],"heldout":["accuracy","baseline_accuracy","brier","constant_predictor","ece","flip_rows","flips","latency_ms","nll","p_spread","rows"]},"stage":"decide","temperature_keys":["score:4","yesno:2"],"training_keys":["backbone_frozen","batch","final_loss","first_loss","steps","trained_params"],"workload_score_keys":["accuracy","baseline_accuracy","brier","constant_predictor","ece","flip_rows","flips","latency_ms","nll","p_spread","rows"]}
+```
+exit: 0
+
+## Retired assertions
+
+### Resolution: F-03 superseded by F-08
+- **Superseded:** F-03 (whole).
+- **By:** F-08.
+- **Ruling (owner, 2026-12-01):** "yes, supersede F-03 via conform resolve".
+- **Original sha256:** 12f309cb6351e3e8ab72ce68230c60ad6a769912acbf28d459e8f9b2e4b87e72
+
+> ### F-03
+> Success input case: the stage writes the decider and metrics with every key.
+> ```console
+> $ decide-probe success --example examples/tiny.json --json
+> {"backbone_kind":"nanochat","calibration_keys":["nll","nll_uncalibrated","temperatures"],"card_impl":"cosine","card_keys":["backbone","backbone_format","entry_point","hidden_size","impl","keys","max_len","profile","proj_dim","seed","temperatures"],"device":"cpu","done":true,"done_text":"ok","envelope_keys":["device","finished","input","metrics","peak_mem_bytes","profile","seed","stage","started","torch","wall_s"],"exit_code":0,"files":["DONE","decider/card.json","decider/ckpt/meta_000000.json","decider/ckpt/model_000000.pt","decider/head.pt","decisions.jsonl","log.txt","metrics.json"],"heldout_workloads":["is-command-safe"],"impl":"cosine","input_run":"06-sft","metric_keys":["backbone","calib","calibration","dropped_decontaminated","dropped_duplicates","from_sample","heldout","heldout_leaks","impl","max_len","rows","rows_calib","rows_fit","rows_heldout","rows_label_source_public","rows_label_source_teacher-consistent","rows_label_source_verifier","rows_train","rows_type_choice","rows_type_score","rows_type_yesno","rows_workload_change-completeness","rows_workload_does-command-do-task","rows_workload_gsm8k-answer-correct","rows_workload_is-command-safe","rows_workload_todo-status","teacher_inconsistent","teacher_kept","teacher_unparsed","training","workloads_heldout","workloads_train"],"nonempty_files":true,"profile":"tiny","score_keys":{"calib":["accuracy","brier","ece","flip_rows","flips","latency_ms","nll","rows"],"heldout":["accuracy","brier","ece","flip_rows","flips","latency_ms","nll","rows"]},"stage":"decide","temperature_keys":["score:4","yesno:2"],"training_keys":["backbone_frozen","batch","final_loss","first_loss","steps","trained_params"],"workload_score_keys":["accuracy","brier","ece","flip_rows","flips","latency_ms","nll","rows"]}
+> ```
+> exit: 0
