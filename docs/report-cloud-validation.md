@@ -76,3 +76,58 @@ USD 9.19 in total:
 | Pass-1 attempt 3 (stopped by the owner's rescope) | 1.75 |
 
 Every instance is confirmed terminated. The budget alarm is set on an EC2 and S3 only budget.
+
+## Addendum: the full pass-1 run (Sprint 758, P1)
+
+Date: 2026-11-30 to 12-01 (PST). The full pass-1 profile ran end to end on one g6e.xlarge in three sessions; each
+later session restored the home of the one before it and skipped the stages already done there.
+
+| Session | Run | Commit | Result | Cost (USD) |
+|---|---|---|---|---|
+| 1 | `pass1-20261130T105030Z-aa97958` | aa97958 | data to midtrain done; longctx failed (exit 2) | 18.73 |
+| 2 | `pass1-20261130T223617Z-05237a3` | 05237a3 | restored 1; longctx failed again (exit 2, CUDA out of memory) | 0.82 |
+| 3 | `pass1-20261130T231635Z-9938c58` | 9938c58 | restored 1; longctx to release all done, with every boundary evaluation | 7.82 |
+
+Total USD 27.37, within the USD 33 approval. Every instance is confirmed terminated.
+
+**Time per stage at pass-1 size** (seconds; boundary evaluations in the last column).
+
+| Stage | Wall | Evaluation after it |
+|---|---|---|
+| data | 238 | - |
+| tokenizer | 20 | - |
+| pretrain | 31,757 (8.8 h) | 1,501 |
+| midtrain | 328 | 971 |
+| longctx | 822 | 1,543 |
+| trajectories | 477 | - |
+| sft | 14 | 863 |
+| rm | 99 | - |
+| dpo | 52 | 1,569 |
+| rlvr | 163 | 1,546 |
+| agent-rl | 1,975 | 1,552 |
+| distill | 88 | 1,534 |
+| release | 161 | 1,545 |
+
+Outside pretraining, the boundary evaluations take most of the time (about 26 min each). A follow-up session
+that trains one SFT arm and evaluates it therefore costs about 30 min per arm.
+
+**Scores** (CORE on 200 examples; GSM8K). After pretraining: 0.280, 0.010. After midtraining: 0.275, 0.010. After
+longctx: 0.270, 0.015. After SFT: 0.275, 0.005. After DPO and every stage up to distill: 0.235, 0.005. Release:
+0.210, 0.000. HumanEval, MBPP, bash and Bash# are 0 at this size. A model of about 150M parameters on 3B tokens is
+expected to be near the floor on these. The run proves the chain works and sizes it; it does not measure quality.
+Agent RL ran its 16 steps with reward 0 and loss 0 throughout: the model solves none of the sandbox tasks, so every
+advantage is zero. That is expected at this size, not a defect.
+
+**Issues found and fixed during the run.** Each commit records its root cause.
+
+| Commit | Symptom | Root cause | Class |
+|---|---|---|---|
+| d2970a4 | session 1, longctx: nanochat `assert T > 1` (exit 2) | the document windowing could leave a 2-token window, which gives a 1-token input; windows under 3 tokens are no longer made | product defect |
+| 9b86e76 | a restored session would rerun every stage | the restored home was not consulted; a stage already DONE with metrics there is now skipped and recorded as "done in RUN" | product gap |
+| 9938c58 | session 2, longctx: CUDA out of memory at seq_len 8192 | the per-document path took `2 x batch_size` windows of up to seq_len + 1 tokens each, past the single-document budget; it now stops at `batch_size x (seq_len + 1)` tokens | product defect |
+
+The empty stage logs of session 1 were fixed in the same sprint (P2: trace, progress and ETA per stage). Session 3's
+logs, trace and progress files are all populated, and its ETA was served while it ran.
+
+**Outputs kept.** In the private prefix under `runs/pass1-20261130T231635Z-9938c58/home`: every stage directory from
+pretrain to release, with checkpoints, trajectories, metrics and evaluation JSON. The J3 and D3 follow-up restores this home.
