@@ -2,6 +2,27 @@
 
 Status: backlog, planning only (filed 2026-11-29). Nothing here runs before the owner reviews it.
 
+## Descoped 2026-11-30 (owner)
+
+The conversion and training parts are dropped. Conversion may use the open teacher only, premium-model output
+is never training data, and the open teacher's conversions are not a sound training set today. The sprint now
+does this instead: collect public skills (K0, K1) and use them as the test set for the skill support bashy
+already ships (`bashy skill add`, `verify`, `show`, `export`, `run`), so the gaps are counted and filed as
+bashy stories (K6). Nothing is converted by a model and nothing is trained.
+
+| ID | State after the descope |
+|---|---|
+| K0 | Kept |
+| K1 | Kept; a sample of a few hundred skills is enough |
+| K2 | Won't do |
+| K3 | Kept, optional, last; needs no conversion (depends on K1 and Sprint 759 D2) |
+| K4 | Unchanged; delivered in Sprint 759 |
+| K5 | Won't do |
+| K6 | New: admission survey and gap list; fixes land in bashy |
+
+The sections below are the original plan, kept for the record. Where they describe conversion, the converter
+model or training on pairs, they no longer apply.
+
 ## Goal
 
 Agents need the right skill for a task, in a form that runs here. Thousands of agent skills are published on
