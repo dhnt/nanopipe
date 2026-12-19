@@ -26,7 +26,11 @@ def utility(command: str, profile: str, home_path: str, root_path: str, arg: str
             import json
             from nanopipe.bundle import main
             return main(json.loads(arg))
-        if command == "fixture":
+        if command == "ingest":
+            import json
+            from nanopipe.ingest import ingest
+            print(json.dumps(ingest(profile, Path(arg))))
+        elif command == "fixture":
             fixture(profile)
         elif command == "source":
             from nanopipe.core import profile_values
@@ -115,6 +119,18 @@ case "$command_name" in
     bundle)
         pipeline_arg=$(jq -cn --args '$ARGS.positional' -- "$@") || exit 2
         run_fence bundle ;;
+    ingest)
+        while [ "$#" -gt 0 ]; do
+            case "$1" in
+                --profile) [ "$#" -gt 1 ] || exit 2; pipeline_profile_name=$2; shift 2 ;;
+                --json) shift ;;
+                -*) pipeline_error "unexpected argument: $1"; exit 2 ;;
+                *) [ -z "$pipeline_arg" ] || { pipeline_error 'expected one inbox'; exit 2; }; pipeline_arg=$1; shift ;;
+            esac
+        done
+        pipeline_profile || exit 2
+        [ -n "$pipeline_arg" ] || { pipeline_error 'ingest needs an inbox folder'; exit 2; }
+        run_fence ingest ;;
     status|eta|start|pause|resume|logs|stop)
         # status STAGE or --all and the control verbs are the open forms (nanopipe.control); plain
         # `status [--json]` keeps the closed form of the pipeline contract, and `stop` without a stage

@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+NANOPIPE_HOME=$(mktemp -d)
+export NANOPIPE_HOME
+trap 'rm -rf "$NANOPIPE_HOME"' EXIT
+mkdir "$NANOPIPE_HOME/inbox"
+cp example.jsonl "$NANOPIPE_HOME/inbox/"
+nanopipe ingest "$NANOPIPE_HOME/inbox" --profile tiny --json > "$NANOPIPE_HOME/first"
+nanopipe ingest "$NANOPIPE_HOME/inbox" --profile tiny --json > "$NANOPIPE_HOME/repeat"
+bashy jq -sc '{accepted:.[0].accepted,repeated:.[1].accepted}' "$NANOPIPE_HOME/first" "$NANOPIPE_HOME/repeat"

@@ -18,3 +18,4 @@ agent-rl      agent-rl      stage 10: agentic RL in the sandbox
 distill       distill       stage 11: distill and merge
 release       release       stage 12: safety set, export, serve and stop
 decide        decide        stage 06b: typed-decision head (side stage) and nanopipe decide --json
+ingest        ingest        licensed versioned inbox shards

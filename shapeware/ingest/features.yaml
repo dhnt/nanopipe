@@ -1,0 +1,6 @@
+- id: ingest
+  effort: 2
+  status: implemented
+  intent: Ingest a licensed inbox once and ignore its replay.
+  acceptance:
+    - "F-01 checks the public tiny profile response against CONTRACT.md."
