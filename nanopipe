@@ -22,6 +22,10 @@ def utility(command: str, profile: str, home_path: str, root_path: str, arg: str
     os.environ["NANOPIPE_HOME"] = home_path
     from nanopipe.core import fixture, report_error, UsageError
     try:
+        if command == "bundle":
+            import json
+            from nanopipe.bundle import main
+            return main(json.loads(arg))
         if command == "fixture":
             fixture(profile)
         elif command == "source":
@@ -104,6 +108,9 @@ pipeline_seed=""
 pipeline_arg=""
 pipeline_extra=""
 case "$command_name" in
+    bundle)
+        pipeline_arg=$(jq -cn --args '$ARGS.positional' -- "$@") || exit 2
+        run_fence bundle ;;
     status|eta|start|pause|resume|logs|stop)
         # status STAGE or --all and the control verbs are the open forms (nanopipe.control); plain
         # `status [--json]` keeps the closed form of the pipeline contract, and `stop` without a stage
