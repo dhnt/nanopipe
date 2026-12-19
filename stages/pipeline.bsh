@@ -38,6 +38,9 @@ pipeline_select() {
     pipeline_decide_implicit=0
     local verb=${command_name:-}
     case "$verb" in start|resume|pause|stop|logs|status) [ -z "${pipeline_arg:-}" ] || verb=run ;; esac
+    if [ "$verb" = run ] && [ "${pipeline_arg:-}" = increment ]; then
+        selected=(increment)
+    fi
     if [ "$verb" = run ] && [ "${pipeline_arg:-}" = eval ] && [[ " ${selected[*]} " != *" eval "* ]]; then
         selected+=(eval)
         pipeline_eval_implicit=1

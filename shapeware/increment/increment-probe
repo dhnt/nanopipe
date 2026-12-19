@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+NANOPIPE_HOME=$(mktemp -d)
+export NANOPIPE_HOME
+trap 'rm -rf "$NANOPIPE_HOME"' EXIT
+STAGES=increment nanopipe stages --json > "$NANOPIPE_HOME/stages"
+bashy jq -c '{names:[.stages[].name],kind:.stages[0].kind}' "$NANOPIPE_HOME/stages"

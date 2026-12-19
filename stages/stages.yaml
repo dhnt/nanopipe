@@ -342,6 +342,28 @@
         "default": "Cosine typed-decision head with soft CE + AdamW on a backbone, then per-type temperature calibration.",
         "cosine": "Cosine typed-decision head with soft CE + AdamW on a backbone, then per-type temperature calibration."
       }
+    },
+    {
+      "name": "increment",
+      "order": 16,
+      "number": "13",
+      "kind": "side",
+      "consumes": [],
+      "produces": [
+        "candidate",
+        "metrics"
+      ],
+      "file": "13-increment.bsh",
+      "implementations": {
+        "default": "13-increment.bsh"
+      },
+      "resumable": true,
+      "description": "Train a candidate from local feedback.",
+      "full_name": "Incremental training",
+      "explain": "Fine-tune the champion on new feedback with replay, keeping held-out examples for promotion.",
+      "notes": {
+        "default": "SFT and optional preference training with replay."
+      }
     }
   ]
 }

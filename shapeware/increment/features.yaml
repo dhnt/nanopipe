@@ -1,0 +1,6 @@
+- id: increment
+  effort: 2
+  status: implemented
+  intent: Select the incremental side stage independently of the initial training chain.
+  acceptance:
+    - "F-01 checks the public tiny profile response against CONTRACT.md."

@@ -34,7 +34,7 @@ def home() -> Path:
     return Path(os.environ.get("NANOPIPE_HOME", "./.nanopipe"))
 
 
-OVERRIDE_PREFIXES = tuple(s["name"].upper().replace("-", "_") + "_" for s in STAGES) + ("TRAJ_", "MODEL_")
+OVERRIDE_PREFIXES = tuple(s["name"].upper().replace("-", "_") + "_" for s in STAGES) + ("TRAJ_", "MODEL_", "INCR_")
 
 
 def profile_values(name: str) -> dict[str, str]:

@@ -3,9 +3,10 @@ id: 852c26204096
 kind: feature
 title: 'I4: incremental stage with replay'
 seq: 62
-status: todo
+status: assigned
 priority: p1
 created: 2026-11-30T21:14:43.918109Z
+assignee: codex-gpt6-astra
 sprint: 765
 sprint_id: 78e8dce9-c0c5-54a6-87c6-70e87e74062f
 sprint_title: 'nanopipe: self-contained incremental training (offline bundle, streaming ingest, promote/rollback)'
