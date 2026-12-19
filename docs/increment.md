@@ -68,7 +68,7 @@ Replace both example paths and export NANOPIPE_HOME if it differs from the
 checkout's .nanopipe directory.
 
 ```cron
-0 * * * * cd /opt/nanopipe && PROFILE=tiny INCR_INBOX=/srv/feedback bashy dag -f dag.md scheduled-increment
+0 * * * * cd /opt/nanopipe && PROFILE=tiny INCR_INBOX=/srv/feedback bashy dag -f increment.dag.md scheduled-increment
 ```
 
 The task runs `./nanopipe tick /srv/feedback --profile tiny --json` offline.

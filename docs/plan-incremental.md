@@ -1,6 +1,6 @@
 # Plan: air-gap ready incremental training
 
-Status: backlog. The owner asked for this on 2026-11-30, and it waits for the owner's review before any story starts.
+Status: Sprint 765 implemented. See [operating instructions](increment.md) and [offline gate results](evidence/incremental.json).
 
 ## The ask
 

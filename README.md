@@ -9,6 +9,14 @@ GPU host setup and safety rules: [`docs/gpu-host.md`](docs/gpu-host.md).
 the GPU host is the Phase-1 milestone. Model quality at this scale is modest by design: each stage must move
 its own metric.
 
+## Offline updates
+
+Prepare a [verified offline bundle](docs/bundle.md), enable
+`NANOPIPE_OFFLINE=1`, then [ingest feedback](docs/ingest.md) and
+[train, evaluate or roll back versions](docs/increment.md).
+The opt-in side stage uses the active training champion. See
+[offline resources and model mirrors](docs/offline.md) for prerequisites.
+
 ## The stages
 
 | # | Stage | What it does |
@@ -28,6 +36,7 @@ its own metric.
 | 10 | agentic RL | Multi-turn tasks in a network-less container sandbox |
 | 11 | distill / merge | Consolidate the RL checkpoints |
 | 12 | safety + release | Refusal set, safetensors export, local OpenAI-compatible server (GGUF is blocked by the architecture; see the stage) |
+| 13 | increment | Fine-tune a candidate on feedback and replay, with optional DPO (side stage) |
 
 Each stage is a [Bash#](https://github.com/qiangli/bashy) file. The Python inside each one comes, in fenced
 blocks, from nanochat and other permissively licensed projects (see [`NOTICE`](NOTICE)). A literate `dag.md`

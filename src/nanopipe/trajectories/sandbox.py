@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import shutil
 from nanopipe.adapters import run as adapter_run, call
+from nanopipe.offline import check_image
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -116,6 +117,7 @@ class OciSandbox:
         return _Session(self)
 
     def _run(self, root: Path, script: str, timeout: float) -> Result:
+        check_image(self.engine, self.image)
         # The outer timeout is a backstop; the engine's --timeout stops the container itself.
         return _run(self.argv(root, script, timeout), timeout + 30)
 

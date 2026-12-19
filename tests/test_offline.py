@@ -72,7 +72,16 @@ def test_missing_image(monkeypatch, request_args):
         raise subprocess.CalledProcessError(1, argv)
     monkeypatch.setattr(subprocess, "run", inspect)
     with pytest.raises(OfflineError, match="missing"):
-        adapters.call("sandbox", **request_args)
+        if request_args["operation"] == "agent_argv":
+            from nanopipe.agent_rl.sandbox import OciSandbox, SandboxConfig
+            with OciSandbox(SandboxConfig(backend="oci", image="missing")) as sandbox:
+                sandbox.run("true")
+        elif request_args["operation"] == "trajectory_argv":
+            from nanopipe.trajectories.sandbox import OciSandbox
+            with OciSandbox("missing").session() as session:
+                session.run("true", 5)
+        else:
+            adapters.call("sandbox", **request_args)
 
 
 def test_no_implicit_pull(tmp_path, monkeypatch):

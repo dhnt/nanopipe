@@ -3,9 +3,10 @@ id: 0b1ebbd3bc43
 kind: feature
 title: 'I7: offline end-to-end in a network=none sandbox'
 seq: 65
-status: todo
+status: assigned
 priority: p1
 created: 2026-11-30T21:14:44.814335Z
+assignee: codex-gpt6-astra
 sprint: 765
 sprint_id: 78e8dce9-c0c5-54a6-87c6-70e87e74062f
 sprint_title: 'nanopipe: self-contained incremental training (offline bundle, streaming ingest, promote/rollback)'

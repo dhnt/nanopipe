@@ -39,7 +39,7 @@ mirror and an offline uv cache. Locations below are in each surface's
 | decide, longctx, midtrain, sft, trajectories | 24 | 37 (already offline) |
 | distill, release | 15 | 24 |
 | eval, pipeline | 27 | 44 |
-| data, pretrain, tokenizer | nanopipe source | 26,36 |
+| data, pretrain, tokenizer | nanopipe source (17) | 28,39 |
 
 ## External models
 

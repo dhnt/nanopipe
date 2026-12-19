@@ -18,6 +18,7 @@ from __future__ import annotations
 import os
 import shutil
 from nanopipe.adapters import run as adapter_run, AdapterError, call
+from nanopipe.offline import check_image
 import tempfile
 import uuid
 from dataclasses import dataclass, asdict
@@ -207,6 +208,7 @@ class OciSandbox(Sandbox):
                     command=command)
 
     def run(self, command: str, timeout_s: float | None = None) -> SandboxResult:
+        check_image(["bashy", "oci"], self.config.image)
         # Give the container runtime a few seconds on top of the command budget.
         timeout_s = self.config.timeout_s if timeout_s is None else timeout_s
         return super().run(command, timeout_s + 5.0)

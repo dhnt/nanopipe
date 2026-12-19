@@ -27,13 +27,13 @@ def check_adapter(name, request):
         return
 
     operation = request["operation"]
-    if operation == "trajectory_argv":
-        runtime, image = request["engine"], request["image"]
-    elif operation == "agent_argv":
-        runtime, image = ["bashy", "oci"], request["config"]["image"]
-    elif operation == "reward" and not request["tiny"]:
-        runtime, image = os.environ.get("RLVR_CONTAINER_CMD", "podman").split(), request["image"]
-    else:
+    if operation == "reward" and not request["tiny"]:
+        check_image(os.environ.get("RLVR_CONTAINER_CMD", "podman").split(), request["image"])
+
+
+def check_image(runtime, image):
+    """Check at execution time. Formatting a command requires no engine."""
+    if not enabled():
         return
     # --network=none isolates a running container but does not prevent an
     # implicit pull. Check locally first, then force --pull=never at launch.

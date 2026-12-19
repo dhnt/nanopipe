@@ -52,3 +52,36 @@ places the mirror under `$NANOPIPE_HOME/models`, teacher weights at
 `$NANOPIPE_HOME/eval.tar`. Existing assets are protected from overwrite.
 Use `--defer-image` when the install environment has no engine, then
 run `podman load -i "$NANOPIPE_HOME/eval.tar"` on the evaluation host.
+
+Activate the installed environment before running jobs, especially when
+a host exports a bootstrap Python for Bash#.
+
+```sh
+. .venv/bin/activate
+export BASHPP_PYTHON="$PWD/.venv/bin/python"
+```
+
+## Offline acceptance
+
+On a prepared Linux gate host, use a fresh source archive with no environment,
+third-party checkout or state. Prepare a matching tiny CPU kit as above. This
+example uses a local Python 3.12 image and a kit made with Python 3.12. The
+host and image must both support the CPU wheels. The test uses the synthetic
+profile, so no teacher, nested container engine or external weights are needed.
+
+```sh
+gate=$(mktemp -d)
+git archive HEAD | tar xf - -C "$gate"
+podman run --rm --pull=never --network none --cpus 4 --memory 6g \
+  -v "$gate:/work" -w /work -v "$KIT:/kit:ro" \
+  -v "$(command -v uv):/usr/local/bin/uv:ro" \
+  -v "$(command -v bashy):/usr/local/bin/bashy:ro" \
+  -e NANOPIPE_HOME=/work/state docker.io/library/python:3.12-slim \
+  python -u tools/offline-gate.py /kit >"$gate/raw.log" 2>&1
+```
+
+Keep the command exit status, raw.log, state/trace and state/versions together.
+The script checks that only loopback exists. It trains the chat pipeline, starts
+the first increment via the schedule tick, deliberately overshoots the second
+update with a high learning rate, trains with preferences on the third update,
+then rolls back. Both accepted and rejected candidates use identical limits.

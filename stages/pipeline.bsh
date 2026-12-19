@@ -134,8 +134,8 @@ pipeline_display_rows() {
         for row in "${resolved[@]}"; do
             if [ "$(printf '%s' "$row" | jq -r .name)" = "$name" ]; then selected_row=$row; break; fi
         done
-        # Side branches that read a checkpoint (eval, decide) are listed only when selected.
-        [ "$name" != eval ] && [ "$name" != decide ] || [ -n "$selected_row" ] || continue
+        # Independent branches (eval, decide, increment) are listed only when selected.
+        [ "$name" != eval ] && [ "$name" != decide ] && [ "$name" != increment ] || [ -n "$selected_row" ] || continue
         if [ -n "$selected_row" ]; then
             display+=("$(printf '%s' "$selected_row" | jq -c '. + {selected:true}')")
         else

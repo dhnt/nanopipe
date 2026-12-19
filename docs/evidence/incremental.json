@@ -1,0 +1,235 @@
+{
+  "offline": true,
+  "interfaces": [
+    "lo"
+  ],
+  "seconds": 41.38,
+  "champion": 1,
+  "sha256": "a2e07416a1b82c33c007fcc3d2f9151867550a27e19cfc7e5fc8e24890bcfdc4",
+  "decisions": [
+    "base",
+    "promoted",
+    "rejected",
+    "promoted"
+  ],
+  "runtime": "Linux CPU, Python 3.12, Podman --network none",
+  "profile": "tiny",
+  "pipeline": "chat",
+  "raw_log_sha256": "e5eb1e7afb86488383a0bf0d2e9baa844936e07e6bbd3316717f221c2156d47e",
+  "events": [
+    {
+      "previous": 0,
+      "action": "promote",
+      "candidate": 1,
+      "gate": {
+        "passed": true,
+        "suites": {
+          "bash": {
+            "champion": 5.9261059231228295,
+            "candidate": 5.9258306128347025,
+            "tokens": 117,
+            "delta": -0.0002753102881269953,
+            "limit": 0.05,
+            "passed": true
+          },
+          "bashsharp": {
+            "champion": 5.906571591838023,
+            "candidate": 5.9062939761729725,
+            "tokens": 178,
+            "delta": -0.0002776156650501349,
+            "limit": 0.05,
+            "passed": true
+          },
+          "todo": {
+            "champion": 5.934691195002573,
+            "candidate": 5.934332385034618,
+            "tokens": 167,
+            "delta": -0.00035880996795523146,
+            "limit": 0.05,
+            "passed": true
+          },
+          "recent": {
+            "champion": 5.874948501586914,
+            "candidate": 5.874386310577393,
+            "tokens": 8,
+            "delta": -0.0005621910095214844,
+            "limit": 0.05,
+            "passed": true
+          }
+        }
+      },
+      "result": "promoted",
+      "champion": 1,
+      "time": "2026-12-19T03:50:02.582219+00:00"
+    },
+    {
+      "previous": 1,
+      "action": "promote",
+      "candidate": 2,
+      "gate": {
+        "passed": false,
+        "suites": {
+          "bash": {
+            "champion": 5.9258306128347025,
+            "candidate": 8.493563594981136,
+            "tokens": 117,
+            "delta": 2.567732982146434,
+            "limit": 0.05,
+            "passed": false
+          },
+          "bashsharp": {
+            "champion": 5.9062939761729725,
+            "candidate": 8.451738764730733,
+            "tokens": 178,
+            "delta": 2.5454447885577602,
+            "limit": 0.05,
+            "passed": false
+          },
+          "todo": {
+            "champion": 5.934332385034618,
+            "candidate": 9.17850846159244,
+            "tokens": 167,
+            "delta": 3.244176076557822,
+            "limit": 0.05,
+            "passed": false
+          },
+          "recent": {
+            "champion": 5.942717552185059,
+            "candidate": 12.104822158813477,
+            "tokens": 8,
+            "delta": 6.162104606628418,
+            "limit": 0.05,
+            "passed": false
+          }
+        }
+      },
+      "result": "rejected",
+      "champion": 1,
+      "time": "2026-12-19T03:50:08.371253+00:00"
+    },
+    {
+      "previous": 1,
+      "action": "promote",
+      "candidate": 3,
+      "gate": {
+        "passed": true,
+        "suites": {
+          "bash": {
+            "champion": 5.9258306128347025,
+            "candidate": 5.925570104876135,
+            "tokens": 117,
+            "delta": -0.0002605079585675796,
+            "limit": 0.05,
+            "passed": true
+          },
+          "bashsharp": {
+            "champion": 5.9062939761729725,
+            "candidate": 5.906044563550628,
+            "tokens": 178,
+            "delta": -0.00024941262234445816,
+            "limit": 0.05,
+            "passed": true
+          },
+          "todo": {
+            "champion": 5.934332385034618,
+            "candidate": 5.933992123175524,
+            "tokens": 167,
+            "delta": -0.000340261859093971,
+            "limit": 0.05,
+            "passed": true
+          },
+          "recent": {
+            "champion": 5.942905426025391,
+            "candidate": 5.942211151123047,
+            "tokens": 8,
+            "delta": -0.00069427490234375,
+            "limit": 0.05,
+            "passed": true
+          }
+        }
+      },
+      "result": "promoted",
+      "champion": 3,
+      "time": "2026-12-19T03:50:13.782564+00:00"
+    },
+    {
+      "previous": 3,
+      "action": "rollback",
+      "champion": 1,
+      "time": "2026-12-19T03:50:14.580003+00:00"
+    }
+  ],
+  "increments": [
+    {
+      "id": 1,
+      "parent": 0,
+      "generations": [
+        1
+      ],
+      "seen": [
+        1
+      ],
+      "metrics": {
+        "steps": 2,
+        "sft_steps": 2,
+        "dpo_steps": 0,
+        "fresh_rows": 1,
+        "replay_rows": 1,
+        "preference_rows": 0,
+        "loss_initial": 5.790143013000488,
+        "loss_final": 5.996832847595215,
+        "input_sha256": "5d4b444f03c459b73970844e48719ca509347000119f104ddf40d0b5879704d1",
+        "seed": 42
+      },
+      "status": "promoted"
+    },
+    {
+      "id": 2,
+      "parent": 1,
+      "generations": [
+        2
+      ],
+      "seen": [
+        1,
+        2
+      ],
+      "metrics": {
+        "steps": 2,
+        "sft_steps": 2,
+        "dpo_steps": 0,
+        "fresh_rows": 1,
+        "replay_rows": 1,
+        "preference_rows": 0,
+        "loss_initial": 5.995973110198975,
+        "loss_final": 8.957408905029297,
+        "input_sha256": "3938caefcfd6abad12b0407e1abc599bef2af542cd9fcf9e90789fbcbf6075a8",
+        "seed": 42
+      },
+      "status": "rejected"
+    },
+    {
+      "id": 3,
+      "parent": 1,
+      "generations": [
+        3
+      ],
+      "seen": [
+        1,
+        3
+      ],
+      "metrics": {
+        "steps": 3,
+        "sft_steps": 2,
+        "dpo_steps": 1,
+        "fresh_rows": 1,
+        "replay_rows": 1,
+        "preference_rows": 1,
+        "loss_initial": 5.995973110198975,
+        "loss_final": 0.6930354833602905,
+        "input_sha256": "9f49dbe50d286a6bb69163e60fa9d272be83cf5ae423e9ac596b893bc6a89b6c",
+        "seed": 42
+      },
+      "status": "promoted"
+    }
+  ]
+}
