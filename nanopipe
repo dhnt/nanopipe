@@ -29,7 +29,11 @@ def utility(command: str, profile: str, home_path: str, root_path: str, arg: str
         if command in ("versions", "promote", "rollback"):
             from nanopipe.versions import main
             return main(command, profile, arg, extra == "json")
-        if command == "ingest":
+        if command == "tick":
+            import json
+            from nanopipe.schedule import tick
+            print(json.dumps(tick(profile, arg)))
+        elif command == "ingest":
             import json
             from nanopipe.ingest import ingest
             print(json.dumps(ingest(profile, Path(arg))))
@@ -122,17 +126,17 @@ case "$command_name" in
     bundle)
         pipeline_arg=$(jq -cn --args '$ARGS.positional' -- "$@") || exit 2
         run_fence bundle ;;
-    ingest|versions|promote|rollback)
+    ingest|tick|versions|promote|rollback)
         while [ "$#" -gt 0 ]; do
             case "$1" in
                 --profile) [ "$#" -gt 1 ] || exit 2; pipeline_profile_name=$2; shift 2 ;;
                 --json) pipeline_extra=json; shift ;;
                 -*) pipeline_error "unexpected argument: $1"; exit 2 ;;
-                *) [ -z "$pipeline_arg" ] && { [ "$command_name" = ingest ] || [ "$command_name" = rollback ]; } || { pipeline_error "unexpected argument: $1"; exit 2; }; pipeline_arg=$1; shift ;;
+                *) [ -z "$pipeline_arg" ] && { [ "$command_name" = ingest ] || [ "$command_name" = tick ] || [ "$command_name" = rollback ]; } || { pipeline_error "unexpected argument: $1"; exit 2; }; pipeline_arg=$1; shift ;;
             esac
         done
         pipeline_profile || exit 2
-        if [ "$command_name" = ingest ] && [ -z "$pipeline_arg" ]; then pipeline_error 'ingest needs an inbox folder'; exit 2; fi
+        if [ -z "$pipeline_arg" ] && { [ "$command_name" = ingest ] || [ "$command_name" = tick ]; }; then pipeline_error "$command_name needs an inbox folder"; exit 2; fi
         run_fence "$command_name" ;;
     status|eta|start|pause|resume|logs|stop)
         # status STAGE or --all and the control verbs are the open forms (nanopipe.control); plain

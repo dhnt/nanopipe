@@ -11,6 +11,7 @@
 <header><div><h1>Nanopipe</h1><p id="summary" role="status" aria-live="polite">Loading pipeline…</p></div><button type="button" id="theme" aria-label="Colour theme: auto (follows the system)" title="Colour theme: auto, light or dark (kept in this browser; not a pipeline action)">◐ Auto</button></header>
 <main>
 <section class="card" aria-labelledby="chain-heading"><h2 id="chain-heading">Pipeline stages</h2><p class="muted">Select a stage for its details. The side branch is stage 05a; dimmed stages are outside the selection.</p><div id="chain" class="chain" aria-label="Pipeline stages"></div><div id="overall" class="overall" role="group" aria-label="Run progress" hidden></div><div class="legend" aria-label="Run state legend"><span style="--dot:var(--s-pending)">○ Pending</span><span style="--dot:var(--s-running)">▶ Running</span><span style="--dot:var(--s-paused)">⏸ Paused</span><span style="--dot:var(--s-stopped)">■ Stopped</span><span style="--dot:var(--s-done)">✓ Done</span><span style="--dot:var(--s-failed)">✗ Failed</span><span style="--dot:var(--s-refused)">⊘ Refused</span><span style="--dot:var(--s-skipped)">– Skipped by selection</span><span id="stale-key" style="--dot:var(--s-pending)" hidden>? Unknown (no fresh cloud status)</span></div></section>
+<section class="card" id="increments" aria-labelledby="increments-heading" hidden></section>
 <section class="card" id="details" aria-labelledby="details-heading"><h2 id="details-heading">Stage details</h2><p>Select a circle above.</p></section>
 </main><p id="error" role="alert"></p>
 <script>
@@ -106,7 +107,37 @@ function renderDetails(){
   if(stage.kind==='checkpoint')commands.push(`${runPrefix} eval ${quote(runDir)} ${profile} --json`);
   for(const command of commands){const pre=document.createElement('pre'),code=document.createElement('code');code.textContent=command;pre.append(code);details.append(pre)}
 }
-function render(data){snapshot=data;const stages=data.stages.stages,status=data.status.stages,byName=new Map(status.map(s=>[s.name,s]));liveRows=byName;timing=data.eta;
+function renderIncrements(data){
+  const panel=document.querySelector('#increments'), info=data.increment;
+  if(!panel)return;
+  panel.hidden=!!data.cloud||!info;
+  if(panel.hidden)return;
+  panel.replaceChildren();
+  const line=(tag,text,cls='')=>{const e=document.createElement(tag);e.className=cls;e.textContent=text;panel.append(e)};
+  const {champion,versions,training,state,progress:p,last_event:event}=info;
+  line('h2','Incremental training'+(champion==null?'':` · Champion v${champion}`));
+  let status=stateText(state);
+  if(training)status+=` · v${training.id} from v${training.parent} · Generations ${training.generations.join(', ')}`;
+  if(p?.total&&p.step!=null)status+=` · ${percent(p.step,p.total)}% (step ${p.step} of ${p.total})`;
+  if(state==='running')status+=` · ETA ${span(p?.eta_s)}`;
+  if(event?.action==='rollback')status+=` · Last rollback from v${event.previous} to v${event.champion}`;
+  line('p',status,'progress-line');
+  if(!versions.length)return;
+  line('p','Recent versions · Gate shows change in loss. Lower is better.','muted');
+  for(const v of [...versions].reverse()){
+    const parts=[`v${v.id} ${v.status}`];
+    if(v.pruned)parts.push('weights removed');
+    if(v.generations.length)parts.push(`Generations ${v.generations.join(', ')}`);
+    if(v.gate){
+      parts.push(v.gate.passed?'Gate passed':'Gate failed');
+      for(const [suite,result] of Object.entries(v.gate.suites))
+        parts.push(`${suite} ${result.delta>0?'+':''}${result.delta.toPrecision(3)}${result.passed?'':' (over limit)'}`);
+    }
+    line('p',parts.join(' · '));
+  }
+  line('code',`nanopipe versions --profile ${quote(data.status.profile)} --json`);
+}
+function render(data){renderIncrements(data);snapshot=data;const stages=data.stages.stages,status=data.status.stages,byName=new Map(status.map(s=>[s.name,s]));liveRows=byName;timing=data.eta;
   const signature=stages.map(s=>s.name).join(',');if(signature!==previous){chain.replaceChildren();for(const stage of stages){const run=byName.get(stage.name),box=document.createElement('div'),button=document.createElement('button'),label=document.createElement('small'),state=document.createElement('small');box.className='stage'+(stage.number==='05a'?' side':'');button.type='button';button.textContent=stage.number;button.dataset.state=run.state;button.setAttribute('aria-label',circleLabel(stage,run));button.title=stage.full_name?`${stage.name} · ${stage.full_name}`:stage.name;button.setAttribute('aria-pressed',String(selected===stage.name));button.onclick=()=>{selected=stage.name;for(const b of chain.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b===button));renderDetails()};label.textContent=stage.name;state.className='status';state.textContent=stateText(run.state);const eta=document.createElement('small');eta.className='eta';box.append(button,label,state,eta);chain.append(box)}previous=signature;}
   else for(const [i,stage] of stages.entries()){const run=byName.get(stage.name),box=chain.children[i],button=box.querySelector('button');button.dataset.state=run.state;button.setAttribute('aria-label',circleLabel(stage,run));box.querySelector('.status').textContent=stateText(run.state)}
   if(!selected||!stages.some(s=>s.name===selected))selected=stages[0]?.name;

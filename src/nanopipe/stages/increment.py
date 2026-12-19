@@ -5,7 +5,7 @@ from .. import core, ingest, lineage
 def plan(state, available):
     if state["training"]:
         return state["training"]
-    if state["versions"][-1]["status"] == "candidate":
+    if state["versions"] and state["versions"][-1]["status"] == "candidate":
         raise core.UsageError("evaluate the pending candidate with nanopipe promote first")
     # Rejections and rollbacks remain in the journal. Never retry bad feedback
     # on a timer, and never put it into replay for another branch.

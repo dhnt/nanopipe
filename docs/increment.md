@@ -60,3 +60,20 @@ a serving process. INCR_KEEP (default 3, minimum 2) controls retained approved
 checkpoints. Rollback defaults to the current version's parent, or pass an
 explicit retained version such as `rollback v1`. A single per-profile lock
 serializes training, promotion and rollback.
+
+## Periodic operation
+
+For an hourly check, use this cron entry after setting PATH to include bashy.
+Replace both example paths and export NANOPIPE_HOME if it differs from the
+checkout's .nanopipe directory.
+
+```cron
+0 * * * * cd /opt/nanopipe && PROFILE=tiny INCR_INBOX=/srv/feedback bashy dag -f dag.md scheduled-increment
+```
+
+The task runs `./nanopipe tick /srv/feedback --profile tiny --json` offline.
+It starts a detached increment only when both splits are ready. It leaves
+paused, failed, stopped or active work alone. A pending candidate waits for
+the operator's `promote` command. The next tick after a gate decision can
+start another increment. Run `./nanopipe ui --profile tiny` for the local
+console. No scheduler is installed by the bundle.

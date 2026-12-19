@@ -59,6 +59,20 @@ def stop(home: str) -> int:
     record.unlink()
     return 0
 
+def increment_view(profile: str):
+    # The schedule runs independently of the stages selected for the chart.
+    from nanopipe import control, lineage
+    journal = lineage.read(profile)
+    live = control.stage_view('increment', profile)
+    if not journal['versions'] and live['state'] in ('pending', 'done'):
+        return None
+    fields = ('id', 'parent', 'status', 'generations', 'gate', 'pruned')
+    versions = [{k: row[k] for k in fields if k in row} for row in journal['versions'][-8:]]
+    return dict(champion=journal['champion'], versions=versions, training=journal['training'],
+                last_event=journal['events'][-1] if journal['events'] else None,
+                state=live['state'], progress=live['progress'])
+
+
 def serve(profile: str, port_text: str, root: str, home: str, selection: str, stages: str, init_from: str, instance: str, user_home: str, search_path: str, python_path: str, bashy_path: str, opener: str = '') -> int:
     import json, os, subprocess, sys
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -70,6 +84,7 @@ def serve(profile: str, port_text: str, root: str, home: str, selection: str, st
     # Read-only views (P8) are served from these roots only: the run home and the repository's data folder.
     roots = {'home': Path(home), 'data': Path(root) / 'data'}
     env = os.environ.copy()
+    os.environ['NANOPIPE_HOME'] = home
     env['NANOPIPE_HOME'] = home
     env.update({'HOME':user_home,'PATH':search_path,'BASHPP_PYTHON':python_path})
     # A Python fence sees no shell environment; the file manager override (NANOPIPE_OPENER) is handed over explicitly.
@@ -116,6 +131,7 @@ def serve(profile: str, port_text: str, root: str, home: str, selection: str, st
                     if result.returncode:
                         self.respond(502,'application/json',json.dumps({'error':result.stderr.strip()}).encode()); return
                     payload = json.loads(result.stdout)
+                    payload['increment'] = increment_view(profile)
                     for row in payload['status']['stages']:
                         row['metrics'] = None
                         if row['state'] == 'done' and row.get('selected', True):
