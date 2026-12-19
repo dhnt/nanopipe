@@ -17,12 +17,14 @@ only on the Hugging Face path (optional extra `hf`).
 from __future__ import annotations
 
 import json
+import os
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .core import UsageError
+from .core import UsageError, home
+from .offline import require_online
 
 PREFIX = "hf:"
 PERMISSIVE = ("apache-2.0", "mit", "bsd-2-clause", "bsd-3-clause")
@@ -41,13 +43,14 @@ class HfSpec:
 
 
 def is_hf(source) -> bool:
-    return isinstance(source, str) and source.startswith(PREFIX)
+    """External Transformers backbone, including explicit offline directories."""
+    return isinstance(source, str) and source.startswith((PREFIX, "local:"))
 
 
 def parse_spec(spec: str) -> HfSpec:
     """`hf:<org>/<name>@<40-hex commit sha>`, or UsageError. Never touches the network."""
     match = _SPEC.fullmatch(spec or "")
-    if not match:
+    if not match or match["repo"].split("/")[1] in (".", ".."):
         raise UsageError(f"INIT_FROM {spec!r}: expected hf:<org>/<name>@<commit sha> (an unpinned model is refused)")
     if not _SHA.fullmatch(match["revision"]):
         raise UsageError(f"INIT_FROM {spec!r}: revision must be a full 40-hex commit sha, not a branch, tag or short sha")
@@ -68,7 +71,6 @@ def _licences(info) -> list[str]:
 
 def check_licence(spec: HfSpec, api=None) -> str:
     """The model's licence at the pinned revision, if every declared licence is permissive."""
-    from .offline import require_online
     require_online(f"Hub model licence and weights {spec}")
     if api is None:
         from huggingface_hub import HfApi
@@ -84,6 +86,46 @@ def check_licence(spec: HfSpec, api=None) -> str:
     if refused:
         raise UsageError(f"INIT_FROM {spec}: licence {', '.join(refused)} is not permissive; only {', '.join(PERMISSIVE)} are accepted")
     return ",".join(licences)
+
+
+def resolve(source: str, record_dir: Path) -> Path:
+    """Resolve a licensed local snapshot before considering the Hub."""
+    parsed = None
+    if source.startswith("local:"):
+        path = source.removeprefix("local:")
+        if not path or ".." in Path(path).parts:
+            raise UsageError("INIT_FROM=local: needs a directory without parent traversal")
+        directory = Path(path).resolve()
+    else:
+        parsed = parse_spec(source)
+        roots = [home() / "models"]
+        if os.environ.get("NANOPIPE_MODEL_MIRROR"):
+            roots.append(Path(os.environ["NANOPIPE_MODEL_MIRROR"]))
+        for root in roots:
+            directory = (root / parsed.repo / parsed.revision).resolve()
+            if not directory.is_relative_to(root.resolve()):
+                raise UsageError(f"INIT_FROM {source}: path escapes model mirror")
+            if directory.exists():
+                break
+        else:
+            require_online(f"Hub model {parsed}")
+            return fetch(source, record_dir)
+
+    record_file = directory / PROVENANCE
+    if not record_file.is_file() or not record_file.resolve().is_relative_to(directory):
+        raise UsageError(f"INIT_FROM {source}: missing local licence record {PROVENANCE}")
+    record = json.loads(record_file.read_text(encoding="utf-8"))
+    if not isinstance(record, dict) or not all(isinstance(record.get(k), str) and record[k].strip()
+                                              for k in ("repo", "revision", "licence")):
+        raise UsageError(f"INIT_FROM {source}: invalid local provenance")
+    if parsed and (record["repo"] != parsed.repo or record["revision"] != parsed.revision
+                   or record.get("source", source) != source):
+        raise UsageError(f"INIT_FROM {source}: mismatched local provenance")
+    if any(item.strip().lower() not in PERMISSIVE for item in record["licence"].split(",")):
+        raise UsageError(f"INIT_FROM {source}: local licence is not permissive")
+    record_dir.mkdir(parents=True, exist_ok=True)
+    (record_dir / PROVENANCE).write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    return directory
 
 
 def fetch(spec: str, record_dir: Path, api=None, download=None) -> Path:
@@ -156,9 +198,9 @@ class HfBackbone(Backbone):
         try:
             from transformers import AutoModel, AutoTokenizer
         except ImportError as exc:
-            raise UsageError("INIT_FROM=hf: needs the optional extra: uv sync --extra hf") from exc
-        tokenizer = AutoTokenizer.from_pretrained(str(directory))
-        model = AutoModel.from_pretrained(str(directory)).to(device)
+            raise UsageError("External INIT_FROM needs the optional extra: uv sync --extra hf") from exc
+        tokenizer = AutoTokenizer.from_pretrained(str(directory), local_files_only=True)
+        model = AutoModel.from_pretrained(str(directory), local_files_only=True).to(device)
         model.eval()
         return cls(model, tokenizer)
 
@@ -172,12 +214,12 @@ class HfBackbone(Backbone):
 
 
 def load_backbone(source, profile: str, device="cpu", record_dir: Path | None = None) -> Backbone:
-    """`source` is an `hf:` spec (fetched, licence-checked and recorded in `record_dir`)
+    """`source` is an `hf:` or `local:` spec (resolved, licence-checked and recorded in `record_dir`)
     or a completed nanochat run directory (the one holding `ckpt/`)."""
     if is_hf(source):
         if record_dir is None:
-            raise UsageError("INIT_FROM=hf: needs a stage directory to record its provenance")
-        return HfBackbone.from_directory(fetch(source, record_dir), device)
+            raise UsageError("External INIT_FROM needs a stage directory to record its provenance")
+        return HfBackbone.from_directory(resolve(source, record_dir), device)
     import torch
     from . import core
 

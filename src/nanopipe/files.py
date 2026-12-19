@@ -56,6 +56,10 @@ def input_side(spec: str, folder: str) -> dict:
         return {"spec": None, "path": None, "local": False, "exists": False, "files": [], "more": 0}
     if spec.startswith("hf:"):
         return {"spec": spec, "path": None, "local": False, "exists": False, "files": [], "more": 0}
+    if spec.startswith("local:"):
+        folder = spec.removeprefix("local:")
+        if not folder or ".." in Path(folder).parts:
+            raise ValueError("invalid local model path")
     return {"spec": spec, **listing(Path(folder))}
 
 

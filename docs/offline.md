@@ -15,7 +15,7 @@ before moving the bundle to the destination.
 | Location | Online resource | Offline replacement |
 | --- | --- | --- |
 | source.py:53,63,94 | nanochat clone, checkout and cleared code fetches | Pinned local third_party checkouts |
-| hf.py:72,97 | Hub licence metadata and snapshot | Licensed local model mirror |
+| hf.py:74,91,111,139 | Hub licence metadata and snapshot | Licensed local model mirror |
 | data/sources.py:70,90 | Hub train splits, Stack v2 S3 blobs | Prehydrated rows with content, local shards or tiny fixtures |
 | eval/general.py:50, stages/eval.py:80 | Benchmark fallback download | Pinned test parquet under NANOPIPE_HOME/eval/hub or tiny samples |
 | __init__.py:17, third_party/nanochat/nanochat/flash_attention.py:33 | Optional CUDA kernel lookup | Hub offline cache or torch SDPA |
@@ -40,3 +40,20 @@ mirror and an offline uv cache. Locations below are in each surface's
 | distill, release | 15 | 24 |
 | eval, pipeline | 27 | 44 |
 | data, pretrain, tokenizer | nanopipe source | 26,36 |
+
+## External models
+
+The decide stage accepts `INIT_FROM=hf:<org>/<repo>@<40-hex-commit>` or
+`INIT_FROM=local:/path/to/snapshot`. Other stages must explicitly declare
+`accepts_external_init` before accepting either form. Install the locked
+`hf` extra when preparing this environment.
+
+The pinned form first checks `$NANOPIPE_HOME/models/<org>/<repo>/<commit>`,
+then `$NANOPIPE_MODEL_MIRROR/<org>/<repo>/<commit>` when configured. Only
+online mode may fetch a missing snapshot. A malformed local record always
+stops resolution. The local form reads only the specified directory.
+
+Use a Transformers snapshot with weights, tokenizer, configuration and
+`init_from.json` from the original licensed fetch. The record must contain
+`repo`, `revision` and `licence` strings. All licences must be on the existing
+permissive allowlist. The stage keeps the full record alongside its metrics.

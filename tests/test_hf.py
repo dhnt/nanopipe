@@ -155,18 +155,75 @@ def test_pipeline_refuses_hf_init_for_sft(tmp_path):
         assert result.returncode == 2 and message in result.stderr, result.stderr
 
 
-def test_pipeline_hf_init_is_registry_driven(tmp_path):
+@pytest.mark.parametrize("source", [SPEC, "local:model snapshot"])
+def test_pipeline_hf_init_is_registry_driven(tmp_path, source):
     """A stage that sets accepts_external_init gets the spec as its input, with no local-run checks."""
     registry = json.loads((ROOT / "stages/stages.yaml").read_text())
     stub = tmp_path / "stage.bsh"
-    stub.write_text('#!/usr/bin/env -S bashy --bashsharp\nprintf "%s\\n" "$NANOPIPE_RESOLVED_INPUT"\n')
+    stub.write_text('#!/usr/bin/env -S bashy --bashsharp\nprintf "%s\\n" "$NANOPIPE_RESOLVED_INPUT" > "$RESULT_FILE"\n')
     for stage in registry["stages"]:
         if stage["name"] == "sft":
             stage["accepts_external_init"] = True
             stage["implementations"]["default"] = str(stub)
     path = tmp_path / "registry.yaml"
     path.write_text(json.dumps(registry))
-    result = cli(tmp_path / "home", "run", "sft", "--profile", "tiny", STAGES="sft", INIT_FROM=SPEC,
-                 NANOPIPE_STAGE_REGISTRY=str(path))
+    result = cli(tmp_path / "home", "run", "sft", "--profile", "tiny", STAGES="sft", INIT_FROM=source,
+                 NANOPIPE_STAGE_REGISTRY=str(path), RESULT_FILE=str(tmp_path / "resolved"))
     assert result.returncode == 0, result.stderr
-    assert result.stdout.strip() == SPEC
+    assert (tmp_path / "resolved").read_text().strip() == (SPEC if source == SPEC else f"local:{ROOT}/model snapshot")
+
+
+@pytest.mark.parametrize("kind", ["bundle", "mirror", "local"])
+def test_offline_model_sources(tmp_path, monkeypatch, kind):
+    from nanopipe.stages.decide import _source_record
+
+    monkeypatch.setenv("NANOPIPE_OFFLINE", "1")
+    monkeypatch.setenv("NANOPIPE_HOME", str(tmp_path))
+    monkeypatch.setenv("NANOPIPE_MODEL_MIRROR", str(tmp_path / "mirror"))
+    monkeypatch.setattr(hf, "fetch", lambda *args: pytest.fail("Hub fetch attempted"))
+    monkeypatch.setattr(hf.HfBackbone, "from_directory", lambda directory, device: directory)
+    directory = tmp_path / ("mirror" if kind == "mirror" else "models") / "Qwen/Qwen3-0.6B" / SHA
+    directory.mkdir(parents=True)
+    record = {"source": SPEC, "repo": "Qwen/Qwen3-0.6B", "revision": SHA, "licence": "apache-2.0",
+              "fetched": "2026-01-01"}
+    (directory / hf.PROVENANCE).write_text(json.dumps(record))
+    source = f"local:{directory}" if kind == "local" else SPEC
+    stage = tmp_path / "stage"
+    assert hf.load_backbone(source, "tiny", record_dir=stage) == directory.resolve()
+    assert json.loads((stage / hf.PROVENANCE).read_text()) == record
+    assert _source_record(source, stage)["licence"] == record["licence"]
+
+
+def test_offline_model_refusals(tmp_path, monkeypatch):
+    from nanopipe.offline import OfflineError
+
+    monkeypatch.setenv("NANOPIPE_OFFLINE", "1")
+    monkeypatch.setenv("NANOPIPE_HOME", str(tmp_path))
+    monkeypatch.delenv("NANOPIPE_MODEL_MIRROR", raising=False)
+    monkeypatch.setattr(hf, "fetch", lambda *args: pytest.fail("Hub fetch attempted"))
+    stage = tmp_path / "stage"
+    with pytest.raises(OfflineError, match="Qwen"):
+        hf.resolve(SPEC, stage)
+    for invalid in (f"hf:Qwen/..@{SHA}", "local:", "local:../model"):
+        with pytest.raises(UsageError):
+            hf.resolve(invalid, stage)
+    directory = tmp_path / "models/Qwen/Qwen3-0.6B" / SHA
+    directory.mkdir(parents=True)
+    with pytest.raises(UsageError, match="missing local licence"):
+        hf.resolve(SPEC, stage)
+    record = {"repo": "Qwen/Qwen3-0.6B", "revision": SHA, "licence": "mit"}
+    for change in ({"revision": "0"*40}, {"repo": "other"}, {"licence": "mit,gpl-3.0"}):
+        (directory / hf.PROVENANCE).write_text(json.dumps({**record, **change}))
+        with pytest.raises(UsageError):
+            hf.resolve(SPEC, stage)
+    assert not stage.exists()
+
+
+def test_mirror_path_cannot_escape(tmp_path, monkeypatch):
+    if os.name == "nt":
+        pytest.skip("directory symlinks require Windows privileges")
+    monkeypatch.setenv("NANOPIPE_HOME", str(tmp_path))
+    (tmp_path / "models").mkdir()
+    (tmp_path / "models/Qwen").symlink_to(tmp_path, target_is_directory=True)
+    with pytest.raises(UsageError, match="escapes model mirror"):
+        hf.resolve(SPEC, tmp_path / "stage")

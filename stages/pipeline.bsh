@@ -76,11 +76,11 @@ pipeline_select() {
             if [ -n "$last_checkpoint" ] && ! { [ "$name" = decide ] && [ "$pipeline_decide_implicit" = 1 ]; }; then input=$last_checkpoint
             elif [ "$name" = eval ]; then input=""
             elif [ -n "${INIT_FROM:-}" ]; then
-                # An external base model (hf:<repo>@<sha>) only for stages whose
+                # An external base model (hf:<repo>@<sha> or local:PATH) only for stages whose
                 # registry entry sets accepts_external_init; the stage checks
                 # the pin and the licence itself (nanopipe.hf).
-                if [[ "$INIT_FROM" == hf:* ]] && [ "$(pipeline_field "$name" accepts_external_init)" != true ]; then
-                    pipeline_error "$name: INIT_FROM=hf: is refused for stage $name; only decide accepts an external base model yet"; return 2
+                if [[ "$INIT_FROM" == hf:* || "$INIT_FROM" == local:* ]] && [ "$(pipeline_field "$name" accepts_external_init)" != true ]; then
+                    pipeline_error "$name: INIT_FROM=${INIT_FROM%%:*}: is refused for stage $name; only decide accepts an external base model yet"; return 2
                 fi
                 input=$INIT_FROM
             elif [ "$name" = decide ]; then input=sft
@@ -257,7 +257,7 @@ pipeline_stage_run() {
     input=$(printf '%s' "$row" | jq -r '.input // empty')
     if [ "$name" = eval ] && [ "$pipeline_eval_implicit" = 1 ]; then input=""; fi
     pipeline_resolve_input "$input"
-    if [ -n "$input" ] && [[ "$input" != hf:* ]] && [ "$input" = "${INIT_FROM:-}" ]; then
+    if [ -n "$input" ] && [[ "$input" != hf:* && "$input" != local:* ]] && [ "$input" = "${INIT_FROM:-}" ]; then
         pipeline_validate_init "$name" "$input_dir" || { pipeline_mark_state refused; return 2; }
         input_name=$(ORDER="$(pipeline_field "$name" order)" jq -r '[.stages[] | select(.kind == "checkpoint" and .order < (env.ORDER|tonumber))][-1].name // empty' "$pipeline_registry")
     fi
@@ -272,7 +272,7 @@ pipeline_stage_run() {
     }; then
         pipeline_error "$name: missing tokenizer or data input"; pipeline_mark_state refused; return 2
     fi
-    if [ "$name" != eval ] && [[ "$consumes" == *checkpoint* ]] && [[ "$input_dir" != hf:* ]] && [ ! -f "$input_dir/DONE" ]; then
+    if [ "$name" != eval ] && [[ "$consumes" == *checkpoint* ]] && [[ "$input_dir" != hf:* && "$input_dir" != local:* ]] && [ ! -f "$input_dir/DONE" ]; then
         if [ "$name" = rlvr ]; then pipeline_error "$name: missing input DONE"
         else pipeline_error "$name: missing input DONE: $input_dir/DONE"; fi
         pipeline_mark_state refused; return 2
