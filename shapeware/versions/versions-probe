@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+NANOPIPE_HOME=$(mktemp -d)
+export NANOPIPE_HOME
+trap 'rm -rf "$NANOPIPE_HOME"' EXIT
+nanopipe versions --profile tiny --json

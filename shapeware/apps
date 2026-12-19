@@ -20,3 +20,4 @@ release       release       stage 12: safety set, export, serve and stop
 decide        decide        stage 06b: typed-decision head (side stage) and nanopipe decide --json
 ingest        ingest        licensed versioned inbox shards
 increment     increment     resumable candidate training and replay
+versions      versions      champion history and decisions

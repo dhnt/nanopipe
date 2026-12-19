@@ -1,0 +1,6 @@
+- id: versions
+  effort: 2
+  status: implemented
+  intent: List a fresh home without inventing an active checkpoint.
+  acceptance:
+    - "F-01 checks the public tiny profile response against CONTRACT.md."

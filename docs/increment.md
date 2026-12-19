@@ -30,3 +30,33 @@ Use `./nanopipe start increment` for detached execution. Use
 `logs increment` or `stop increment` with the same profile. Graceful pause
 and stop save optimizer, model, step and random state. Restore the same
 settings before resuming. Later inbox arrivals wait for the next increment.
+
+## Gate and rollback
+
+```sh
+./nanopipe promote --profile tiny --json
+./nanopipe versions --profile tiny --json
+./nanopipe rollback --profile tiny --json
+```
+
+Promotion evaluates the pending candidate against its parent. The score is
+mean assistant cross entropy in nats per target token, lower is better. The
+three fixed held-out suites (bash, bashsharp, todo) must each meet
+INCR_FIXED_TOLERANCE. Recent held-out rows from the new generations must
+meet INCR_RECENT_TOLERANCE. Each limit is the largest allowed increase.
+Both default to zero. Tiny uses 0.05 for plumbing tests. These checks measure
+prediction loss, not whether generated code executes correctly.
+
+Promotion exits 0 on acceptance, 3 on a measured regression and 2 on missing
+or invalid evidence. An incomplete evaluation stays pending. A rejection
+keeps the champion and the gate record, drops rejected weights and excludes
+those generations from subsequent training and replay. Rolled-back feedback
+also stays out of automatic retries. Submit corrected examples as new,
+distinct feedback. The journal retains provenance after checkpoint pruning.
+
+The champion pointer selects the next training parent. The JSON path names
+its run directory for downstream use. Promotion does not redeploy or restart
+a serving process. INCR_KEEP (default 3, minimum 2) controls retained approved
+checkpoints. Rollback defaults to the current version's parent, or pass an
+explicit retained version such as `rollback v1`. A single per-profile lock
+serializes training, promotion and rollback.
