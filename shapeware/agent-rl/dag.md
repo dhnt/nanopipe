@@ -18,13 +18,13 @@ mkdir -p .shapeware
 impl=${IMPL:-$(git rev-parse --show-toplevel 2>/dev/null || true)}
 if [ ! -f "$impl/stages/10-agent-rl.bsh" ]; then
   impl="$PWD/.shapeware/source"
-  [ -d "$impl/.git" ] || git clone "${NANOPIPE_REPOSITORY:-https://github.com/dhnt/nanopipe.git}" "$impl"
+  [ -d "$impl/.git" ] || { [ "${NANOPIPE_OFFLINE:-}" != 1 ] || [ -d "${NANOPIPE_REPOSITORY:-}" ] || { echo "NANOPIPE_OFFLINE=1: need a local source mirror" >&2; exit 2; }; git clone "${NANOPIPE_REPOSITORY:-https://github.com/dhnt/nanopipe.git}" "$impl"; }
   git -C "$impl" checkout --detach 6b2405b2a6b9bf1bf130dd8091427a24e4c44ae0
 fi
 pin=92d63d4e8bb4df75c3b71618f31ddde2378b2bcd
 if [ ! -d "$impl/third_party/nanochat" ]; then
   mkdir -p "$impl/third_party"
-  git clone "${NANOCHAT_REPOSITORY:-https://github.com/karpathy/nanochat.git}" "$impl/third_party/nanochat"
+  { [ "${NANOPIPE_OFFLINE:-}" != 1 ] || [ -d "${NANOCHAT_REPOSITORY:-}" ] || { echo "NANOPIPE_OFFLINE=1: need a local source mirror" >&2; exit 2; }; git clone "${NANOCHAT_REPOSITORY:-https://github.com/karpathy/nanochat.git}" "$impl/third_party/nanochat"; }
   git -C "$impl/third_party/nanochat" checkout --detach "$pin"
 fi
 test "$(git -C "$impl/third_party/nanochat" rev-parse HEAD)" = "$pin"

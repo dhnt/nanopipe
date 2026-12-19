@@ -21,7 +21,7 @@ mkdir -p .shapeware
 if [ -f ../../nanopipe ] && [ -d ../../src/nanopipe ]; then
   (cd ../.. && pwd) > .shapeware/impl
 else
-  test -d .shapeware/repository/.git || git clone https://github.com/dhnt/nanopipe .shapeware/repository
+  test -d .shapeware/repository/.git || { [ "${NANOPIPE_OFFLINE:-}" != 1 ] || { echo "NANOPIPE_OFFLINE=1: need a local source mirror" >&2; exit 2; }; git clone https://github.com/dhnt/nanopipe .shapeware/repository; }
   git -C .shapeware/repository checkout --detach 0ca78299d9a9230e153c9b0fc6fd2d1e9fbc9184
   (cd .shapeware/repository && pwd) > .shapeware/impl
 fi

@@ -68,6 +68,8 @@ def _licences(info) -> list[str]:
 
 def check_licence(spec: HfSpec, api=None) -> str:
     """The model's licence at the pinned revision, if every declared licence is permissive."""
+    from .offline import require_online
+    require_online(f"Hub model licence and weights {spec}")
     if api is None:
         from huggingface_hub import HfApi
         api = HfApi()

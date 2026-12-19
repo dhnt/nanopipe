@@ -3,11 +3,18 @@
 ~~~py as adapter
 def dispatch(request):
     import json
+    import os
     import urllib.request
     body = request.get("body")
     req = urllib.request.Request(request["url"], data=json.dumps(body).encode() if body is not None else None,
                                  headers={"Content-Type": "application/json"} if body is not None else {})
-    with urllib.request.urlopen(req, timeout=request["timeout"]) as response:
+    open_url = urllib.request.urlopen
+    if os.environ.get("NANOPIPE_OFFLINE") == "1":
+        class NoRedirect(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, *args):
+                return None
+        open_url = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect()).open
+    with open_url(req, timeout=request["timeout"]) as response:
         return {"status": response.status} if request.get("status_only") else json.loads(response.read().decode())
 
 def main(source: str, target: str) -> int:

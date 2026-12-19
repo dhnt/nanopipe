@@ -12,7 +12,7 @@ Use the containing nanopipe checkout, else clone its certified commit and record
 Effects: read, write, exec, net
 Band: unmeasured
 ```bash
-mkdir -p .shapeware; if test -f ../../nanopipe; then printf '%s\n' "$(cd ../.. && pwd)" > .shapeware/impl; else git clone https://github.com/dhnt/nanopipe.git .shapeware/source && git -C .shapeware/source checkout 6b2405b2a6b9bf1bf130dd8091427a24e4c44ae0 && printf '%s\n' "$(pwd)/.shapeware/source" > .shapeware/impl; fi
+mkdir -p .shapeware; if test -f ../../nanopipe; then printf '%s\n' "$(cd ../.. && pwd)" > .shapeware/impl; else { [ "${NANOPIPE_OFFLINE:-}" != 1 ] || { echo "NANOPIPE_OFFLINE=1: need a local source mirror" >&2; exit 2; }; git clone https://github.com/dhnt/nanopipe.git .shapeware/source; } && git -C .shapeware/source checkout 6b2405b2a6b9bf1bf130dd8091427a24e4c44ae0 && printf '%s\n' "$(pwd)/.shapeware/source" > .shapeware/impl; fi
 ```
 
 ### build
@@ -20,6 +20,7 @@ Prepare the implementation's documented Python dependencies and pinned nanochat 
 Effects: read, write, exec, net
 Band: unmeasured
 ```bash
+if [ "${NANOPIPE_OFFLINE:-}" = 1 ]; then export UV_OFFLINE=1 UV_PYTHON_DOWNLOADS=never; fi
 cd "${IMPL:-$(cat .shapeware/impl)}" && uv sync --extra cpu && ./nanopipe source
 ```
 

@@ -11,6 +11,8 @@ import subprocess
 import sys
 import tempfile
 
+from .offline import check_adapter
+
 
 class AdapterError(RuntimeError):
     def __init__(self, message: str, error_type: str = "AdapterError"):
@@ -21,6 +23,7 @@ class AdapterError(RuntimeError):
 def call(name: str, **request):
     if name not in {"sandbox", "teacher", "judge"}:
         raise ValueError(f"unknown adapter: {name}")
+    check_adapter(name, request)
     adapter = Path(__file__).resolve().parents[2] / "adapters" / f"{name}.bsh"
     with tempfile.TemporaryDirectory(prefix="nanopipe-adapter-") as directory:
         source, target = Path(directory) / "request.json", Path(directory) / "response.json"

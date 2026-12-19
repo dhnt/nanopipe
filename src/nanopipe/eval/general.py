@@ -12,6 +12,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from .. import core
+from ..offline import require_online
 from ..trajectories.sandbox import SandboxError, make_sandbox
 from .judges import extract_code
 
@@ -46,6 +47,7 @@ def _hub_rows(name):
         if not paths:
             raise FileNotFoundError("test shards not cached")
     except (OSError, ValueError):
+        require_online(f"Hub evaluation dataset {repo}/{config}")
         snapshot = Path(snapshot_download(**kwargs))
         paths = sorted(snapshot.glob(f"{config}/test-*.parquet"))
     if not paths:

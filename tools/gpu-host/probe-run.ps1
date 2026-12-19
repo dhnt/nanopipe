@@ -1,3 +1,7 @@
+if ($env:NANOPIPE_OFFLINE -eq "1") {
+    [Console]::Error.WriteLine("NANOPIPE_OFFLINE=1: GPU probe requires uv, Python and ROCm packages")
+    exit 2
+}
 $ProgressPreference = 'SilentlyContinue'
 $ErrorActionPreference = 'Continue'
 $base = "$env:LOCALAPPDATA\nanopipe-h1"

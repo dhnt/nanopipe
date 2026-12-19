@@ -1,6 +1,10 @@
 #!/usr/bin/env -S bashy.exe --bashsharp
 # GPU host smoke run. Every stage is gated and bounded; never retry after an event.
 set -u
+if [ "${NANOPIPE_OFFLINE:-}" = 1 ]; then
+    echo "NANOPIPE_OFFLINE=1: unavailable online resources: GPU sandbox image build" >&2
+    exit 2
+fi
 base=${NANOPIPE_GPU_BASE:-${LOCALAPPDATA:?set LOCALAPPDATA}/nanopipe-s13}
 repo="$base/nanopipe"
 run_home="$base/home"

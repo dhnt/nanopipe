@@ -3,9 +3,10 @@ id: e599b77ca0d8
 kind: feature
 title: 'I0: offline inventory and NANOPIPE_OFFLINE refusal'
 seq: 58
-status: todo
+status: assigned
 priority: p0
 created: 2026-11-30T21:14:42.700656Z
+assignee: codex-gpt6-astra
 sprint: 765
 sprint_id: 78e8dce9-c0c5-54a6-87c6-70e87e74062f
 sprint_title: 'nanopipe: self-contained incremental training (offline bundle, streaming ingest, promote/rollback)'

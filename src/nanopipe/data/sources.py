@@ -8,6 +8,7 @@ from itertools import chain, islice, zip_longest
 import pyarrow.parquet as pq
 
 from nanopipe.core import UsageError, data_dir, home, stage_dir
+from nanopipe.offline import require_online
 from nanopipe.source import CODE_REPOS, ROOT, code_repo, code_repo_names
 
 WEB = "HuggingFaceTB/smollm-corpus"
@@ -66,6 +67,7 @@ def fixture_rows(profile):
 
 
 def hub_rows(repo, pattern, columns, license_tag):
+    require_online(f"Hub training dataset {repo}/{pattern}")
     from huggingface_hub import HfApi, HfFileSystem
     info = HfApi().dataset_info(repo, revision=PINS[repo])
     if info.sha != PINS[repo] or f"license:{license_tag}" not in info.tags:
@@ -85,6 +87,7 @@ def code_content(row):
     blob = row["blob_id"]
     if not re.fullmatch(r"[0-9a-f]{40}", blob):
         raise UsageError("invalid Stack v2 blob ID")
+    require_online(f"Stack v2 S3 blob {blob}")
     try:
         result = subprocess.run(["aws", "s3", "cp", f"s3://softwareheritage/content/{blob}", "-",
                                  "--only-show-errors"], capture_output=True, check=True, timeout=60)

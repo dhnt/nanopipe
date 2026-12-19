@@ -24,7 +24,7 @@ if [ -n "$top" ] && [ "$top" != "$(pwd -P)" ] && [ -f "$top/shapeware/index.bsh"
     impl=$top
 else
     impl=$(pwd -P)/.shapeware/src
-    [ -d "$impl/.git" ] || git clone -q "${NANOPIPE_REPO:?set NANOPIPE_REPO to the nanopipe repository URL}" "$impl"
+    [ -d "$impl/.git" ] || { [ "${NANOPIPE_OFFLINE:-}" != 1 ] || [ -d "${NANOPIPE_REPO:-}" ] || { echo "NANOPIPE_OFFLINE=1: need a local source mirror" >&2; exit 2; }; git clone -q "${NANOPIPE_REPO:?set NANOPIPE_REPO to the nanopipe repository URL}" "$impl"; }
     git -C "$impl" checkout -q --detach 6b2405b2a6b9bf1bf130dd8091427a24e4c44ae0
 fi
 printf '%s\n' "$impl" > .shapeware/impl
@@ -40,6 +40,7 @@ Band: unmeasured
 set -eu
 here=$(pwd -P)
 impl=${IMPL:-$(cat .shapeware/impl)}
+if [ "${NANOPIPE_OFFLINE:-}" = 1 ]; then export UV_OFFLINE=1 UV_PYTHON_DOWNLOADS=never; fi
 (cd "$impl" && uv sync --extra test)
 "$impl/nanopipe" source
 mkdir -p .shapeware/bin

@@ -54,6 +54,8 @@ def dispatch(request):
     elif os.path.basename(argv[0]).removesuffix(".exe") in ("podman", "docker") and argv[1:2] == ["run"]:
         runtime, index = argv[:1], 2
     if runtime:
+        if os.environ.get("NANOPIPE_OFFLINE") == "1":
+            argv.insert(index, "--pull=never")
         if "--name" in argv:
             name = argv[argv.index("--name") + 1]
         else:

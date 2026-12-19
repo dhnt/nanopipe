@@ -2,12 +2,17 @@
 # Protocol v1: request.json response.json; see README.md.
 ~~~py as adapter
 def dispatch(request):
+    import os
     import requests
     method = request["method"]
     if method not in ("GET", "POST"):
         raise ValueError("unsupported teacher method")
-    response = requests.request(method, request["url"], json=request.get("body"),
-                                headers=request.get("headers", {}), timeout=request["timeout"])
+    offline = os.environ.get("NANOPIPE_OFFLINE") == "1"
+    with requests.Session() as client:
+        client.trust_env = not offline
+        response = client.request(method, request["url"], json=request.get("body"),
+                                  headers=request.get("headers", {}), timeout=request["timeout"],
+                                  allow_redirects=not offline)
     response.raise_for_status()
     return response.json()
 

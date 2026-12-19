@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 from .. import core
+from ..offline import OfflineError
 from ..eval import general, judges, tasks
 from ..eval.generate import Generator
 
@@ -76,6 +77,8 @@ def evaluate(run_dir: Path, profile: str, values: dict, device: str, metrics: di
                 else:
                     score, n = getattr(general, f"run_{suite}")(generate, general_limit, profile=profile, values=values)
                 metrics[f"{suite}_score"], metrics[f"{suite}_n"] = score, n
+            except OfflineError:
+                raise
             except Exception as exc:  # no network / data not cached / missing dependency
                 skipped[suite] = f"{type(exc).__name__}: {str(exc)[:120]}"
         for done, suite in enumerate(tasks.SETS, len(general.GENERAL) + 1):

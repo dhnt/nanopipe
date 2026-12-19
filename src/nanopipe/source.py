@@ -6,6 +6,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from .offline import OfflineError, require_online
+
 ROOT = Path(__file__).resolve().parents[2]
 PIN = "92d63d4e8bb4df75c3b71618f31ddde2378b2bcd"
 URL = "https://github.com/karpathy/nanochat.git"
@@ -48,6 +50,7 @@ def _head(repo: Path) -> str:
 
 def ensure_source(fetch: bool = False) -> Path:
     if fetch and not SOURCE.exists():
+        require_online(f"nanochat source {PIN}")
         SOURCE.parent.mkdir(parents=True, exist_ok=True)
         try:
             _git(["clone", URL, str(SOURCE)])
@@ -57,8 +60,11 @@ def ensure_source(fetch: bool = False) -> Path:
         raise RuntimeError("nanochat source missing; run `nanopipe source`")
     try:
         if fetch and _head(SOURCE) != PIN:
+            require_online(f"nanochat source {PIN}")
             _git(["checkout", PIN], cwd=SOURCE)
         revision = _head(SOURCE)
+    except OfflineError:
+        raise
     except (subprocess.CalledProcessError, OSError, RuntimeError) as exc:
         raise RuntimeError("nanochat source is not a usable git checkout") from exc
     if revision != PIN:
@@ -85,6 +91,7 @@ def code_repo(name: str, fetch: bool = False) -> Path:
     path = SOURCE.parent / name
     try:
         if fetch and not (path.is_dir() and _head(path) == pin):
+            require_online(f"code repository {repo}@{pin}")
             path.mkdir(parents=True, exist_ok=True)
             if not (path / ".git").exists():
                 _git(["init", "-q"], cwd=path)
@@ -92,6 +99,8 @@ def code_repo(name: str, fetch: bool = False) -> Path:
             _git(["fetch", "-q", "--depth", "1", "origin", pin], cwd=path)
             _git(["checkout", "-q", "--detach", pin], cwd=path)
         revision = _head(path) if path.is_dir() else None
+    except OfflineError:
+        raise
     except (subprocess.CalledProcessError, OSError, RuntimeError) as exc:
         raise RuntimeError(f"failed to fetch {repo} at {pin}") from exc
     if revision != pin:

@@ -1,6 +1,10 @@
 #!/usr/bin/env -S bashy.exe --bashsharp
 # Prepare the isolated GPU gate host. Run with bashy.exe, never on the live-service machine.
 set -e
+if [ "${NANOPIPE_OFFLINE:-}" = 1 ]; then
+    echo "NANOPIPE_OFFLINE=1: unavailable online resources: Git source, uv packages, ROCm, llama.cpp, teacher GGUF and bashy" >&2
+    exit 2
+fi
 base=${NANOPIPE_GPU_BASE:-${LOCALAPPDATA:?set LOCALAPPDATA}/nanopipe-s13}
 mkdir -p "$base" "$base/llama" "$base/models" "$base/sandbox"
 base=$(cd "$base" && pwd -P)

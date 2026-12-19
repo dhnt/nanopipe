@@ -22,6 +22,7 @@ Effects: net, read, write
 Band: unmeasured
 
 ```bash
+if [ "${NANOPIPE_OFFLINE:-}" = 1 ]; then export UV_OFFLINE=1 UV_PYTHON_DOWNLOADS=never; fi
 uv sync --extra cpu --extra test
 ```
 
@@ -31,6 +32,7 @@ Effects: read, write
 Band: unmeasured
 
 ```bash
+if [ "${NANOPIPE_OFFLINE:-}" = 1 ]; then export UV_OFFLINE=1 UV_PYTHON_DOWNLOADS=never; fi
 uv run --no-sync python -m pytest tests/test_pretrain.py -q
 ```
 

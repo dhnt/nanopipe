@@ -68,6 +68,10 @@
 #   PASS1_EXTRAS            extras for the locked environment, EXTRA[,EXTRA] (e.g. hf for INIT_FROM=hf:)
 # Tunables with defaults are listed in settings() below.
 set -u
+if [ "${NANOPIPE_OFFLINE:-}" = 1 ]; then
+    echo "NANOPIPE_OFFLINE=1: unavailable online resources: AWS, cloud source, uv sync, CUDA packages, llama.cpp, teacher GGUF and sandbox image" >&2
+    exit 2
+fi
 here=$(cd "$(dirname "$0")" && pwd -P)
 repo_root=${PASS1_REPO_DIR:-$(cd "$here/../.." && pwd -P)}
 aws_bin=${PASS1_AWS:-aws}
